@@ -1,0 +1,106 @@
+{
+  "total_mass_kg": {
+    "value": 2.37,
+    "grade": "official",
+    "source": "https://unitree.com/D1-T (Weight: About 2.37Kg)"
+  },
+  "rated_payload_kg": {
+    "value": 0.5,
+    "grade": "official",
+    "source": "https://unitree.com/D1-T (Payload: 500g)"
+  },
+  "reach_without_gripper_m": {
+    "value": 0.55,
+    "grade": "official",
+    "source": "https://unitree.com/D1-T (Reach: 550mm, gripper not included)"
+  },
+  "reach_with_gripper_m": {
+    "value": 0.67,
+    "grade": "official",
+    "source": "https://unitree.com/D1-T (Reach: 670mm, gripper included)"
+  },
+  "servo_count": {
+    "value": 7,
+    "grade": "public_model",
+    "source": "Caltech SURF report 2025: seven servo positions; gripper is one servo"
+  },
+  "mount_offset_on_go2_base_m": {
+    "value": [
+      0.0,
+      0.0,
+      0.055
+    ],
+    "grade": "public_model",
+    "source": "nayon007/Loco-Manipulation-with-RL-for-Go2-D1-Robot go2d1.urdf, joint z1_to_go2"
+  },
+  "joint_velocity_limit_rad_s": {
+    "value": [
+      1.05,
+      1.05,
+      1.05,
+      1.73,
+      1.73,
+      1.73
+    ],
+    "grade": "public_model",
+    "source": "d1_550_description.urdf; osudrl go2_d1.py uses 100 deg/s"
+  },
+  "joint_torque_limit_public_nm": {
+    "urdf": [
+      3.33,
+      3.33,
+      3.33,
+      1.67,
+      1.67,
+      1.67
+    ],
+    "osu": [
+      4.9,
+      4.9,
+      4.9,
+      4.9,
+      4.9,
+      4.9
+    ],
+    "grade": "public_model",
+    "source": "d1_550_description.urdf and osudrl go2_d1.py. Both conflict with official mass and payload; see docs/parameters.md"
+  },
+  "arm_torque_lower_bound_nm": {
+    "value": [
+      9.9683,
+      9.9683,
+      9.9683,
+      1.5548,
+      1.5548,
+      1.5548
+    ],
+    "grade": "derived",
+    "formula": "Rated payload held at full reach, largest over both mass cases, grouped by URDF torque class. Reproduce with go2_wall.d1_estimate. Depends on the assumption that 500g is rated at full reach"
+  },
+  "mass_distribution_cases": {
+    "scaled": "Scale all URDF link masses and inertias by total_mass_kg / URDF mass",
+    "servo_lumped": "Keep URDF links and split the missing mass equally over servo_count servos at joint origins",
+    "grade": "derived",
+    "source": "Official total mass with URDF link geometry. The true split is unknown, so both cases bound it"
+  },
+  "gripper_tip_from_joint6_m": {
+    "value": 0.1286,
+    "grade": "public_model",
+    "source": "D1 finger mesh: URDF finger origin 0.0718 plus mesh extent 0.0568. Gives 682 mm reach against the official 670 mm"
+  },
+  "payload_point_from_joint6_m": {
+    "value": 0.1002,
+    "grade": "derived",
+    "formula": "Midpoint of the URDF finger origin 0.0718 and the finger tip 0.1286"
+  },
+  "arm_joint_damping_nms_rad": {
+    "value": 0.1,
+    "grade": "assumption",
+    "source": "No public value. Compare before using results that depend on it"
+  },
+  "arm_joint_armature_kgm2": {
+    "value": 0.005,
+    "grade": "assumption",
+    "source": "No public value. Compare before using results that depend on it"
+  }
+}

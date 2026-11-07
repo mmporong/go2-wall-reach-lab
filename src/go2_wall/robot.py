@@ -1,0 +1,211 @@
+"""Build Go2 with the D1 arm in MuJoCo from pinned assets and graded parameters."""
+
+import json
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+from pathlib import Path
+
+import mujoco
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+GO2_XML = ROOT / ".assets/menagerie/unitree_go2/go2.xml"
+D1_URDF = ROOT / ".assets/d1/d1_550_description/urdf/d1_550_description.urdf"
+D1_MESH = ROOT / ".assets/d1/d1_550_description/meshes"
+PARAMS = ROOT / "configs/d1_parameters.json"
+ARM_JOINTS = [f"arm_joint{i}" for i in range(1, 7)]
+LEGS = ["FL", "FR", "RL", "RR"]
+LEG_PARTS = ["hip", "thigh", "calf"]
+LEG_LIMITS = np.array([23.7, 23.7, 45.43] * 4)
+
+
+def load_parameters() -> dict:
+    return json.loads(PARAMS.read_text(encoding="utf-8"))
+
+
+@dataclass
+class Link:
+    name: str
+    parent: str | None
+    pos: np.ndarray
+    axis: np.ndarray | None
+    joint: str | None
+    limits: tuple[float, float] | None
+    mass: float
+    com: np.ndarray
+    inertia: np.ndarray
+
+
+def _vector(text: str | None) -> np.ndarray:
+    return np.array([float(item) for item in (text or "0 0 0").split()])
+
+
+def read_urdf(path: Path = D1_URDF) -> list[Link]:
+    root = ET.parse(path).getroot()
+    joints = {item.find("child").get("link"): item for item in root.findall("joint")}
+    links = []
+    for link in root.findall("link"):
+        name = link.get("name")
+        inertial = link.find("inertial")
+        value = inertial.find("inertia")
+        tensor = np.array(
+            [float(value.get(key)) for key in ("ixx", "iyy", "izz", "ixy", "ixz", "iyz")]
+        )
+        joint = joints.get(name)
+        limit = None if joint is None else joint.find("limit")
+        links.append(
+            Link(
+                name=name,
+                parent=None if joint is None else joint.find("parent").get("link"),
+                pos=np.zeros(3) if joint is None else _vector(joint.find("origin").get("xyz")),
+                axis=None if joint is None else _vector(joint.find("axis").get("xyz")),
+                joint=None if joint is None else joint.get("name"),
+                limits=None
+                if limit is None
+                else (float(limit.get("lower")), float(limit.get("upper"))),
+                mass=float(inertial.find("mass").get("value")),
+                com=_vector(inertial.find("origin").get("xyz")),
+                inertia=tensor,
+            )
+        )
+    return links
+
+
+def _add_point_mass(link: Link, mass: float, point: np.ndarray) -> None:
+    """Combine a point mass into a link and shift its inertia with the parallel-axis theorem."""
+    total = link.mass + mass
+    com = (link.mass * link.com + mass * point) / total
+    tensor = np.zeros((3, 3))
+    tensor[[0, 1, 2], [0, 1, 2]] = link.inertia[:3]
+    tensor[0, 1] = tensor[1, 0] = link.inertia[3]
+    tensor[0, 2] = tensor[2, 0] = link.inertia[4]
+    tensor[1, 2] = tensor[2, 1] = link.inertia[5]
+
+    def shift(offset: np.ndarray, weight: float) -> np.ndarray:
+        return weight * (offset @ offset * np.eye(3) - np.outer(offset, offset))
+
+    tensor = tensor + shift(link.com - com, link.mass) + shift(point - com, mass)
+    link.mass, link.com = total, com
+    link.inertia = tensor[[0, 1, 2, 0, 0, 1], [0, 1, 2, 1, 2, 2]]
+
+
+def distribute_mass(links: list[Link], case: str, params: dict | None = None) -> list[Link]:
+    """Return links whose total mass matches the official value under one distribution case."""
+    params = params or load_parameters()
+    total = params["total_mass_kg"]["value"]
+    urdf_mass = sum(link.mass for link in links)
+    if case == "scaled":
+        ratio = total / urdf_mass
+        for link in links:
+            link.mass *= ratio
+            link.inertia = link.inertia * ratio
+    elif case == "servo_lumped":
+        share = (total - urdf_mass) / params["servo_count"]["value"]
+        for link in links:
+            if link.joint and link.joint.startswith("Joint") and link.joint[-1].isdigit():
+                _add_point_mass(link, share, np.zeros(3))
+        wrist = next(link for link in links if link.name == "Empty_Link6")
+        _add_point_mass(wrist, share, np.array([0.0718, 0.0, 0.0]))
+    else:
+        raise ValueError(case)
+    return links
+
+
+def _add_arm(
+    spec: mujoco.MjSpec, mount: mujoco.MjsBody, links: list[Link], params: dict, collide: bool
+) -> None:
+    bodies = {}
+    fused = {"Empty_Link_L", "Empty_Link_R"}
+    damping = params["arm_joint_damping_nms_rad"]["value"]
+    armature = params["arm_joint_armature_kgm2"]["value"]
+    for link in links:
+        mesh = f"arm_{link.name}"
+        spec.add_mesh(name=mesh, file=str(D1_MESH / f"{link.name}.STL"))
+        parent = mount if link.parent is None else bodies[link.parent]
+        body = parent.add_body(name=f"arm_{link.name}", pos=link.pos.tolist())
+        body.mass = link.mass
+        body.ipos = link.com.tolist()
+        body.fullinertia = link.inertia.tolist()
+        body.explicitinertial = True
+        bodies[link.name] = body
+        if link.joint and link.name not in fused:
+            index = int(link.joint[-1])
+            joint = body.add_joint()
+            joint.name = f"arm_joint{index}"
+            joint.type = mujoco.mjtJoint.mjJNT_HINGE
+            joint.axis = link.axis.tolist()
+            joint.range = list(link.limits)
+            joint.limited = True
+            joint.damping[0] = damping
+            joint.armature = armature
+        visual = body.add_geom()
+        visual.type = mujoco.mjtGeom.mjGEOM_MESH
+        visual.meshname = mesh
+        visual.contype = 0
+        visual.conaffinity = 0
+        visual.group = 2
+        if collide:
+            hull = body.add_geom()
+            hull.type = mujoco.mjtGeom.mjGEOM_MESH
+            hull.meshname = mesh
+            hull.group = 3
+            hull.mass = 0
+            hull.density = 0
+    for index, limit in enumerate(params["arm_torque_lower_bound_nm"]["value"], start=1):
+        motor = spec.add_actuator(
+            name=f"arm_motor{index}", target=f"arm_joint{index}", trntype=mujoco.mjtTrn.mjTRN_JOINT
+        )
+        motor.ctrlrange = [-limit, limit]
+        motor.ctrllimited = True
+    wrist = bodies["Empty_Link6"]
+    wrist.add_site(name="arm_tip", pos=[params["gripper_tip_from_joint6_m"]["value"], 0, 0])
+    wrist.add_site(name="arm_payload", pos=[params["payload_point_from_joint6_m"]["value"], 0, 0])
+
+
+def build_robot(
+    case: str = "scaled",
+    wall_x: float | None = None,
+    floor_mu: float = 0.6,
+    wall_mu: float = 0.6,
+    mount_x: float = 0.0,
+) -> mujoco.MjSpec:
+    """Return a Go2+D1 spec, optionally with a floor and a wall whose friction wins over the feet."""
+    params = load_parameters()
+    spec = mujoco.MjSpec.from_file(str(GO2_XML))
+    spec.meshdir = str(GO2_XML.parent / "assets")
+    offset = np.array(params["mount_offset_on_go2_base_m"]["value"]) + [mount_x, 0.0, 0.0]
+    mount = spec.body("base").add_body(name="arm_mount", pos=offset.tolist())
+    links = distribute_mass(read_urdf(), case, params)
+    _add_arm(spec, mount, links, params, collide=True)
+    spec.add_exclude(bodyname1="base", bodyname2="arm_base_link")
+    spec.add_exclude(bodyname1="base", bodyname2="arm_Empty_Link1")
+    world = spec.worldbody
+    floor = world.add_geom(name="floor", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[5, 5, 0.1])
+    floor.friction = [floor_mu, 0.02, 0.01]
+    floor.priority = 2
+    if wall_x is not None:
+        wall = world.add_geom(
+            name="wall",
+            type=mujoco.mjtGeom.mjGEOM_BOX,
+            size=[0.05, 3, 2],
+            pos=[wall_x + 0.05, 0, 2],
+        )
+        wall.friction = [wall_mu, 0.02, 0.01]
+        wall.priority = 2
+    return spec
+
+
+def compile_robot(**kwargs) -> tuple[mujoco.MjModel, mujoco.MjData]:
+    model = build_robot(**kwargs).compile()
+    return model, mujoco.MjData(model)
+
+
+def build_arm_only(case: str) -> tuple[mujoco.MjModel, mujoco.MjData]:
+    """Return the D1 arm alone on a fixed base, for rated-load calculations."""
+    params = load_parameters()
+    spec = mujoco.MjSpec()
+    links = distribute_mass(read_urdf(), case, params)
+    mount = spec.worldbody.add_body(name="arm_mount")
+    _add_arm(spec, mount, links, params, collide=False)
+    model = spec.compile()
+    return model, mujoco.MjData(model)
