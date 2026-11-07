@@ -169,7 +169,7 @@ def build_robot(
     wall_mu: float = 0.6,
     mount_x: float = 0.0,
 ) -> mujoco.MjSpec:
-    """Return a Go2+D1 spec, optionally with a floor and a wall whose friction wins over the feet."""
+    """Return a Go2+D1 spec, optionally with a wall. Floor and wall friction override the feet."""
     params = load_parameters()
     spec = mujoco.MjSpec.from_file(str(GO2_XML))
     spec.meshdir = str(GO2_XML.parent / "assets")
