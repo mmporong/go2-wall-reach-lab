@@ -17,7 +17,7 @@ import numpy as np
 
 from .hold import ARM_GAINS, LEG_GAINS, apply_physics
 from .pose_search import FOOT_Y, FRICTION_MARGIN, clear_of_collisions, set_base, solve_leg_ik
-from .robot import ARM_JOINTS, LEG_PARTS, LEGS, ROOT, compile_robot
+from .robot import ARM_JOINTS, LEG_PARTS, LEGS, ROOT, compile_robot, world_geoms
 from .statics import FLOOR_NORMAL, WALL_NORMAL, Contact, joint_names, solve_static, torque_limits
 
 REFERENCE = ROOT / "evidence/d1-front-mount/matrix.json"
@@ -185,7 +185,7 @@ def place(
 def min_clearance(model, data, cap: float) -> float:
     """Smallest distance from any collision geom other than a foot to the floor or the wall."""
     feet = {model.geom(leg).id for leg in LEGS}
-    world = [model.geom("floor").id, model.geom("wall").id]
+    world = world_geoms(model)
     fromto = np.zeros(6)
     smallest = cap
     for geom in range(model.ngeom):
@@ -774,7 +774,7 @@ def execute(
     mujoco.mj_forward(model, data)
     feet_ids = [model.geom(leg).id for leg in LEGS]
     allowed = set(feet_ids)
-    world = {model.geom("floor").id, model.geom("wall").id}
+    world = set(world_geoms(model))
     times = track["time"]
     steps = int(times[-1] / model.opt.timestep)
     feed = track["torque"][0].copy()

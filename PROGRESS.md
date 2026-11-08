@@ -4,7 +4,7 @@
 
 - 기준: 2026-11-08, `main`
 - 완료: S0~S9 (M0~M5) 전체, 결정 D1 반영
-- 다음: 계획 조각 없음. 아래 "남은 개선" 중 선택
+- 다음: 2단계(선박형 계단과 밸브 조작, `PLAN.md`). T0 결과 준정적 등반 불가로 방향 결정 대기
 - 재현: `python tools/fetch_assets.py`, `python tools/run_matrix.py evidence/<ID>`, `python tools/mount_study.py evidence/<ID>`, `python -m go2_wall.transition --out <dir>`, `python -m go2_wall.lever --plan <plan.json> --out <dir> --pitch 40`, `python tools/run_conditions.py <plan.json> <dir>`, `python -m go2_wall.loads --mission <mission.npz>`, `python tools/render_mission.py <dir> <mp4>`. 학습 처리량은 `docs/train-throughput.md`
 
 ## 조각 상태
@@ -29,6 +29,13 @@
 | D1 | 팔 장착 위치 | 2026-11-08 결정: 앞쪽 150mm 브래킷. 벽 짚기 1.332m, 네 발 최대 1.175m로 157mm 이득 | 완료 |
 | D2 | 조작 대상 레버의 필요 힘 | 미결정. 5N으로 가정해 진행했고 S8에서 3~10N 모두 통과(`derived` 팔 한계 기준). 권장 10N 이하 | 사용자 결정 |
 
+## 2단계 조각 상태
+
+| 조각 | 상태 | 비고 |
+|---|---|---|
+| T0 계단 가능 지도 | 완료 | `docs/stairs-feasibility.md`, 15개 조건 모두 준정적 한 주기 없음 |
+| T1~T5 | 대기 | 등반 방식 결정 필요 |
+
 ## 남은 개선
 
 | 항목 | 이유 | 근거 |
@@ -40,6 +47,11 @@
 | 학습 정책 비교 | S5 환경으로 일어서기 정책을 학습해 계획 방식과 하중 비교 | `docs/train-throughput.md` |
 
 ## 작업 기록
+
+### 2026-11-08 2단계 시작, T0
+
+- 현장 리서치: 수동 밸브 조작부 1.2~1.5m, 변전소 조작 핸들 1.1~1.25m, 차단기 손잡이 최대 2.0m. 바퀴 AMR이 못 가는 선박형 계단(50~70°)과 실제 조작(1/4회전 볼 밸브, Spirax Sarco M10HP ½" 10N·m)을 2단계 과제로 정했다.
+- T0: 선박형 계단 15개 조건 모두 발 하나씩 옮기는 준정적 한 주기가 없다. 50°도 두 번째 뒷발을 드는 자세가 0개다. 네 발로 서 있는 자세는 50°·60°에서 가능하다.
 
 ### 2026-11-08 S7~S9 레버, 조건 평가, 하중
 

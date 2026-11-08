@@ -9,7 +9,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from .robot import LEG_PARTS, LEGS, compile_robot, load_parameters, resolve_mount
+from .robot import LEG_PARTS, LEGS, compile_robot, load_parameters, resolve_mount, world_geoms
 from .statics import FLOOR_NORMAL, WALL_NORMAL, Contact, joint_names, solve_static, torque_limits
 
 HIP_X = 0.1934
@@ -113,7 +113,7 @@ def clear_of_collisions(model, data, tolerance: float = 1e-4) -> bool:
     """Return True if only the feet touch the floor or the wall."""
     mujoco.mj_forward(model, data)
     allowed = {model.geom(leg).id for leg in LEGS}
-    world = {model.geom("floor").id, model.geom("wall").id}
+    world = set(world_geoms(model))
     for index in range(data.ncon):
         contact = data.contact[index]
         if contact.dist > -tolerance:

@@ -245,6 +245,11 @@ def build_robot(
     return spec
 
 
+def world_geoms(model: mujoco.MjModel) -> list[int]:
+    """Geoms fixed to the world: floor, wall, stair treads. Feet may touch only these."""
+    return [g for g in range(model.ngeom) if model.geom_bodyid[g] == 0]
+
+
 def compile_robot(**kwargs) -> tuple[mujoco.MjModel, mujoco.MjData]:
     model = build_robot(**kwargs).compile()
     return model, mujoco.MjData(model)

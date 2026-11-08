@@ -143,5 +143,41 @@
     },
     "grade": "assumption",
     "source": "S9 assumes the plate is held only at the stock mount bolts, 0.15 m behind the arm, and ignores support from the trunk top. This overestimates bending, so stresses are upper bounds."
+  },
+  "ball_valve_operating_torque_nm": {
+    "value": {
+      "quarter_inch": 10.0,
+      "half_inch_reduced_bore": 10.0,
+      "half_inch_full_bore": 15.0,
+      "one_inch_reduced_bore": 25.0
+    },
+    "grade": "official",
+    "source": "Spirax Sarco M10HP Ball Valve DN1/4\" to DN2\", TI-P133-45 CMGT Issue 10, page 4 (UK Product Handbook 2026 Vol. 2, ebooks.spiraxsarco.com/view/77580004/940). Operating torque for frequently operated valves at maximum differential pressure; valves left static may need more break-out torque. Size-to-value pairing was read from extracted text by position."
+  },
+  "ship_stair": {
+    "value": {
+      "slopes_deg": [
+        50,
+        60,
+        70
+      ],
+      "rises_m": [
+        0.165,
+        0.2,
+        0.235,
+        0.27,
+        0.305
+      ],
+      "tread_depth_m": 0.127,
+      "tread_thickness_m": 0.03,
+      "clear_width_m": 0.61
+    },
+    "grade": "assumption",
+    "source": "OSHA 29 CFR 1910.21(b) defines a ship stair as 50-70 deg with treads and open risers. Rise 6.5-12 in, tread depth at least 4 in (5 in common), width at least 18 in come from secondary summaries (OSHA cheat sheets, Archtoolbox). Tread depth 5 in and width 24 in are common choices, not code values."
+  },
+  "valve_handle_length_m": {
+    "value": 0.12,
+    "grade": "assumption",
+    "source": "Lever length for a 1/2 in ball valve is not in the M10HP data found; 0.12 m is a typical small lever length chosen for T2 and varied in N4."
   }
 }
