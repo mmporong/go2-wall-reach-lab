@@ -1,6 +1,6 @@
 # 벽 짚기 첫 결과
 
-커밋 `a90e00c`의 코드로 만든 결과다. 정본은 `evidence/s4-matrix/matrix.json`, `evidence/s4-mount-study/mount_study.json`이다.
+커밋 `a90e00c`의 코드로 만든 등 중앙 장착(판매 구성) 결과다. 결정 D1 이후의 기본 구성인 앞쪽 150mm 브래킷 결과는 `docs/front-mount-results.md`에 있다. 정본은 `evidence/s4-matrix/matrix.json`, `evidence/s4-mount-study/mount_study.json`이다.
 
 ## 범위
 

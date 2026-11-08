@@ -2,9 +2,11 @@
 
 MuJoCo experiments for a Unitree Go2 with a D1 arm. The robot braces its front feet on a wall to work above its four-legged reach, and joint, contact, and link loads are computed along the way.
 
+The arm sits on a bracket 150 mm ahead of the stock mount. On the stock mount, bracing on the wall gives no extra height; on the bracket it reaches 1.332 m against 1.175 m on four legs.
+
 ## Status
 
-The combined model and a static wall-braced pose are verified in contact physics. The transition into the pose, lever operation, and link stress analysis are not built yet.
+The combined model and a static wall-braced pose are verified in contact physics, including a check against the simulator settings recommended in the MuJoCo 4.0 tuning guide. The transition into the pose, lever operation, and link stress analysis are not built yet.
 
 ## Setup
 
@@ -29,6 +31,7 @@ python tools/mount_study.py evidence/<run-id>
 
 - `configs/d1_parameters.json`: arm parameters, each graded by evidence
 - `docs/parameters.md`: how missing arm data is estimated
-- `docs/first-results.md`: first load and reach results
+- `docs/first-results.md`: load and reach results on the stock mount
+- `docs/front-mount-results.md`: load and reach results on the front bracket
 - `src/go2_wall/`: model builder, static solver, pose search, physics hold
 - `evidence/`: generated results
