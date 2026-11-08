@@ -3,7 +3,7 @@ import importlib
 
 import pytest
 
-MODULES = ["robot", "transition"]
+MODULES = ["robot", "transition", "lever", "loads"]
 
 
 @pytest.mark.parametrize("name", MODULES)
