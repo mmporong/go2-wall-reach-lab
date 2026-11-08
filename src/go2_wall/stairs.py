@@ -28,6 +28,11 @@ GRID = {
     "pitch_offsets": range(-30, 11, 5),
 }
 FIRST_REAR_TREAD = 2
+STOW = {"arm_joint2": -1.57, "arm_joint3": 1.44, "arm_joint5": 0.39}
+"""Arm stow for stairs: the lowest arm centre of mass (0.19 m above the base origin, against
+0.32 m for the wall-task tuck) among collision-free poses whose gravity torque stays within
+59% of the public URDF limits at 0 and 60 deg body pitch. The wall-task tuck needs 114% at
+J2 when the body is level. Grid search over J2, J3, J5; see docs/stairs-feasibility.md."""
 STRINGER_GAP_M = 0.02
 
 _STATE: dict = {}
@@ -126,7 +131,13 @@ def cycle(rear: int, gap: int, slope_deg, rise, depth, radius, order=("RL", "RR"
     return start, sequence
 
 
+def use_stow() -> None:
+    """Make the shared planner helpers use the stair stow instead of the wall-task tuck."""
+    tr.TUCK = dict(STOW)
+
+
 def _init(slope_deg: float, rise: float) -> None:
+    use_stow()
     _STATE["pair"] = build_stairs(slope_deg, rise)
     _STATE["limits"] = torque_limits()
 
@@ -168,6 +179,7 @@ def _path_job(job) -> float | None:
 
 def plan_cycle(slope_deg: float, rise: float, gap: int, limit: int = 60, branch: int = 3) -> dict:
     """Search a start base and the four swings of one gait cycle."""
+    use_stow()
     stair = stair_parameters()
     model, _ = build_stairs(slope_deg, rise)
     radius = model.geom_size[model.geom("FL").id][0]

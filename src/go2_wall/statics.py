@@ -184,3 +184,70 @@ def _smooth_forces(start, upper, lower, balance, bias, actuated, load, limits) -
     )
     feasible = np.abs(balance @ result.x - bias).max() < 1e-6 and (b - a @ result.x).min() > -1e-6
     return result.x if feasible else start
+
+
+def max_tip_force(
+    model: mujoco.MjModel,
+    data: mujoco.MjData,
+    contacts: list[Contact],
+    limits: np.ndarray,
+    direction: np.ndarray,
+    point: np.ndarray,
+    body: int,
+) -> float | None:
+    """Largest force the robot can push with at `point` along `direction`, or None.
+
+    The valve pushes back with -s * direction. Unknowns are the contact forces and s; the
+    constraints are static balance of the floating base, friction pyramids, and joint
+    torque limits. Returns s, or None if the pose cannot even stand. tests/test_valve.py checks
+    that solve_static with the returned force sits exactly at a torque or friction limit.
+    """
+    data.qvel[:] = 0
+    mujoco.mj_forward(model, data)
+    bias = data.qfrc_bias.copy()
+    unit = np.asarray(direction, dtype=float)
+    unit = unit / np.linalg.norm(unit)
+    push = _point_jacobian(model, data, point, body).T @ unit
+    blocks = []
+    for contact in contacts:
+        owner = model.geom_bodyid[model.geom(contact.leg).id]
+        blocks.append(_point_jacobian(model, data, contact_point(model, data, contact), owner))
+    jacobian = np.vstack(blocks).T
+    count = jacobian.shape[1]
+    dofs = [model.joint(name).dofadr[0] for name in joint_names()]
+    actuated, load, gain = jacobian[dofs], bias[dofs], push[dofs]
+    upper, lower = [], []
+    for row, value, extra, limit in zip(actuated, load, gain, limits):
+        upper.append(np.r_[-row, extra])
+        lower.append(limit - value)
+        upper.append(np.r_[row, -extra])
+        lower.append(limit + value)
+    for index, contact in enumerate(contacts):
+        normal = contact.normal
+        first = np.cross(normal, [0.0, 1.0, 0.0])
+        if np.linalg.norm(first) < 1e-6:
+            first = np.cross(normal, [1.0, 0.0, 0.0])
+        first = first / np.linalg.norm(first)
+        second = np.cross(normal, first)
+        span = slice(3 * index, 3 * index + 3)
+        for a in (1, -1):
+            for b in (1, -1):
+                row = np.zeros(count + 1)
+                row[span] = a * first + b * second - contact.mu * normal
+                upper.append(row)
+                lower.append(0.0)
+        row = np.zeros(count + 1)
+        row[span] = -normal
+        upper.append(row)
+        lower.append(0.0)
+    balance = np.c_[jacobian[:6], -push[:6]]
+    result = linprog(
+        np.r_[np.zeros(count), -1.0],
+        A_ub=np.array(upper),
+        b_ub=np.array(lower),
+        A_eq=balance,
+        b_eq=bias[:6],
+        bounds=[(None, None)] * count + [(0, 1000.0)],
+        method="highs",
+    )
+    return float(result.x[-1]) if result.status == 0 else None
