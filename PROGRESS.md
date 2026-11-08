@@ -3,9 +3,9 @@
 ## 지금 위치
 
 - 기준: 2026-11-08, `main`
-- 완료: S0, S1, S2, S3, S4 (M0, M1), 결정 D1 반영
-- 다음: S5 RTX 3060 학습 처리량 측정. 학습은 WSL의 MuJoCo 3.x와 `mjlab`에서 한다
-- 재현: `python tools/fetch_assets.py`, `python tools/run_matrix.py evidence/<ID>`, `python tools/mount_study.py evidence/<ID>`
+- 완료: S0, S1, S2, S3, S4 (M0, M1), S5, 결정 D1 반영
+- 다음: S6 일어서기 경로. 학습과 궤적 최적화 중 고르는 M2
+- 재현: `python tools/fetch_assets.py`, `python tools/run_matrix.py evidence/<ID>`, `python tools/mount_study.py evidence/<ID>`, 학습 처리량은 `docs/train-throughput.md`
 
 ## 조각 상태
 
@@ -16,7 +16,8 @@
 | S2 결합 모델 | 완료 | 도달 554/682mm, 공식 550/670mm |
 | S3 자세 탐색 | 완료 | 실제 팔 기구학과 충돌 검사 포함 |
 | S4 물리 유지 M1 | 완료 | 등 중앙 `docs/first-results.md`, 앞쪽 브래킷 `docs/front-mount-results.md` |
-| S5 학습 처리량 | 대기 | 다음 조각 |
+| S5 학습 처리량 | 완료 | `docs/train-throughput.md`, 환경 8,192개에서 초당 49,682 step |
+| S6 일어서기 경로 M2 | 대기 | 다음 조각 |
 
 ## 결정
 
@@ -26,6 +27,13 @@
 | D2 | 조작 대상 레버의 필요 힘 | 대기. 권장은 세 토크 기준을 모두 넘기는 10N 미만 | S7 전 |
 
 ## 작업 기록
+
+### 2026-11-08 S5 학습 처리량
+
+- WSL2에서 `unitree_rl_mjlab` `1425b15`로 Go2 평지 보행 학습을 환경 수 1,024~8,192개, 반복 30회씩 측정했다. 8,192개에서 초당 49,682 step, 반복 3.96s, VRAM 증가 5,548MiB다.
+- 반복 시간의 86~88%가 시뮬레이션 수집이다. 보행 규모 10억 step은 8,192개 기준 5.6시간이라 S6 학습 시험은 로컬에서 한다.
+- `mjlab` 1.2.0과 `mujoco-warp` 3.5.0은 의존성 하한만 있어 그대로 설치하면 MuJoCo 4.0과 `warp-lang` 1.19가 들어와 시작 단계에서 실패한다. `mjlab` v1.2.0의 `uv.lock`을 따라 MuJoCo 3.5, `warp-lang` 1.12.0으로 고정하고 빠진 `scipy`를 더했다(`configs/train_constraints.txt`). 이 제약으로 새 가상환경에 한 번에 설치해 학습이 도는 것을 확인했다.
+- 기본 로거가 `wandb`라 측정은 `--agent.logger tensorboard`로 로컬에만 남겼다.
 
 ### 2026-11-08 D1 반영과 MuJoCo 4.0 점검
 

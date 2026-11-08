@@ -1,0 +1,54 @@
+{
+  "gpu": "NVIDIA GeForce RTX 3060",
+  "driver": "610.62",
+  "idle_used_mib": 2004.0,
+  "versions": "{'mujoco': '3.5.0', 'mujoco_warp': '3.5.0', 'warp': '1.12.0', 'torch': '2.15.0+cu132', 'mjlab': '1.2.0', 'rsl_rl': '5.0.1'}",
+  "unitree_rl_mjlab_commit": "1425b15f73bd4095f0df53709d7c389c3eb9e790",
+  "skip_iterations": 5,
+  "runs": {
+    "1024": {
+      "iterations_logged": 30,
+      "steps_per_s": 20590.0,
+      "collection_s": 1.024,
+      "learning_s": 0.168,
+      "iteration_s": 1.19,
+      "steps_per_iteration": 24576,
+      "peak_used_mib": 3061.0,
+      "peak_over_idle_mib": 1057.0,
+      "mean_util_pct": 27.4
+    },
+    "2048": {
+      "iterations_logged": 30,
+      "steps_per_s": 34833.0,
+      "collection_s": 1.228,
+      "learning_s": 0.189,
+      "iteration_s": 1.41,
+      "steps_per_iteration": 49152,
+      "peak_used_mib": 3071.0,
+      "peak_over_idle_mib": 1067.0,
+      "mean_util_pct": 35.9
+    },
+    "4096": {
+      "iterations_logged": 30,
+      "steps_per_s": 40180.0,
+      "collection_s": 2.102,
+      "learning_s": 0.318,
+      "iteration_s": 2.45,
+      "steps_per_iteration": 98304,
+      "peak_used_mib": 4269.0,
+      "peak_over_idle_mib": 2265.0,
+      "mean_util_pct": 47.7
+    },
+    "8192": {
+      "iterations_logged": 30,
+      "steps_per_s": 49682.0,
+      "collection_s": 3.485,
+      "learning_s": 0.47,
+      "iteration_s": 3.96,
+      "steps_per_iteration": 196608,
+      "peak_used_mib": 7552.0,
+      "peak_over_idle_mib": 5548.0,
+      "mean_util_pct": 65.3
+    }
+  }
+}

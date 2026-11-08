@@ -1,0 +1,1522 @@
+/home/llroad/go2-train/unitree_rl_mjlab/.venv/lib/python3.11/site-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+[INFO] Training with: device=cuda:0, seed=42, rank=0
+[INFO] Logging experiment in directory: logs/rsl_rl/go2_velocity/2026-11-08_14-26-53_bench1024
+Setting seed: 42
+Warp 1.12.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.3
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 3060" (12 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /home/llroad/.cache/warp/1.12.0
+Warp DeprecationWarning: The symbol `warp.context.runtime` will soon be removed from the public API. It can still be accessed from `warp._src.context.runtime` but might be changed or removed without notice.
+Module mujoco_warp._src.smooth 12773d5 load on device 'cuda:0' took 3.28 ms  (cached)
+Module mujoco_warp._src.collision_driver 4d8b905 load on device 'cuda:0' took 0.53 ms  (cached)
+Module _nxn_broadphase__locals__kernel_551438e6 551438e load on device 'cuda:0' took 0.79 ms  (cached)
+Module _primitive_narrowphase__locals__primitive_narrowphase_8e09ca21 8e09ca2 load on device 'cuda:0' took 1.07 ms  (cached)
+Module mujoco_warp._src.constraint abf7b17 load on device 'cuda:0' took 2.27 ms  (cached)
+Module _actuator_velocity__locals__actuator_velocity_9d476fc0 fac4890 load on device 'cuda:0' took 0.70 ms  (cached)
+Module mujoco_warp._src.passive f6d4bb4 load on device 'cuda:0' took 1.21 ms  (cached)
+Module mujoco_warp._src.sensor a122b42 load on device 'cuda:0' took 2.40 ms  (cached)
+Module mujoco_warp._src.forward 6f039ed load on device 'cuda:0' took 1.14 ms  (cached)
+Module mujoco_warp._src.support 343d1ae load on device 'cuda:0' took 0.75 ms  (cached)
+Module _tile_cholesky_factorize_solve__locals__cholesky_factorize_solve_886404d2 159512a load on device 'cuda:0' took 64.26 ms  (cached)
+Module mujoco_warp._src.solver f11a68d load on device 'cuda:0' took 1.92 ms  (cached)
+Module solve_init_jaref__locals__kernel_6e624303 6e62430 load on device 'cuda:0' took 1.35 ms  (cached)
+Module mul_m_dense__locals___mul_m_dense_c372b8a5 c372b8a load on device 'cuda:0' took 0.93 ms  (cached)
+Module update_constraint_gauss_cost__locals__kernel_ef360293 ef36029 load on device 'cuda:0' took 0.66 ms  (cached)
+Module update_gradient_JTDAJ_dense_tiled__locals__kernel_def480de c277d2e load on device 'cuda:0' took 61.13 ms  (cached)
+Module update_gradient_cholesky__locals__kernel_10e97a41 ebdd544 load on device 'cuda:0' took 64.83 ms  (cached)
+Module linesearch_jv_fused__locals__kernel_25c90185 25c9018 load on device 'cuda:0' took 0.80 ms  (cached)
+Module linesearch_prepare_gauss__locals__kernel_7bbb5979 7bbb597 load on device 'cuda:0' took 0.74 ms  (cached)
+Module _contact_sort__locals__contact_sort_c2bd81ce 47863e6 load on device 'cuda:0' took 0.73 ms  (cached)
+Module mujoco_warp._src.derivative ed5cf13 load on device 'cuda:0' took 0.77 ms  (cached)
+Module _qderiv_actuator_passive_actuation_dense__locals__kernel_7e415bf2 3a95e7f load on device 'cuda:0' took 75.96 ms  (cached)
+Module reset_data__locals__reset_xfrc_applied_f86f0829 f86f082 load on device 'cuda:0' took 0.82 ms  (cached)
+Module reset_data__locals__reset_qM_1511185b 1511185 load on device 'cuda:0' took 0.51 ms  (cached)
+Module reset_data__locals__reset_mocap_11135362 1113536 load on device 'cuda:0' took 0.51 ms  (cached)
+Module reset_data__locals__reset_contact_76c1c25e 76c1c25 load on device 'cuda:0' took 0.54 ms  (cached)
+Module reset_data__locals__reset_nworld_d108b6ac d108b6a load on device 'cuda:0' took 0.54 ms  (cached)
+
++---------------------------------+
+|         Base Environment        |
++------------------------+--------+
+| Property               | Value  |
++------------------------+--------+
+| Number of environments | 1024   |
+| Environment device     | cuda:0 |
+| Environment seed       | 42     |
+| Physics step-size      | 0.005  |
+| Environment step-size  | 0.02   |
++------------------------+--------+
+
+[INFO] <EventManager> contains 3 active terms.
++-------------------------------------+
+| Active Event Terms in Mode: 'reset' |
++--------+----------------------------+
+| Index  | Name                       |
++--------+----------------------------+
+|   0    | reset_base                 |
+|   1    | reset_robot_joints         |
++--------+----------------------------+
++----------------------------------------------+
+|    Active Event Terms in Mode: 'interval'    |
++-------+------------+-------------------------+
+| Index | Name       | Interval time range (s) |
++-------+------------+-------------------------+
+|   0   | push_robot |        (5.0, 6.0)       |
++-------+------------+-------------------------+
++---------------------------------------+
+| Active Event Terms in Mode: 'startup' |
++-----------+---------------------------+
+|   Index   | Name                      |
++-----------+---------------------------+
+|     0     | foot_friction             |
+|     1     | encoder_bias              |
+|     2     | base_com                  |
++-----------+---------------------------+
++-----------------------------+
+| Domain Randomization Fields |
++-------+---------------------+
+| Index | Field Name          |
++-------+---------------------+
+|   0   | geom_friction       |
+|   1   | body_ipos           |
+|   2   | body_subtreemass    |
+|   3   | dof_invweight0      |
+|   4   | body_invweight0     |
+|   5   | tendon_length0      |
+|   6   | tendon_invweight0   |
++-------+---------------------+
+
+Module repeat_array_kernel_39317a34 b712927 load on device 'cuda:0' took 1.02 ms  (cached)
+Module repeat_array_kernel_39317a34 b699bd8 load on device 'cuda:0' took 1.04 ms  (cached)
+Module repeat_array_kernel_39317a34 363ede1 load on device 'cuda:0' took 0.94 ms  (cached)
+[INFO] <CommandManager> contains 1 active terms.
++----------------------------------------+
+|          Active Command Terms          |
++-------+-------+------------------------+
+| Index | Name  |          Type          |
++-------+-------+------------------------+
+|   0   | twist | UniformVelocityCommand |
++-------+-------+------------------------+
+
+[INFO] <ActionManager> contains 1 active terms.
++---------------------------------+
+| Active Action Terms (shape: 12) |
++-------+-----------+-------------+
+| Index | Name      |   Dimension |
++-------+-----------+-------------+
+|   0   | joint_pos |          12 |
++-------+-----------+-------------+
+
+[INFO] <ObservationManager> contains 2 groups.
++-----------------------------------------------------------+
+| Active Observation Terms in Group: 'actor' (shape: (47,)) |
++--------+------------------------+-------------------------+
+| Index  | Name                   |          Shape          |
++--------+------------------------+-------------------------+
+|   0    | base_ang_vel           |      (3,)  ← 1×(3,)     |
+|   1    | projected_gravity      |      (3,)  ← 1×(3,)     |
+|   2    | command                |      (3,)  ← 1×(3,)     |
+|   3    | phase                  |      (2,)  ← 1×(2,)     |
+|   4    | joint_pos              |     (12,)  ← 1×(12,)    |
+|   5    | joint_vel              |     (12,)  ← 1×(12,)    |
+|   6    | actions                |     (12,)  ← 1×(12,)    |
++--------+------------------------+-------------------------+
++------------------------------------------------------------+
+| Active Observation Terms in Group: 'critic' (shape: (74,)) |
++--------+--------------------------+------------------------+
+| Index  | Name                     |         Shape          |
++--------+--------------------------+------------------------+
+|   0    | base_ang_vel             |     (3,)  ← 1×(3,)     |
+|   1    | projected_gravity        |     (3,)  ← 1×(3,)     |
+|   2    | command                  |     (3,)  ← 1×(3,)     |
+|   3    | phase                    |     (2,)  ← 1×(2,)     |
+|   4    | joint_pos                |    (12,)  ← 1×(12,)    |
+|   5    | joint_vel                |    (12,)  ← 1×(12,)    |
+|   6    | actions                  |    (12,)  ← 1×(12,)    |
+|   7    | base_lin_vel             |     (3,)  ← 1×(3,)     |
+|   8    | foot_height              |     (4,)  ← 1×(4,)     |
+|   9    | foot_air_time            |     (4,)  ← 1×(4,)     |
+|   10   | foot_contact             |     (4,)  ← 1×(4,)     |
+|   11   | foot_contact_forces      |    (12,)  ← 1×(12,)    |
++--------+--------------------------+------------------------+
+
+[INFO] <TerminationManager> contains 3 active terms.
++------------------------------------+
+|      Active Termination Terms      |
++-------+-----------------+----------+
+| Index | Name            | Time Out |
++-------+-----------------+----------+
+|   0   | time_out        |   True   |
+|   1   | fell_over       |  False   |
+|   2   | illegal_contact |  False   |
++-------+-----------------+----------+
+
+[INFO] <RewardManager> contains 15 active terms.
++-------------------------------------------+
+|            Active Reward Terms            |
++-------+------------------------+----------+
+| Index | Name                   |   Weight |
++-------+------------------------+----------+
+|   0   | track_linear_velocity  |      1.0 |
+|   1   | track_angular_velocity |      1.0 |
+|   2   | body_orientation_l2    |     -1.0 |
+|   3   | pose                   |      1.0 |
+|   4   | body_ang_vel           |    -0.05 |
+|   5   | angular_momentum       |   -0.025 |
+|   6   | is_terminated          |   -200.0 |
+|   7   | joint_acc_l2           | -2.5e-07 |
+|   8   | joint_pos_limits       |    -10.0 |
+|   9   | action_rate_l2         |    -0.05 |
+|   10  | foot_gait              |      0.5 |
+|   11  | foot_clearance         |     -1.0 |
+|   12  | foot_slip              |    -0.25 |
+|   13  | soft_landing           |   -0.001 |
+|   14  | stand_still            |     -1.0 |
++-------+------------------------+----------+
+
+[INFO] <CurriculumManager> contains 1 active terms.
++-------------------------+
+| Active Curriculum Terms |
++--------+----------------+
+| Index  | Name           |
++--------+----------------+
+|   0    | command_vel    |
++--------+----------------+
+
+[INFO] <MetricsManager> contains 1 active terms.
++-------------------------+
+|   Active Metrics Terms  |
++-------+-----------------+
+| Index | Name            |
++-------+-----------------+
+|   0   | mean_action_acc |
++-------+-----------------+
+
+Module mujoco_warp._src.io b0ffa0e load on device 'cuda:0' took 3.67 ms  (cached)
+Module _tile_cholesky_factorize__locals__cholesky_factorize_bd98e5db 78076c6 load on device 'cuda:0' took 74.94 ms  (cached)
+Module _tile_cholesky_solve__locals__cholesky_solve_7bd08b0a 54b9810 load on device 'cuda:0' took 56.57 ms  (cached)
+--------------------------------------------------------------------------------
+Resolved observation sets: 
+	 actor :  ('actor',)
+	 critic :  ('critic',)
+--------------------------------------------------------------------------------
+Actor Model: MLPModel(
+  (obs_normalizer): EmpiricalNormalization()
+  (distribution): GaussianDistribution()
+  (mlp): MLP(
+    (0): Linear(in_features=47, out_features=512, bias=True)
+    (1): ELU(alpha=1.0)
+    (2): Linear(in_features=512, out_features=256, bias=True)
+    (3): ELU(alpha=1.0)
+    (4): Linear(in_features=256, out_features=128, bias=True)
+    (5): ELU(alpha=1.0)
+    (6): Linear(in_features=128, out_features=12, bias=True)
+  )
+)
+Critic Model: MLPModel(
+  (obs_normalizer): EmpiricalNormalization()
+  (mlp): MLP(
+    (0): Linear(in_features=74, out_features=512, bias=True)
+    (1): ELU(alpha=1.0)
+    (2): Linear(in_features=512, out_features=256, bias=True)
+    (3): ELU(alpha=1.0)
+    (4): Linear(in_features=256, out_features=128, bias=True)
+    (5): ELU(alpha=1.0)
+    (6): Linear(in_features=128, out_features=1, bias=True)
+  )
+)
+Storing git diff for 'unitree_rl_mjlab' in: logs/rsl_rl/go2_velocity/2026-11-08_14-26-53_bench1024/git/unitree_rl_mjlab.diff
+################################################################################
+[1m                            Learning iteration 0/30                             [0m 
+
+                               Run name: bench1024
+                            Total steps: 24576 
+                       Steps per second: 11707 
+                        Collection time: 1.678s 
+                          Learning time: 0.421s 
+                        Mean value loss: 1.0963
+                    Mean surrogate loss: 0.0022
+                      Mean entropy loss: 17.0351
+                            Mean reward: -3.92
+                    Mean episode length: 22.87
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0012
+  Episode_Reward/track_angular_velocity: 0.0044
+     Episode_Reward/body_orientation_l2: -0.0002
+                    Episode_Reward/pose: 0.0095
+            Episode_Reward/body_ang_vel: -0.0017
+        Episode_Reward/angular_momentum: -0.0001
+           Episode_Reward/is_terminated: -0.1106
+            Episode_Reward/joint_acc_l2: -0.0008
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.0144
+               Episode_Reward/foot_gait: 0.0030
+          Episode_Reward/foot_clearance: -0.0014
+               Episode_Reward/foot_slip: -0.0009
+            Episode_Reward/soft_landing: -0.0007
+             Episode_Reward/stand_still: -0.0001
+        Episode_Metrics/mean_action_acc: 1.7922
+             Metrics/twist/error_vel_xy: 0.0304
+            Metrics/twist/error_vel_yaw: 0.0207
+           Episode_Termination/time_out: 1.6667
+          Episode_Termination/fell_over: 0.0000
+    Episode_Termination/illegal_contact: 10.0000
+          Metrics/angular_momentum_mean: 0.3725
+             Metrics/slip_velocity_mean: 0.2536
+             Metrics/landing_force_mean: 82.2841
+--------------------------------------------------------------------------------
+                         Iteration time: 2.10s
+                           Time elapsed: 00:00:02
+                                    ETA: 00:01:00
+
+################################################################################
+[1m                            Learning iteration 1/30                             [0m 
+
+                               Run name: bench1024
+                            Total steps: 49152 
+                       Steps per second: 21216 
+                        Collection time: 0.983s 
+                          Learning time: 0.176s 
+                        Mean value loss: 1.9327
+                    Mean surrogate loss: -0.0062
+                      Mean entropy loss: 17.0459
+                            Mean reward: -4.05
+                    Mean episode length: 37.78
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0043
+  Episode_Reward/track_angular_velocity: 0.0114
+     Episode_Reward/body_orientation_l2: -0.0008
+                    Episode_Reward/pose: 0.0242
+            Episode_Reward/body_ang_vel: -0.0047
+        Episode_Reward/angular_momentum: -0.0002
+           Episode_Reward/is_terminated: -0.1972
+            Episode_Reward/joint_acc_l2: -0.0017
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.0389
+               Episode_Reward/foot_gait: 0.0079
+          Episode_Reward/foot_clearance: -0.0035
+               Episode_Reward/foot_slip: -0.0025
+            Episode_Reward/soft_landing: -0.0016
+             Episode_Reward/stand_still: -0.0004
+        Episode_Metrics/mean_action_acc: 1.9129
+             Metrics/twist/error_vel_xy: 0.0819
+            Metrics/twist/error_vel_yaw: 0.0607
+           Episode_Termination/time_out: 0.5000
+          Episode_Termination/fell_over: 0.1250
+    Episode_Termination/illegal_contact: 26.9167
+          Metrics/angular_momentum_mean: 0.3736
+             Metrics/slip_velocity_mean: 0.2314
+             Metrics/landing_force_mean: 79.1030
+--------------------------------------------------------------------------------
+                         Iteration time: 1.16s
+                           Time elapsed: 00:00:03
+                                    ETA: 00:00:45
+
+################################################################################
+[1m                            Learning iteration 2/30                             [0m 
+
+                               Run name: bench1024
+                            Total steps: 73728 
+                       Steps per second: 20818 
+                        Collection time: 1.026s 
+                          Learning time: 0.155s 
+                        Mean value loss: 1.0087
+                    Mean surrogate loss: -0.0096
+                      Mean entropy loss: 17.0646
+                            Mean reward: -4.06
+                    Mean episode length: 38.52
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0077
+  Episode_Reward/track_angular_velocity: 0.0132
+     Episode_Reward/body_orientation_l2: -0.0009
+                    Episode_Reward/pose: 0.0270
+            Episode_Reward/body_ang_vel: -0.0053
+        Episode_Reward/angular_momentum: -0.0002
+           Episode_Reward/is_terminated: -0.1988
+            Episode_Reward/joint_acc_l2: -0.0020
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.0443
+               Episode_Reward/foot_gait: 0.0087
+          Episode_Reward/foot_clearance: -0.0040
+               Episode_Reward/foot_slip: -0.0029
+            Episode_Reward/soft_landing: -0.0019
+             Episode_Reward/stand_still: -0.0005
+        Episode_Metrics/mean_action_acc: 1.9230
+             Metrics/twist/error_vel_xy: 0.0708
+            Metrics/twist/error_vel_yaw: 0.0679
+           Episode_Termination/time_out: 0.1250
+          Episode_Termination/fell_over: 0.0833
+    Episode_Termination/illegal_contact: 20.7083
+          Metrics/angular_momentum_mean: 0.3775
+             Metrics/slip_velocity_mean: 0.2362
+             Metrics/landing_force_mean: 79.2881
+--------------------------------------------------------------------------------
+                         Iteration time: 1.18s
+                           Time elapsed: 00:00:04
+                                    ETA: 00:00:39
+
+################################################################################
+[1m                            Learning iteration 3/30                             [0m 
+
+                               Run name: bench1024
+                            Total steps: 98304 
+                       Steps per second: 21948 
+                        Collection time: 0.969s 
+                          Learning time: 0.151s 
+                        Mean value loss: 0.5352
+                    Mean surrogate loss: -0.0104
+                      Mean entropy loss: 17.0730
+                            Mean reward: -4.02
+                    Mean episode length: 51.83
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0107
+  Episode_Reward/track_angular_velocity: 0.0152
+     Episode_Reward/body_orientation_l2: -0.0012
+                    Episode_Reward/pose: 0.0342
+            Episode_Reward/body_ang_vel: -0.0066
+        Episode_Reward/angular_momentum: -0.0002
+           Episode_Reward/is_terminated: -0.1985
+            Episode_Reward/joint_acc_l2: -0.0023
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.0550
+               Episode_Reward/foot_gait: 0.0111
+          Episode_Reward/foot_clearance: -0.0048
+               Episode_Reward/foot_slip: -0.0036
+            Episode_Reward/soft_landing: -0.0021
+             Episode_Reward/stand_still: -0.0004
+        Episode_Metrics/mean_action_acc: 1.9276
+             Metrics/twist/error_vel_xy: 0.0760
+            Metrics/twist/error_vel_yaw: 0.0886
+           Episode_Termination/time_out: 0.0833
+          Episode_Termination/fell_over: 0.0833
+    Episode_Termination/illegal_contact: 14.1250
+          Metrics/angular_momentum_mean: 0.3842
+             Metrics/slip_velocity_mean: 0.2362
+             Metrics/landing_force_mean: 78.8146
+--------------------------------------------------------------------------------
+                         Iteration time: 1.12s
+                           Time elapsed: 00:00:05
+                                    ETA: 00:00:36
+
+################################################################################
+[1m                            Learning iteration 4/30                             [0m 
+
+                               Run name: bench1024
+                            Total steps: 122880 
+                       Steps per second: 21750 
+                        Collection time: 0.966s 
+                          Learning time: 0.164s 
+                        Mean value loss: 0.2970
+                    Mean surrogate loss: -0.0123
+                      Mean entropy loss: 17.0768
+                            Mean reward: -4.25
+                    Mean episode length: 58.90
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0148
+  Episode_Reward/track_angular_velocity: 0.0181
+     Episode_Reward/body_orientation_l2: -0.0023
+                    Episode_Reward/pose: 0.0404
+            Episode_Reward/body_ang_vel: -0.0087
+        Episode_Reward/angular_momentum: -0.0003
+           Episode_Reward/is_terminated: -0.1994
+            Episode_Reward/joint_acc_l2: -0.0030
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.0675
+               Episode_Reward/foot_gait: 0.0132
+          Episode_Reward/foot_clearance: -0.0060
+               Episode_Reward/foot_slip: -0.0044
+            Episode_Reward/soft_landing: -0.0027
+             Episode_Reward/stand_still: -0.0008
+        Episode_Metrics/mean_action_acc: 1.9356
+             Metrics/twist/error_vel_xy: 0.0893
+            Metrics/twist/error_vel_yaw: 0.1100
+           Episode_Termination/time_out: 0.0417
+          Episode_Termination/fell_over: 0.2917
+    Episode_Termination/illegal_contact: 9.0000
+          Metrics/angular_momentum_mean: 0.3925
+             Metrics/slip_velocity_mean: 0.2348
+             Metrics/landing_force_mean: 79.1027
+--------------------------------------------------------------------------------
+                         Iteration time: 1.13s
+                           Time elapsed: 00:00:06
+                                    ETA: 00:00:33
+
+################################################################################
+[1m                            Learning iteration 5/30                             [0m 
+
+                               Run name: bench1024
+                            Total steps: 147456 
+                       Steps per second: 20816 
+                        Collection time: 1.016s 
+                          Learning time: 0.165s 
+                        Mean value loss: 0.2192
+                    Mean surrogate loss: -0.0104
+                      Mean entropy loss: 17.0742
+                            Mean reward: -4.03
+                    Mean episode length: 66.59
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0200
+  Episode_Reward/track_angular_velocity: 0.0225
+     Episode_Reward/body_orientation_l2: -0.0033
+                    Episode_Reward/pose: 0.0489
+            Episode_Reward/body_ang_vel: -0.0112
+        Episode_Reward/angular_momentum: -0.0003
+           Episode_Reward/is_terminated: -0.1950
+            Episode_Reward/joint_acc_l2: -0.0032
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.0799
+               Episode_Reward/foot_gait: 0.0166
+          Episode_Reward/foot_clearance: -0.0068
+               Episode_Reward/foot_slip: -0.0046
+            Episode_Reward/soft_landing: -0.0025
+             Episode_Reward/stand_still: -0.0004
+        Episode_Metrics/mean_action_acc: 1.9402
+             Metrics/twist/error_vel_xy: 0.0973
+            Metrics/twist/error_vel_yaw: 0.1265
+           Episode_Termination/time_out: 0.1250
+          Episode_Termination/fell_over: 0.3750
+    Episode_Termination/illegal_contact: 3.8333
+          Metrics/angular_momentum_mean: 0.4073
+             Metrics/slip_velocity_mean: 0.2341
+             Metrics/landing_force_mean: 80.3330
+--------------------------------------------------------------------------------
+                         Iteration time: 1.18s
+                           Time elapsed: 00:00:07
+                                    ETA: 00:00:31
+
+################################################################################
+[1m                            Learning iteration 6/30                             [0m 
+
+                               Run name: bench1024
+                            Total steps: 172032 
+                       Steps per second: 21119 
+                        Collection time: 0.987s 
+                          Learning time: 0.177s 
+                        Mean value loss: 0.2793
+                    Mean surrogate loss: -0.0087
+                      Mean entropy loss: 17.0686
+                            Mean reward: -4.32
+                    Mean episode length: 82.88
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0240
+  Episode_Reward/track_angular_velocity: 0.0247
+     Episode_Reward/body_orientation_l2: -0.0058
+                    Episode_Reward/pose: 0.0567
+            Episode_Reward/body_ang_vel: -0.0157
+        Episode_Reward/angular_momentum: -0.0005
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0045
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.1006
+               Episode_Reward/foot_gait: 0.0205
+          Episode_Reward/foot_clearance: -0.0099
+               Episode_Reward/foot_slip: -0.0068
+            Episode_Reward/soft_landing: -0.0040
+             Episode_Reward/stand_still: -0.0007
+        Episode_Metrics/mean_action_acc: 1.9278
+             Metrics/twist/error_vel_xy: 0.1285
+            Metrics/twist/error_vel_yaw: 0.1805
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.5417
+    Episode_Termination/illegal_contact: 2.9167
+          Metrics/angular_momentum_mean: 0.4209
+             Metrics/slip_velocity_mean: 0.2356
+             Metrics/landing_force_mean: 82.5615
+--------------------------------------------------------------------------------
+                         Iteration time: 1.16s
+                           Time elapsed: 00:00:09
+                                    ETA: 00:00:29
+
+################################################################################
+[1m                            Learning iteration 7/30                             [0m 
+
+                               Run name: bench1024
+                            Total steps: 196608 
+                       Steps per second: 20495 
+                        Collection time: 1.055s 
+                          Learning time: 0.144s 
+                        Mean value loss: 0.6103
+                    Mean surrogate loss: -0.0067
+                      Mean entropy loss: 17.0644
+                            Mean reward: -4.45
+                    Mean episode length: 114.99
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0349
+  Episode_Reward/track_angular_velocity: 0.0355
+     Episode_Reward/body_orientation_l2: -0.0052
+                    Episode_Reward/pose: 0.0674
+            Episode_Reward/body_ang_vel: -0.0170
+        Episode_Reward/angular_momentum: -0.0006
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0058
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.1301
+               Episode_Reward/foot_gait: 0.0259
+          Episode_Reward/foot_clearance: -0.0128
+               Episode_Reward/foot_slip: -0.0091
+            Episode_Reward/soft_landing: -0.0054
+             Episode_Reward/stand_still: -0.0017
+        Episode_Metrics/mean_action_acc: 1.9470
+             Metrics/twist/error_vel_xy: 0.1457
+            Metrics/twist/error_vel_yaw: 0.2099
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.6667
+    Episode_Termination/illegal_contact: 6.5417
+          Metrics/angular_momentum_mean: 0.4169
+             Metrics/slip_velocity_mean: 0.2371
+             Metrics/landing_force_mean: 83.0618
+--------------------------------------------------------------------------------
+                         Iteration time: 1.20s
+                           Time elapsed: 00:00:10
+                                    ETA: 00:00:28
+
+################################################################################
+[1m                            Learning iteration 8/30                             [0m 
+
+                               Run name: bench1024
+                            Total steps: 221184 
+                       Steps per second: 21230 
+                        Collection time: 1.003s 
+                          Learning time: 0.154s 
+                        Mean value loss: 0.6175
+                    Mean surrogate loss: -0.0087
+                      Mean entropy loss: 17.0689
+                            Mean reward: -4.51
+                    Mean episode length: 117.51
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0356
+  Episode_Reward/track_angular_velocity: 0.0426
+     Episode_Reward/body_orientation_l2: -0.0052
+                    Episode_Reward/pose: 0.0728
+            Episode_Reward/body_ang_vel: -0.0182
+        Episode_Reward/angular_momentum: -0.0006
+           Episode_Reward/is_terminated: -0.1977
+            Episode_Reward/joint_acc_l2: -0.0065
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.1440
+               Episode_Reward/foot_gait: 0.0289
+          Episode_Reward/foot_clearance: -0.0144
+               Episode_Reward/foot_slip: -0.0104
+            Episode_Reward/soft_landing: -0.0060
+             Episode_Reward/stand_still: -0.0022
+        Episode_Metrics/mean_action_acc: 1.9494
+             Metrics/twist/error_vel_xy: 0.1700
+            Metrics/twist/error_vel_yaw: 0.2192
+           Episode_Termination/time_out: 0.0833
+          Episode_Termination/fell_over: 0.3750
+    Episode_Termination/illegal_contact: 8.9583
+          Metrics/angular_momentum_mean: 0.4146
+             Metrics/slip_velocity_mean: 0.2366
+             Metrics/landing_force_mean: 83.7358
+--------------------------------------------------------------------------------
+                         Iteration time: 1.16s
+                           Time elapsed: 00:00:11
+                                    ETA: 00:00:26
+
+################################################################################
+[1m                            Learning iteration 9/30                             [0m 
+
+                               Run name: bench1024
+                            Total steps: 245760 
+                       Steps per second: 20851 
+                        Collection time: 1.030s 
+                          Learning time: 0.149s 
+                        Mean value loss: 0.5637
+                    Mean surrogate loss: -0.0098
+                      Mean entropy loss: 17.0879
+                            Mean reward: -4.62
+                    Mean episode length: 117.98
+                        Mean action std: 1.01
+   Episode_Reward/track_linear_velocity: 0.0390
+  Episode_Reward/track_angular_velocity: 0.0397
+     Episode_Reward/body_orientation_l2: -0.0047
+                    Episode_Reward/pose: 0.0704
+            Episode_Reward/body_ang_vel: -0.0175
+        Episode_Reward/angular_momentum: -0.0006
+           Episode_Reward/is_terminated: -0.1984
+            Episode_Reward/joint_acc_l2: -0.0065
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.1461
+               Episode_Reward/foot_gait: 0.0286
+          Episode_Reward/foot_clearance: -0.0142
+               Episode_Reward/foot_slip: -0.0099
+            Episode_Reward/soft_landing: -0.0060
+             Episode_Reward/stand_still: -0.0030
+        Episode_Metrics/mean_action_acc: 1.9420
+             Metrics/twist/error_vel_xy: 0.1650
+            Metrics/twist/error_vel_yaw: 0.2409
+           Episode_Termination/time_out: 0.0833
+          Episode_Termination/fell_over: 0.2500
+    Episode_Termination/illegal_contact: 9.5417
+          Metrics/angular_momentum_mean: 0.4165
+             Metrics/slip_velocity_mean: 0.2397
+             Metrics/landing_force_mean: 83.2304
+--------------------------------------------------------------------------------
+                         Iteration time: 1.18s
+                           Time elapsed: 00:00:12
+                                    ETA: 00:00:25
+
+################################################################################
+[1m                            Learning iteration 10/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 270336 
+                       Steps per second: 20960 
+                        Collection time: 1.008s 
+                          Learning time: 0.164s 
+                        Mean value loss: 0.4091
+                    Mean surrogate loss: -0.0101
+                      Mean entropy loss: 17.1010
+                            Mean reward: -4.42
+                    Mean episode length: 116.30
+                        Mean action std: 1.01
+   Episode_Reward/track_linear_velocity: 0.0429
+  Episode_Reward/track_angular_velocity: 0.0407
+     Episode_Reward/body_orientation_l2: -0.0048
+                    Episode_Reward/pose: 0.0675
+            Episode_Reward/body_ang_vel: -0.0173
+        Episode_Reward/angular_momentum: -0.0006
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0064
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.1450
+               Episode_Reward/foot_gait: 0.0286
+          Episode_Reward/foot_clearance: -0.0144
+               Episode_Reward/foot_slip: -0.0100
+            Episode_Reward/soft_landing: -0.0059
+             Episode_Reward/stand_still: -0.0029
+        Episode_Metrics/mean_action_acc: 1.9438
+             Metrics/twist/error_vel_xy: 0.1488
+            Metrics/twist/error_vel_yaw: 0.2299
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.0417
+    Episode_Termination/illegal_contact: 8.7917
+          Metrics/angular_momentum_mean: 0.4157
+             Metrics/slip_velocity_mean: 0.2419
+             Metrics/landing_force_mean: 83.4446
+--------------------------------------------------------------------------------
+                         Iteration time: 1.17s
+                           Time elapsed: 00:00:13
+                                    ETA: 00:00:23
+
+################################################################################
+[1m                            Learning iteration 11/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 294912 
+                       Steps per second: 19595 
+                        Collection time: 1.088s 
+                          Learning time: 0.166s 
+                        Mean value loss: 0.2940
+                    Mean surrogate loss: -0.0119
+                      Mean entropy loss: 17.0995
+                            Mean reward: -4.64
+                    Mean episode length: 111.94
+                        Mean action std: 1.01
+   Episode_Reward/track_linear_velocity: 0.0366
+  Episode_Reward/track_angular_velocity: 0.0375
+     Episode_Reward/body_orientation_l2: -0.0049
+                    Episode_Reward/pose: 0.0617
+            Episode_Reward/body_ang_vel: -0.0160
+        Episode_Reward/angular_momentum: -0.0006
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0059
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.1341
+               Episode_Reward/foot_gait: 0.0263
+          Episode_Reward/foot_clearance: -0.0131
+               Episode_Reward/foot_slip: -0.0091
+            Episode_Reward/soft_landing: -0.0051
+             Episode_Reward/stand_still: -0.0030
+        Episode_Metrics/mean_action_acc: 1.9369
+             Metrics/twist/error_vel_xy: 0.1449
+            Metrics/twist/error_vel_yaw: 0.2152
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.2083
+    Episode_Termination/illegal_contact: 7.2083
+          Metrics/angular_momentum_mean: 0.4197
+             Metrics/slip_velocity_mean: 0.2470
+             Metrics/landing_force_mean: 83.1408
+--------------------------------------------------------------------------------
+                         Iteration time: 1.25s
+                           Time elapsed: 00:00:14
+                                    ETA: 00:00:22
+
+################################################################################
+[1m                            Learning iteration 12/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 319488 
+                       Steps per second: 19302 
+                        Collection time: 1.100s 
+                          Learning time: 0.173s 
+                        Mean value loss: 0.2288
+                    Mean surrogate loss: -0.0100
+                      Mean entropy loss: 17.0947
+                            Mean reward: -4.44
+                    Mean episode length: 103.26
+                        Mean action std: 1.01
+   Episode_Reward/track_linear_velocity: 0.0388
+  Episode_Reward/track_angular_velocity: 0.0352
+     Episode_Reward/body_orientation_l2: -0.0047
+                    Episode_Reward/pose: 0.0580
+            Episode_Reward/body_ang_vel: -0.0147
+        Episode_Reward/angular_momentum: -0.0006
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0055
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.1262
+               Episode_Reward/foot_gait: 0.0245
+          Episode_Reward/foot_clearance: -0.0125
+               Episode_Reward/foot_slip: -0.0086
+            Episode_Reward/soft_landing: -0.0048
+             Episode_Reward/stand_still: -0.0024
+        Episode_Metrics/mean_action_acc: 1.9482
+             Metrics/twist/error_vel_xy: 0.1236
+            Metrics/twist/error_vel_yaw: 0.2003
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.0833
+    Episode_Termination/illegal_contact: 6.8333
+          Metrics/angular_momentum_mean: 0.4148
+             Metrics/slip_velocity_mean: 0.2435
+             Metrics/landing_force_mean: 82.9450
+--------------------------------------------------------------------------------
+                         Iteration time: 1.27s
+                           Time elapsed: 00:00:16
+                                    ETA: 00:00:21
+
+################################################################################
+[1m                            Learning iteration 13/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 344064 
+                       Steps per second: 20240 
+                        Collection time: 1.056s 
+                          Learning time: 0.159s 
+                        Mean value loss: 0.1415
+                    Mean surrogate loss: -0.0092
+                      Mean entropy loss: 17.0877
+                            Mean reward: -4.55
+                    Mean episode length: 107.82
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0379
+  Episode_Reward/track_angular_velocity: 0.0386
+     Episode_Reward/body_orientation_l2: -0.0058
+                    Episode_Reward/pose: 0.0602
+            Episode_Reward/body_ang_vel: -0.0168
+        Episode_Reward/angular_momentum: -0.0006
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0056
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.1330
+               Episode_Reward/foot_gait: 0.0266
+          Episode_Reward/foot_clearance: -0.0130
+               Episode_Reward/foot_slip: -0.0079
+            Episode_Reward/soft_landing: -0.0045
+             Episode_Reward/stand_still: -0.0020
+        Episode_Metrics/mean_action_acc: 1.9538
+             Metrics/twist/error_vel_xy: 0.1377
+            Metrics/twist/error_vel_yaw: 0.2009
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.2083
+    Episode_Termination/illegal_contact: 4.0000
+          Metrics/angular_momentum_mean: 0.4028
+             Metrics/slip_velocity_mean: 0.2374
+             Metrics/landing_force_mean: 83.8559
+--------------------------------------------------------------------------------
+                         Iteration time: 1.21s
+                           Time elapsed: 00:00:17
+                                    ETA: 00:00:19
+
+################################################################################
+[1m                            Learning iteration 14/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 368640 
+                       Steps per second: 17958 
+                        Collection time: 1.163s 
+                          Learning time: 0.205s 
+                        Mean value loss: 0.0892
+                    Mean surrogate loss: -0.0101
+                      Mean entropy loss: 17.0754
+                            Mean reward: -4.62
+                    Mean episode length: 114.02
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0398
+  Episode_Reward/track_angular_velocity: 0.0397
+     Episode_Reward/body_orientation_l2: -0.0074
+                    Episode_Reward/pose: 0.0695
+            Episode_Reward/body_ang_vel: -0.0194
+        Episode_Reward/angular_momentum: -0.0007
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0065
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.1494
+               Episode_Reward/foot_gait: 0.0301
+          Episode_Reward/foot_clearance: -0.0152
+               Episode_Reward/foot_slip: -0.0093
+            Episode_Reward/soft_landing: -0.0053
+             Episode_Reward/stand_still: -0.0009
+        Episode_Metrics/mean_action_acc: 1.9426
+             Metrics/twist/error_vel_xy: 0.1587
+            Metrics/twist/error_vel_yaw: 0.2423
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.1250
+    Episode_Termination/illegal_contact: 1.9167
+          Metrics/angular_momentum_mean: 0.3946
+             Metrics/slip_velocity_mean: 0.2335
+             Metrics/landing_force_mean: 83.7579
+--------------------------------------------------------------------------------
+                         Iteration time: 1.37s
+                           Time elapsed: 00:00:18
+                                    ETA: 00:00:18
+
+################################################################################
+[1m                            Learning iteration 15/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 393216 
+                       Steps per second: 17145 
+                        Collection time: 1.254s 
+                          Learning time: 0.179s 
+                        Mean value loss: 0.0833
+                    Mean surrogate loss: -0.0078
+                      Mean entropy loss: 17.0586
+                            Mean reward: -4.56
+                    Mean episode length: 123.87
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0474
+  Episode_Reward/track_angular_velocity: 0.0374
+     Episode_Reward/body_orientation_l2: -0.0065
+                    Episode_Reward/pose: 0.0726
+            Episode_Reward/body_ang_vel: -0.0181
+        Episode_Reward/angular_momentum: -0.0006
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0059
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.1516
+               Episode_Reward/foot_gait: 0.0311
+          Episode_Reward/foot_clearance: -0.0143
+               Episode_Reward/foot_slip: -0.0082
+            Episode_Reward/soft_landing: -0.0044
+             Episode_Reward/stand_still: 0.0000
+        Episode_Metrics/mean_action_acc: 1.9748
+             Metrics/twist/error_vel_xy: 0.1480
+            Metrics/twist/error_vel_yaw: 0.2587
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.1667
+    Episode_Termination/illegal_contact: 1.4167
+          Metrics/angular_momentum_mean: 0.3987
+             Metrics/slip_velocity_mean: 0.2368
+             Metrics/landing_force_mean: 83.0186
+--------------------------------------------------------------------------------
+                         Iteration time: 1.43s
+                           Time elapsed: 00:00:20
+                                    ETA: 00:00:17
+
+################################################################################
+[1m                            Learning iteration 16/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 417792 
+                       Steps per second: 16893 
+                        Collection time: 1.242s 
+                          Learning time: 0.212s 
+                        Mean value loss: 0.1748
+                    Mean surrogate loss: -0.0065
+                      Mean entropy loss: 17.0394
+                            Mean reward: -4.49
+                    Mean episode length: 143.97
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0620
+  Episode_Reward/track_angular_velocity: 0.0595
+     Episode_Reward/body_orientation_l2: -0.0057
+                    Episode_Reward/pose: 0.0869
+            Episode_Reward/body_ang_vel: -0.0229
+        Episode_Reward/angular_momentum: -0.0008
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0083
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.1927
+               Episode_Reward/foot_gait: 0.0385
+          Episode_Reward/foot_clearance: -0.0184
+               Episode_Reward/foot_slip: -0.0127
+            Episode_Reward/soft_landing: -0.0071
+             Episode_Reward/stand_still: -0.0027
+        Episode_Metrics/mean_action_acc: 1.9470
+             Metrics/twist/error_vel_xy: 0.1807
+            Metrics/twist/error_vel_yaw: 0.2754
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.0833
+    Episode_Termination/illegal_contact: 1.7083
+          Metrics/angular_momentum_mean: 0.3886
+             Metrics/slip_velocity_mean: 0.2368
+             Metrics/landing_force_mean: 83.1342
+--------------------------------------------------------------------------------
+                         Iteration time: 1.45s
+                           Time elapsed: 00:00:21
+                                    ETA: 00:00:16
+
+################################################################################
+[1m                            Learning iteration 17/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 442368 
+                       Steps per second: 19831 
+                        Collection time: 1.045s 
+                          Learning time: 0.195s 
+                        Mean value loss: 0.2844
+                    Mean surrogate loss: -0.0102
+                      Mean entropy loss: 17.0097
+                            Mean reward: -4.20
+                    Mean episode length: 187.88
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0725
+  Episode_Reward/track_angular_velocity: 0.0743
+     Episode_Reward/body_orientation_l2: -0.0043
+                    Episode_Reward/pose: 0.1155
+            Episode_Reward/body_ang_vel: -0.0258
+        Episode_Reward/angular_momentum: -0.0009
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0094
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.2205
+               Episode_Reward/foot_gait: 0.0438
+          Episode_Reward/foot_clearance: -0.0206
+               Episode_Reward/foot_slip: -0.0146
+            Episode_Reward/soft_landing: -0.0084
+             Episode_Reward/stand_still: -0.0024
+        Episode_Metrics/mean_action_acc: 1.9466
+             Metrics/twist/error_vel_xy: 0.2040
+            Metrics/twist/error_vel_yaw: 0.2908
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.1667
+    Episode_Termination/illegal_contact: 3.2083
+          Metrics/angular_momentum_mean: 0.3823
+             Metrics/slip_velocity_mean: 0.2393
+             Metrics/landing_force_mean: 82.1143
+--------------------------------------------------------------------------------
+                         Iteration time: 1.24s
+                           Time elapsed: 00:00:22
+                                    ETA: 00:00:15
+
+################################################################################
+[1m                            Learning iteration 18/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 466944 
+                       Steps per second: 19846 
+                        Collection time: 1.058s 
+                          Learning time: 0.180s 
+                        Mean value loss: 0.2253
+                    Mean surrogate loss: -0.0101
+                      Mean entropy loss: 17.0028
+                            Mean reward: -4.15
+                    Mean episode length: 187.84
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0725
+  Episode_Reward/track_angular_velocity: 0.0617
+     Episode_Reward/body_orientation_l2: -0.0043
+                    Episode_Reward/pose: 0.1227
+            Episode_Reward/body_ang_vel: -0.0282
+        Episode_Reward/angular_momentum: -0.0010
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0110
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.2365
+               Episode_Reward/foot_gait: 0.0469
+          Episode_Reward/foot_clearance: -0.0232
+               Episode_Reward/foot_slip: -0.0176
+            Episode_Reward/soft_landing: -0.0104
+             Episode_Reward/stand_still: -0.0031
+        Episode_Metrics/mean_action_acc: 1.9504
+             Metrics/twist/error_vel_xy: 0.2303
+            Metrics/twist/error_vel_yaw: 0.3888
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.0417
+    Episode_Termination/illegal_contact: 3.4167
+          Metrics/angular_momentum_mean: 0.3704
+             Metrics/slip_velocity_mean: 0.2391
+             Metrics/landing_force_mean: 81.8175
+--------------------------------------------------------------------------------
+                         Iteration time: 1.24s
+                           Time elapsed: 00:00:24
+                                    ETA: 00:00:14
+
+################################################################################
+[1m                            Learning iteration 19/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 491520 
+                       Steps per second: 18555 
+                        Collection time: 1.097s 
+                          Learning time: 0.228s 
+                        Mean value loss: 0.1552
+                    Mean surrogate loss: -0.0091
+                      Mean entropy loss: 17.0002
+                            Mean reward: -4.23
+                    Mean episode length: 194.63
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0795
+  Episode_Reward/track_angular_velocity: 0.0677
+     Episode_Reward/body_orientation_l2: -0.0039
+                    Episode_Reward/pose: 0.1282
+            Episode_Reward/body_ang_vel: -0.0262
+        Episode_Reward/angular_momentum: -0.0008
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0099
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.2307
+               Episode_Reward/foot_gait: 0.0477
+          Episode_Reward/foot_clearance: -0.0215
+               Episode_Reward/foot_slip: -0.0153
+            Episode_Reward/soft_landing: -0.0093
+             Episode_Reward/stand_still: -0.0014
+        Episode_Metrics/mean_action_acc: 1.9547
+             Metrics/twist/error_vel_xy: 0.2109
+            Metrics/twist/error_vel_yaw: 0.3514
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.1667
+    Episode_Termination/illegal_contact: 2.7500
+          Metrics/angular_momentum_mean: 0.3736
+             Metrics/slip_velocity_mean: 0.2389
+             Metrics/landing_force_mean: 81.7432
+--------------------------------------------------------------------------------
+                         Iteration time: 1.32s
+                           Time elapsed: 00:00:25
+                                    ETA: 00:00:12
+
+################################################################################
+[1m                            Learning iteration 20/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 516096 
+                       Steps per second: 12156 
+                        Collection time: 1.834s 
+                          Learning time: 0.188s 
+                        Mean value loss: 0.0889
+                    Mean surrogate loss: -0.0070
+                      Mean entropy loss: 16.9940
+                            Mean reward: -4.31
+                    Mean episode length: 204.39
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0951
+  Episode_Reward/track_angular_velocity: 0.0977
+     Episode_Reward/body_orientation_l2: -0.0060
+                    Episode_Reward/pose: 0.1615
+            Episode_Reward/body_ang_vel: -0.0358
+        Episode_Reward/angular_momentum: -0.0012
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0141
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.3169
+               Episode_Reward/foot_gait: 0.0620
+          Episode_Reward/foot_clearance: -0.0288
+               Episode_Reward/foot_slip: -0.0220
+            Episode_Reward/soft_landing: -0.0125
+             Episode_Reward/stand_still: -0.0065
+        Episode_Metrics/mean_action_acc: 1.9631
+             Metrics/twist/error_vel_xy: 0.3266
+            Metrics/twist/error_vel_yaw: 0.4730
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.0833
+    Episode_Termination/illegal_contact: 1.4167
+          Metrics/angular_momentum_mean: 0.3703
+             Metrics/slip_velocity_mean: 0.2395
+             Metrics/landing_force_mean: 83.3658
+--------------------------------------------------------------------------------
+                         Iteration time: 2.02s
+                           Time elapsed: 00:00:27
+                                    ETA: 00:00:11
+
+################################################################################
+[1m                            Learning iteration 21/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 540672 
+                       Steps per second: 19856 
+                        Collection time: 1.024s 
+                          Learning time: 0.214s 
+                        Mean value loss: 0.0560
+                    Mean surrogate loss: -0.0070
+                      Mean entropy loss: 16.9813
+                            Mean reward: -4.24
+                    Mean episode length: 200.47
+                        Mean action std: 1.00
+   Episode_Reward/track_linear_velocity: 0.0402
+  Episode_Reward/track_angular_velocity: 0.0449
+     Episode_Reward/body_orientation_l2: -0.0067
+                    Episode_Reward/pose: 0.0918
+            Episode_Reward/body_ang_vel: -0.0214
+        Episode_Reward/angular_momentum: -0.0007
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0064
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.1668
+               Episode_Reward/foot_gait: 0.0339
+          Episode_Reward/foot_clearance: -0.0134
+               Episode_Reward/foot_slip: -0.0093
+            Episode_Reward/soft_landing: -0.0040
+             Episode_Reward/stand_still: -0.0018
+        Episode_Metrics/mean_action_acc: 1.9675
+             Metrics/twist/error_vel_xy: 0.2105
+            Metrics/twist/error_vel_yaw: 0.2617
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.2500
+    Episode_Termination/illegal_contact: 1.2500
+          Metrics/angular_momentum_mean: 0.3759
+             Metrics/slip_velocity_mean: 0.2384
+             Metrics/landing_force_mean: 84.4264
+--------------------------------------------------------------------------------
+                         Iteration time: 1.24s
+                           Time elapsed: 00:00:28
+                                    ETA: 00:00:10
+
+################################################################################
+[1m                            Learning iteration 22/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 565248 
+                       Steps per second: 20590 
+                        Collection time: 1.017s 
+                          Learning time: 0.177s 
+                        Mean value loss: 0.0470
+                    Mean surrogate loss: -0.0071
+                      Mean entropy loss: 16.9606
+                            Mean reward: -4.30
+                    Mean episode length: 195.83
+                        Mean action std: 0.99
+   Episode_Reward/track_linear_velocity: 0.0583
+  Episode_Reward/track_angular_velocity: 0.0681
+     Episode_Reward/body_orientation_l2: -0.0086
+                    Episode_Reward/pose: 0.1322
+            Episode_Reward/body_ang_vel: -0.0301
+        Episode_Reward/angular_momentum: -0.0010
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0097
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.2400
+               Episode_Reward/foot_gait: 0.0473
+          Episode_Reward/foot_clearance: -0.0209
+               Episode_Reward/foot_slip: -0.0140
+            Episode_Reward/soft_landing: -0.0077
+             Episode_Reward/stand_still: -0.0026
+        Episode_Metrics/mean_action_acc: 1.9684
+             Metrics/twist/error_vel_xy: 0.2943
+            Metrics/twist/error_vel_yaw: 0.3619
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.4167
+    Episode_Termination/illegal_contact: 1.1250
+          Metrics/angular_momentum_mean: 0.3853
+             Metrics/slip_velocity_mean: 0.2388
+             Metrics/landing_force_mean: 84.3731
+--------------------------------------------------------------------------------
+                         Iteration time: 1.19s
+                           Time elapsed: 00:00:29
+                                    ETA: 00:00:09
+
+################################################################################
+[1m                            Learning iteration 23/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 589824 
+                       Steps per second: 22041 
+                        Collection time: 0.950s 
+                          Learning time: 0.165s 
+                        Mean value loss: 0.0638
+                    Mean surrogate loss: -0.0107
+                      Mean entropy loss: 16.9030
+                            Mean reward: -4.40
+                    Mean episode length: 205.89
+                        Mean action std: 0.99
+   Episode_Reward/track_linear_velocity: 0.0702
+  Episode_Reward/track_angular_velocity: 0.0886
+     Episode_Reward/body_orientation_l2: -0.0102
+                    Episode_Reward/pose: 0.2001
+            Episode_Reward/body_ang_vel: -0.0455
+        Episode_Reward/angular_momentum: -0.0015
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0169
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.3583
+               Episode_Reward/foot_gait: 0.0766
+          Episode_Reward/foot_clearance: -0.0388
+               Episode_Reward/foot_slip: -0.0289
+            Episode_Reward/soft_landing: -0.0175
+             Episode_Reward/stand_still: 0.0000
+        Episode_Metrics/mean_action_acc: 1.9536
+             Metrics/twist/error_vel_xy: 0.5017
+            Metrics/twist/error_vel_yaw: 0.6059
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.5417
+    Episode_Termination/illegal_contact: 1.5833
+          Metrics/angular_momentum_mean: 0.3803
+             Metrics/slip_velocity_mean: 0.2376
+             Metrics/landing_force_mean: 85.9662
+--------------------------------------------------------------------------------
+                         Iteration time: 1.11s
+                           Time elapsed: 00:00:31
+                                    ETA: 00:00:07
+
+################################################################################
+[1m                            Learning iteration 24/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 614400 
+                       Steps per second: 20659 
+                        Collection time: 1.001s 
+                          Learning time: 0.189s 
+                        Mean value loss: 0.0568
+                    Mean surrogate loss: -0.0105
+                      Mean entropy loss: 16.8284
+                            Mean reward: -4.47
+                    Mean episode length: 227.08
+                        Mean action std: 0.98
+   Episode_Reward/track_linear_velocity: 0.0868
+  Episode_Reward/track_angular_velocity: 0.0932
+     Episode_Reward/body_orientation_l2: -0.0107
+                    Episode_Reward/pose: 0.1950
+            Episode_Reward/body_ang_vel: -0.0447
+        Episode_Reward/angular_momentum: -0.0014
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0131
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.3502
+               Episode_Reward/foot_gait: 0.0732
+          Episode_Reward/foot_clearance: -0.0299
+               Episode_Reward/foot_slip: -0.0190
+            Episode_Reward/soft_landing: -0.0092
+             Episode_Reward/stand_still: 0.0000
+        Episode_Metrics/mean_action_acc: 1.9608
+             Metrics/twist/error_vel_xy: 0.3946
+            Metrics/twist/error_vel_yaw: 0.5501
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.4583
+    Episode_Termination/illegal_contact: 1.4583
+          Metrics/angular_momentum_mean: 0.3784
+             Metrics/slip_velocity_mean: 0.2329
+             Metrics/landing_force_mean: 84.8684
+--------------------------------------------------------------------------------
+                         Iteration time: 1.19s
+                           Time elapsed: 00:00:32
+                                    ETA: 00:00:06
+
+################################################################################
+[1m                            Learning iteration 25/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 638976 
+                       Steps per second: 23894 
+                        Collection time: 0.865s 
+                          Learning time: 0.163s 
+                        Mean value loss: 0.0236
+                    Mean surrogate loss: -0.0111
+                      Mean entropy loss: 16.7546
+                            Mean reward: -4.48
+                    Mean episode length: 243.88
+                        Mean action std: 0.97
+   Episode_Reward/track_linear_velocity: 0.1156
+  Episode_Reward/track_angular_velocity: 0.1095
+     Episode_Reward/body_orientation_l2: -0.0112
+                    Episode_Reward/pose: 0.1983
+            Episode_Reward/body_ang_vel: -0.0441
+        Episode_Reward/angular_momentum: -0.0015
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0140
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.3707
+               Episode_Reward/foot_gait: 0.0773
+          Episode_Reward/foot_clearance: -0.0318
+               Episode_Reward/foot_slip: -0.0231
+            Episode_Reward/soft_landing: -0.0099
+             Episode_Reward/stand_still: 0.0000
+        Episode_Metrics/mean_action_acc: 1.9766
+             Metrics/twist/error_vel_xy: 0.3542
+            Metrics/twist/error_vel_yaw: 0.5509
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.2917
+    Episode_Termination/illegal_contact: 1.5000
+          Metrics/angular_momentum_mean: 0.3675
+             Metrics/slip_velocity_mean: 0.2289
+             Metrics/landing_force_mean: 85.3210
+--------------------------------------------------------------------------------
+                         Iteration time: 1.03s
+                           Time elapsed: 00:00:33
+                                    ETA: 00:00:05
+
+################################################################################
+[1m                            Learning iteration 26/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 663552 
+                       Steps per second: 24387 
+                        Collection time: 0.840s 
+                          Learning time: 0.168s 
+                        Mean value loss: 0.0169
+                    Mean surrogate loss: -0.0127
+                      Mean entropy loss: 16.5742
+                            Mean reward: -4.48
+                    Mean episode length: 249.15
+                        Mean action std: 0.96
+   Episode_Reward/track_linear_velocity: 0.0687
+  Episode_Reward/track_angular_velocity: 0.1141
+     Episode_Reward/body_orientation_l2: -0.0125
+                    Episode_Reward/pose: 0.2276
+            Episode_Reward/body_ang_vel: -0.0490
+        Episode_Reward/angular_momentum: -0.0016
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0180
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.3994
+               Episode_Reward/foot_gait: 0.0851
+          Episode_Reward/foot_clearance: -0.0400
+               Episode_Reward/foot_slip: -0.0278
+            Episode_Reward/soft_landing: -0.0165
+             Episode_Reward/stand_still: 0.0000
+        Episode_Metrics/mean_action_acc: 1.9397
+             Metrics/twist/error_vel_xy: 0.5599
+            Metrics/twist/error_vel_yaw: 0.6241
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 0.4583
+    Episode_Termination/illegal_contact: 1.2917
+          Metrics/angular_momentum_mean: 0.3600
+             Metrics/slip_velocity_mean: 0.2249
+             Metrics/landing_force_mean: 84.9148
+--------------------------------------------------------------------------------
+                         Iteration time: 1.01s
+                           Time elapsed: 00:00:34
+                                    ETA: 00:00:03
+
+################################################################################
+[1m                            Learning iteration 27/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 688128 
+                       Steps per second: 25933 
+                        Collection time: 0.789s 
+                          Learning time: 0.159s 
+                        Mean value loss: 0.0102
+                    Mean surrogate loss: -0.0153
+                      Mean entropy loss: 16.3834
+                            Mean reward: -4.48
+                    Mean episode length: 249.15
+                        Mean action std: 0.94
+   Episode_Reward/track_linear_velocity: 0.0064
+  Episode_Reward/track_angular_velocity: 0.0913
+     Episode_Reward/body_orientation_l2: -0.0140
+                    Episode_Reward/pose: 0.1233
+            Episode_Reward/body_ang_vel: -0.0263
+        Episode_Reward/angular_momentum: -0.0010
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0077
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.2026
+               Episode_Reward/foot_gait: 0.0464
+          Episode_Reward/foot_clearance: -0.0170
+               Episode_Reward/foot_slip: -0.0090
+            Episode_Reward/soft_landing: -0.0040
+             Episode_Reward/stand_still: 0.0000
+        Episode_Metrics/mean_action_acc: 1.8860
+             Metrics/twist/error_vel_xy: 0.4100
+            Metrics/twist/error_vel_yaw: 0.2096
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 1.0000
+    Episode_Termination/illegal_contact: 1.0000
+          Metrics/angular_momentum_mean: 0.3597
+             Metrics/slip_velocity_mean: 0.2120
+             Metrics/landing_force_mean: 83.1982
+--------------------------------------------------------------------------------
+                         Iteration time: 0.95s
+                           Time elapsed: 00:00:35
+                                    ETA: 00:00:02
+
+################################################################################
+[1m                            Learning iteration 28/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 712704 
+                       Steps per second: 28907 
+                        Collection time: 0.701s 
+                          Learning time: 0.149s 
+                        Mean value loss: 0.0085
+                    Mean surrogate loss: -0.0163
+                      Mean entropy loss: 16.1598
+                            Mean reward: -4.48
+                    Mean episode length: 249.15
+                        Mean action std: 0.92
+   Episode_Reward/track_linear_velocity: 0.0064
+  Episode_Reward/track_angular_velocity: 0.0913
+     Episode_Reward/body_orientation_l2: -0.0140
+                    Episode_Reward/pose: 0.1233
+            Episode_Reward/body_ang_vel: -0.0263
+        Episode_Reward/angular_momentum: -0.0010
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0077
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.2026
+               Episode_Reward/foot_gait: 0.0464
+          Episode_Reward/foot_clearance: -0.0170
+               Episode_Reward/foot_slip: -0.0090
+            Episode_Reward/soft_landing: -0.0040
+             Episode_Reward/stand_still: 0.0000
+        Episode_Metrics/mean_action_acc: 1.8860
+             Metrics/twist/error_vel_xy: 0.4100
+            Metrics/twist/error_vel_yaw: 0.2096
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 1.0000
+    Episode_Termination/illegal_contact: 1.0000
+          Metrics/angular_momentum_mean: 0.3382
+             Metrics/slip_velocity_mean: 0.2188
+             Metrics/landing_force_mean: 83.4236
+--------------------------------------------------------------------------------
+                         Iteration time: 0.85s
+                           Time elapsed: 00:00:36
+                                    ETA: 00:00:01
+
+################################################################################
+[1m                            Learning iteration 29/30                            [0m 
+
+                               Run name: bench1024
+                            Total steps: 737280 
+                       Steps per second: 27863 
+                        Collection time: 0.717s 
+                          Learning time: 0.165s 
+                        Mean value loss: 0.0093
+                    Mean surrogate loss: -0.0158
+                      Mean entropy loss: 15.9004
+                            Mean reward: -4.48
+                    Mean episode length: 249.15
+                        Mean action std: 0.90
+   Episode_Reward/track_linear_velocity: 0.0064
+  Episode_Reward/track_angular_velocity: 0.0913
+     Episode_Reward/body_orientation_l2: -0.0140
+                    Episode_Reward/pose: 0.1233
+            Episode_Reward/body_ang_vel: -0.0263
+        Episode_Reward/angular_momentum: -0.0010
+           Episode_Reward/is_terminated: -0.2000
+            Episode_Reward/joint_acc_l2: -0.0077
+        Episode_Reward/joint_pos_limits: 0.0000
+          Episode_Reward/action_rate_l2: -0.2026
+               Episode_Reward/foot_gait: 0.0464
+          Episode_Reward/foot_clearance: -0.0170
+               Episode_Reward/foot_slip: -0.0090
+            Episode_Reward/soft_landing: -0.0040
+             Episode_Reward/stand_still: 0.0000
+        Episode_Metrics/mean_action_acc: 1.8860
+             Metrics/twist/error_vel_xy: 0.4100
+            Metrics/twist/error_vel_yaw: 0.2096
+           Episode_Termination/time_out: 0.0000
+          Episode_Termination/fell_over: 1.0000
+    Episode_Termination/illegal_contact: 1.0000
+          Metrics/angular_momentum_mean: 0.3332
+             Metrics/slip_velocity_mean: 0.2055
+             Metrics/landing_force_mean: 80.4585
+--------------------------------------------------------------------------------
+                         Iteration time: 0.88s
+                           Time elapsed: 00:00:37
+                                    ETA: 00:00:00
+

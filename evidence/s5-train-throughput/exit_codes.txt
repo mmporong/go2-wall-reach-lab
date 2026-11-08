@@ -1,0 +1,4 @@
+num_envs=1024 exit=0
+num_envs=2048 exit=0
+num_envs=4096 exit=0
+num_envs=8192 exit=0
