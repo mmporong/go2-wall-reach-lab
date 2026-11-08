@@ -12,7 +12,7 @@ All planned milestones pass in simulation:
 - A quasi-static contact-sequence plan with a stance force controller climbs into the pose and back in 66 s (base tracking 8.6 mm, no torque saturation).
 - The arm presses a wall lever at 1.28 m, which the four-legged pose cannot reach, past 40 degrees while the body moves 3.6 mm.
 - Under 14 changed conditions the nominal plan succeeds 10 times; low friction (0.5 and below) is the main failure.
-- Link loads and a bracket stress bound (14.5 MPa, beam theory) are computed over the whole mission and shown in a captioned video.
+- Link loads and a bracket stress bound (14.5 MPa, beam theory) are computed over the whole mission and shown as an interactive heatmap and in captioned videos, one with each link coloured by its joint load.
 
 Arm torques are judged against a limit derived from the rated payload; against the public URDF limit the arm shoulder would be overloaded. RL training runs in WSL with `unitree_rl_mjlab` at about 50k steps/s on an RTX 3060, and is not yet used for the climb.
 
@@ -39,7 +39,8 @@ python -m go2_wall.transition --out evidence/<run-id>
 python -m go2_wall.lever --plan evidence/s6-transition/plan.json --out evidence/<run-id> --pitch 40
 python tools/run_conditions.py evidence/s6-transition/plan.json evidence/<run-id>
 python -m go2_wall.loads --mission evidence/<run-id>/mission.npz
-python tools/render_mission.py evidence/<run-id> evidence/<run-id>/mission.mp4
+python tools/render_mission.py evidence/<run-id> evidence/<run-id>/mission.mp4 [--heat]
+python tools/load_heatmap.py evidence/<run-id> evidence/<run-id>/heatmap.html
 ```
 
 ## Layout

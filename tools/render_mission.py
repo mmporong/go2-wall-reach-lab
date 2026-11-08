@@ -1,6 +1,9 @@
 """Render the mission log to an MP4 with load captions, using ffmpeg inside WSL.
 
-Usage: python tools/render_mission.py <dir with mission.npz and loads.npz> <out.mp4>
+Usage: python tools/render_mission.py <dir with mission.npz and loads.npz> <out.mp4> [--heat]
+
+With --heat each link is coloured by the torque ratio of the joint that drives it and the
+bracket plate by its stress, on the same blue ramp as tools/load_heatmap.py.
 
 Frames come from the logged states at 25 fps. Captions are an ASS subtitle file burned in by
 ffmpeg (libass) with the Windows Malgun Gothic font, since WSL has no Korean font installed.
@@ -12,6 +15,7 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
+from load_heatmap import colour
 
 from go2_wall import lever as lv
 from go2_wall.statics import joint_names
@@ -42,7 +46,26 @@ def clock(seconds: float) -> str:
     return f"{int(hours)}:{int(minutes):02d}:{secs:05.2f}"
 
 
-def captions(mission: dict, loads: dict, path: Path) -> None:
+def heat_targets(model) -> tuple[list[tuple[int, list[int]]], list[int]]:
+    """Visual geoms of each joint's body, keyed by its index in joint_names(), and the plate."""
+    names = joint_names()
+    pairs = []
+    for index, name in enumerate(names):
+        body = model.jnt_bodyid[model.joint(name).id]
+        geoms = [g for g in range(model.ngeom) if model.geom_bodyid[g] == body]
+        pairs.append((index, geoms))
+    plate = [model.geom("bracket_plate").id]
+    for _, geoms in pairs:
+        model.geom_matid[geoms] = -1
+    model.geom_matid[plate] = -1
+    return pairs, plate
+
+
+def rgba(hex_colour: str) -> list[float]:
+    return [int(hex_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)] + [1.0]
+
+
+def captions(mission: dict, loads: dict, path: Path, heat: bool = False) -> None:
     names = joint_names()
     short = {n: n.replace("_joint", "").replace("arm_", "팔 ") for n in names}
     lines = [
@@ -81,16 +104,19 @@ def captions(mission: dict, loads: dict, path: Path) -> None:
             f"뒷다리 종아리 토크 {calf:5.1f} Nm   앞발 벽 반력 {wall:5.1f} N\\N"
             f"레버 {angle[k]:4.1f}°   브래킷 응력 {stress[mask].max():4.1f} MPa"
         )
+        if heat:
+            text += "\\N몸체 색: 관절 토크 비율 (연함 0% → 진함 100%)"
         lines.append(f"Dialogue: 0,{clock(start)},{clock(start + step)},Box,{text}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main() -> None:
     folder, out = Path(sys.argv[1]), Path(sys.argv[2])
+    heat = "--heat" in sys.argv[3:]
     mission = dict(np.load(folder / "mission.npz"))
     loads = dict(np.load(folder / "loads.npz"))
-    subtitle = folder / "captions.ass"
-    captions(mission, loads, subtitle)
+    subtitle = folder / ("captions_heat.ass" if heat else "captions.ass")
+    captions(mission, loads, subtitle, heat)
     model, data = lv.build_scene()
     model.vis.global_.offwidth, model.vis.global_.offheight = WIDTH, HEIGHT
     model.vis.headlight.ambient[:] = [0.45, 0.45, 0.45]
@@ -98,6 +124,9 @@ def main() -> None:
     model.geom_rgba[model.geom("floor").id] = [0.82, 0.83, 0.85, 1]
     model.geom_rgba[model.geom("wall").id] = [0.93, 0.94, 0.95, 1]
     renderer = mujoco.Renderer(model, HEIGHT, WIDTH)
+    if heat:
+        pairs, plate = heat_targets(model)
+        stress_top = float(np.ceil(loads["bracket_mpa"].max()))
     camera = mujoco.MjvCamera()
     camera.lookat[:] = [0.42, 0.0, 0.62]
     camera.distance, camera.azimuth, camera.elevation = 2.3, 50, -15
@@ -133,6 +162,10 @@ def main() -> None:
     for t in np.arange(0, times[-1], 1 / FPS):
         k = min(int(np.searchsorted(times, t)), len(times) - 1)
         data.qpos[:] = mission["log_qpos"][k]
+        if heat:
+            for index, geoms in pairs:
+                model.geom_rgba[geoms] = rgba(colour(loads["torque_ratio"][k][index], 1.0))
+            model.geom_rgba[plate] = rgba(colour(loads["bracket_mpa"][k], stress_top))
         mujoco.mj_forward(model, data)
         renderer.update_scene(data, camera)
         encoder.stdin.write(renderer.render().tobytes())
