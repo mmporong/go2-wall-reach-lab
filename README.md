@@ -1,12 +1,20 @@
 # Go2 Wall Reach Lab
 
-MuJoCo experiments for a Unitree Go2 with a D1 arm. The robot braces its front feet on a wall to work above its four-legged reach, and joint, contact, and link loads are computed along the way.
+MuJoCo experiments for a Unitree Go2 with a D1 arm. The robot climbs onto a wall with its front feet, presses a lever above its four-legged reach, and climbs back down, and joint, contact, and link loads are computed along the way.
 
 The arm sits on a bracket 150 mm ahead of the stock mount. On the stock mount, bracing on the wall gives no extra height; on the bracket it reaches 1.332 m against 1.175 m on four legs.
 
 ## Status
 
-The combined model and a static wall-braced pose are verified in contact physics, including a check against the simulator settings recommended in the MuJoCo 4.0 tuning guide. RL training runs in WSL with `unitree_rl_mjlab`; on an RTX 3060 the Go2 walking task trains at about 50k steps/s with 8,192 environments. The transition into the pose, lever operation, and link stress analysis are not built yet.
+All planned milestones pass in simulation:
+
+- A static wall-braced pose holds in contact physics, checked against the MuJoCo 4.0 tuning-guide settings.
+- A quasi-static contact-sequence plan with a stance force controller climbs into the pose and back in 66 s (base tracking 8.6 mm, no torque saturation).
+- The arm presses a wall lever at 1.28 m, which the four-legged pose cannot reach, past 40 degrees while the body moves 3.6 mm.
+- Under 14 changed conditions the nominal plan succeeds 10 times; low friction (0.5 and below) is the main failure.
+- Link loads and a bracket stress bound (14.5 MPa, beam theory) are computed over the whole mission and shown in a captioned video.
+
+Arm torques are judged against a limit derived from the rated payload; against the public URDF limit the arm shoulder would be overloaded. RL training runs in WSL with `unitree_rl_mjlab` at about 50k steps/s on an RTX 3060, and is not yet used for the climb.
 
 ## Setup
 
@@ -27,14 +35,23 @@ Training uses a separate WSL environment. `configs/train_constraints.txt` pins M
 python -m go2_wall.d1_estimate
 python tools/run_matrix.py evidence/<run-id>
 python tools/mount_study.py evidence/<run-id>
+python -m go2_wall.transition --out evidence/<run-id>
+python -m go2_wall.lever --plan evidence/s6-transition/plan.json --out evidence/<run-id> --pitch 40
+python tools/run_conditions.py evidence/s6-transition/plan.json evidence/<run-id>
+python -m go2_wall.loads --mission evidence/<run-id>/mission.npz
+python tools/render_mission.py evidence/<run-id> evidence/<run-id>/mission.mp4
 ```
 
 ## Layout
 
-- `configs/d1_parameters.json`: arm parameters, each graded by evidence
+- `configs/d1_parameters.json`: arm, bracket, and lever parameters, each graded by evidence
 - `docs/parameters.md`: how missing arm data is estimated
 - `docs/first-results.md`: load and reach results on the stock mount
 - `docs/front-mount-results.md`: load and reach results on the front bracket
 - `docs/train-throughput.md`: RL training throughput on an RTX 3060
-- `src/go2_wall/`: model builder, static solver, pose search, physics hold
+- `docs/stand-up-results.md`: climbing onto the wall and back
+- `docs/lever-results.md`: lever operation
+- `docs/conditions-results.md`: friction, wall, lever, and mass conditions
+- `docs/loads-results.md`: joint and link loads, bracket stress, video
+- `src/go2_wall/`: model builder, static solver, pose search, physics hold, transition planner and controller, lever task, load analysis
 - `evidence/`: generated results

@@ -3,9 +3,9 @@
 ## 지금 위치
 
 - 기준: 2026-11-08, `main`
-- 완료: S0~S6 (M0, M1, M2), 결정 D1 반영
-- 다음: S7 레버 조작 M3
-- 재현: `python tools/fetch_assets.py`, `python tools/run_matrix.py evidence/<ID>`, `python tools/mount_study.py evidence/<ID>`, 학습 처리량은 `docs/train-throughput.md`
+- 완료: S0~S9 (M0~M5) 전체, 결정 D1 반영
+- 다음: 계획 조각 없음. 아래 "남은 개선" 중 선택
+- 재현: `python tools/fetch_assets.py`, `python tools/run_matrix.py evidence/<ID>`, `python tools/mount_study.py evidence/<ID>`, `python -m go2_wall.transition --out <dir>`, `python -m go2_wall.lever --plan <plan.json> --out <dir> --pitch 40`, `python tools/run_conditions.py <plan.json> <dir>`, `python -m go2_wall.loads --mission <mission.npz>`, `python tools/render_mission.py <dir> <mp4>`. 학습 처리량은 `docs/train-throughput.md`
 
 ## 조각 상태
 
@@ -18,16 +18,36 @@
 | S4 물리 유지 M1 | 완료 | 등 중앙 `docs/first-results.md`, 앞쪽 브래킷 `docs/front-mount-results.md` |
 | S5 학습 처리량 | 완료 | `docs/train-throughput.md`, 환경 8,192개에서 초당 49,682 step |
 | S6 일어서기 경로 M2 | 완료 | `docs/stand-up-results.md`, 왕복 66초, 몸통 오차 8.6mm, 포화 0 |
-| S7 레버 조작 M3 | 진행 | 다음 조각 |
+| S7 레버 조작 M3 | 완료 | `docs/lever-results.md`, 레버 52.7°, 조작 중 몸통 3.6mm, 미끄러짐 1.4mm |
+| S8 조건별 평가 M4 | 완료 | `docs/conditions-results.md`, 14개 중 10개 성공, 마찰 0.5 이하·벽 20mm 멀리·레버 1.31m 실패 |
+| S9 하중과 영상 M5 | 완료 | `docs/loads-results.md`, 브래킷 최대 14.5MPa(안전율 19), `evidence/s9-loads/mission.mp4` |
 
 ## 결정
 
 | ID | 내용 | 결과 | 시점 |
 |---|---|---|---|
 | D1 | 팔 장착 위치 | 2026-11-08 결정: 앞쪽 150mm 브래킷. 벽 짚기 1.332m, 네 발 최대 1.175m로 157mm 이득 | 완료 |
-| D2 | 조작 대상 레버의 필요 힘 | 대기. 권장은 세 토크 기준을 모두 넘기는 10N 미만 | S7 전 |
+| D2 | 조작 대상 레버의 필요 힘 | 미결정. 5N으로 가정해 진행했고 S8에서 3~10N 모두 통과(`derived` 팔 한계 기준). 권장 10N 이하 | 사용자 결정 |
+
+## 남은 개선
+
+| 항목 | 이유 | 근거 |
+|---|---|---|
+| 팔 접기 자세 최적화 | 오르는 동안 팔 J2 5.8N·m. 공개 URDF 한계(3.33N·m) 기준으로는 오르기부터 넘는다 | `docs/loads-results.md` |
+| 낮은 마찰 대응 | 마찰 0.5 이하에서 벽 발 29~76mm 미끄러짐 | `docs/conditions-results.md` |
+| 레버 각도 정밀도 | 팔 PD 강성 부족으로 계획보다 10° 더 내려감 | `docs/lever-results.md` |
+| D1 실제 토크 확인 | 레버 조작 중 J2 7.0N·m가 공개 URDF 한계의 211% | `docs/parameters.md` |
+| 학습 정책 비교 | S5 환경으로 일어서기 정책을 학습해 계획 방식과 하중 비교 | `docs/train-throughput.md` |
 
 ## 작업 기록
+
+### 2026-11-08 S7~S9 레버, 조건 평가, 하중
+
+- 레버: 경첩 1.28m, T자 손잡이, 필요 힘 5N(가정). 네 발 자세는 팔 끝 0~80° 어디서도 시작점에 닿지 않는다. M3 통과(52.7°, 몸통 3.6mm, 미끄러짐 1.4mm).
+- 첫 레버 실행은 손잡이가 자기 무게로 내려간 상태에서 통과로 나왔다. 균형추와 마찰 제약 시간 상수 0.004s로 장면을 고치고 조작 전 각도 검사를 판정에 추가했다.
+- 조건 평가 14개 중 10개 성공. 마찰이 가장 민감하다.
+- 하중: 브래킷 최대 14.5MPa(보 이론 상한), 다리는 전이 구간 앞다리 thigh 73%가 최대, 뒷다리 hip 굽힘 17.4N·m가 모터 토크의 2.4배. 팔 J2는 `derived` 70%, OSU 143%, URDF 211%.
+- 영상은 WSL ffmpeg로 렌더하고 한글 자막은 Windows 맑은 고딕(`fontsdir`)으로 입혔다.
 
 ### 2026-11-08 S6 일어서기와 내려오기
 
