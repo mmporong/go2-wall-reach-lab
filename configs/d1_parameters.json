@@ -33,6 +33,22 @@
     "grade": "public_model",
     "source": "nayon007/Loco-Manipulation-with-RL-for-Go2-D1-Robot go2d1.urdf, joint z1_to_go2"
   },
+  "front_bracket": {
+    "value": {
+      "mount_forward_m": 0.15,
+      "plate_rear_x_m": -0.04,
+      "plate_ahead_of_arm_m": 0.035,
+      "plate_width_m": 0.08,
+      "plate_thickness_m": 0.006
+    },
+    "grade": "assumption",
+    "source": "Decision D1 (2026-11-08): move the arm 150 mm forward on a plate bolted to the stock mount, chosen from evidence/s4-mount-study. Plate spans 40 mm behind the stock mount (x=0) to 35 mm ahead of the arm axis (x=0.15) and stays inside the trunk box (half-length 0.1881 m). The arm sits on the plate, so the mount rises by the plate thickness. Final plate geometry is set by the S9 FEM."
+  },
+  "aluminum_density_kg_m3": {
+    "value": 2700,
+    "grade": "derived",
+    "source": "Standard density of 6061 aluminum, 2.70 g/cm3. Plate mass = density x plate volume."
+  },
   "joint_velocity_limit_rad_s": {
     "value": [
       1.05,

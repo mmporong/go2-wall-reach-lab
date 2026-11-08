@@ -23,6 +23,36 @@ def load_parameters() -> dict:
     return json.loads(PARAMS.read_text(encoding="utf-8"))
 
 
+def resolve_mount(mount_x: float | None) -> float:
+    """Return the arm position ahead of the stock mount; None means the chosen front bracket."""
+    if mount_x is None:
+        return load_parameters()["front_bracket"]["value"]["mount_forward_m"]
+    return mount_x
+
+
+def bracket_plate(mount_x: float, params: dict | None = None) -> dict:
+    """Return the bracket plate box in the Go2 base frame, and its mass.
+
+    >>> plate = bracket_plate(0.15)
+    >>> [round(v, 4) for v in plate["size"]]
+    [0.225, 0.08, 0.006]
+    >>> round(plate["mass_kg"], 4)  # 2700 * 0.225 * 0.08 * 0.006
+    0.2916
+    """
+    params = params or load_parameters()
+    bracket = params["front_bracket"]["value"]
+    rear = bracket["plate_rear_x_m"]
+    front = mount_x + bracket["plate_ahead_of_arm_m"]
+    thickness = bracket["plate_thickness_m"]
+    base_z = params["mount_offset_on_go2_base_m"]["value"][2]
+    size = [front - rear, bracket["plate_width_m"], thickness]
+    return {
+        "size": size,
+        "center": [(front + rear) / 2, 0.0, base_z + thickness / 2],
+        "mass_kg": params["aluminum_density_kg_m3"]["value"] * float(np.prod(size)),
+    }
+
+
 @dataclass
 class Link:
     name: str
@@ -167,18 +197,38 @@ def build_robot(
     wall_x: float | None = None,
     floor_mu: float = 0.6,
     wall_mu: float = 0.6,
-    mount_x: float = 0.0,
+    mount_x: float | None = None,
 ) -> mujoco.MjSpec:
-    """Return a Go2+D1 spec, optionally with a wall. Floor and wall friction override the feet."""
+    """Return a Go2+D1 spec, optionally with a wall. Floor and wall friction override the feet.
+
+    `mount_x` is the arm position ahead of the stock mount. None uses the chosen front bracket.
+    Any forward position adds the bracket plate, its mass, and its thickness under the arm.
+    """
     params = load_parameters()
+    mount_x = resolve_mount(mount_x)
     spec = mujoco.MjSpec.from_file(str(GO2_XML))
     spec.meshdir = str(GO2_XML.parent / "assets")
     offset = np.array(params["mount_offset_on_go2_base_m"]["value"]) + [mount_x, 0.0, 0.0]
+    if mount_x > 0:
+        plate = bracket_plate(mount_x, params)
+        offset[2] += plate["size"][2]
+        bracket = spec.body("base").add_body(name="bracket", pos=plate["center"])
+        geom = bracket.add_geom(
+            name="bracket_plate",
+            type=mujoco.mjtGeom.mjGEOM_BOX,
+            size=(np.array(plate["size"]) / 2).tolist(),
+            rgba=[0.75, 0.75, 0.78, 1],
+        )
+        geom.density = params["aluminum_density_kg_m3"]["value"]
+        spec.add_exclude(bodyname1="base", bodyname2="bracket")
     mount = spec.body("base").add_body(name="arm_mount", pos=offset.tolist())
     links = distribute_mass(read_urdf(), case, params)
     _add_arm(spec, mount, links, params, collide=True)
     spec.add_exclude(bodyname1="base", bodyname2="arm_base_link")
     spec.add_exclude(bodyname1="base", bodyname2="arm_Empty_Link1")
+    if mount_x > 0:
+        spec.add_exclude(bodyname1="bracket", bodyname2="arm_base_link")
+        spec.add_exclude(bodyname1="bracket", bodyname2="arm_Empty_Link1")
     world = spec.worldbody
     floor = world.add_geom(name="floor", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[5, 5, 0.1])
     floor.friction = [floor_mu, 0.02, 0.01]

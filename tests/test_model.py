@@ -2,7 +2,14 @@ import mujoco
 import pytest
 
 from go2_wall import d1_estimate
-from go2_wall.robot import build_arm_only, compile_robot, load_parameters, read_urdf
+from go2_wall.robot import (
+    bracket_plate,
+    build_arm_only,
+    compile_robot,
+    load_parameters,
+    read_urdf,
+    resolve_mount,
+)
 
 
 def arm_mass(model: mujoco.MjModel) -> float:
@@ -25,6 +32,36 @@ def test_combined_model_adds_only_the_arm(case):
     assert model.nu == 18
     assert model.njnt == 1 + 12 + 6
     assert arm_mass(model) == pytest.approx(2.37, abs=1e-9)
+
+
+def test_front_bracket_adds_only_the_plate_mass():
+    stock, _ = compile_robot(mount_x=0.0)
+    braced, _ = compile_robot()
+    plate = bracket_plate(resolve_mount(None))
+    assert plate["mass_kg"] == pytest.approx(2700 * 0.225 * 0.08 * 0.006, rel=1e-12)
+    assert braced.body("bracket").mass[0] == pytest.approx(plate["mass_kg"], rel=1e-9)
+    assert braced.body_subtreemass[1] == pytest.approx(
+        stock.body_subtreemass[1] + plate["mass_kg"], rel=1e-9
+    )
+
+
+def test_front_bracket_moves_the_arm_forward_and_up_by_the_plate():
+    stock, _ = compile_robot(mount_x=0.0)
+    braced, _ = compile_robot()
+    shift = braced.body("arm_mount").pos - stock.body("arm_mount").pos
+    assert shift == pytest.approx([0.15, 0.0, 0.006], abs=1e-12)
+
+
+def test_front_bracket_stays_on_the_trunk():
+    plate = bracket_plate(resolve_mount(None))
+    model, _ = compile_robot()
+    trunk_half_length = max(
+        model.geom_size[g][0]
+        for g in range(model.ngeom)
+        if model.geom_bodyid[g] == model.body("base").id
+        and model.geom_type[g] == mujoco.mjtGeom.mjGEOM_BOX
+    )
+    assert plate["center"][0] + plate["size"][0] / 2 <= trunk_half_length
 
 
 def test_kinematic_reach_matches_official_values():

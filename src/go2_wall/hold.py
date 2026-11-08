@@ -19,6 +19,24 @@ BASE_LIMIT_M = 0.010
 FRICTION_USE_LIMIT = 0.8
 
 
+def apply_physics(model: mujoco.MjModel, physics: dict) -> None:
+    """Override simulator settings to check that results do not depend on one setting.
+
+    Keys: integrator (name such as "discrete"), impratio, noslip_iterations, contact_solref
+    (time constant applied to every geom). The defaults come from the Go2 Menagerie model.
+    """
+    if "integrator" in physics:
+        model.opt.integrator = getattr(
+            mujoco.mjtIntegrator, f"mjINT_{physics['integrator'].upper()}"
+        )
+    if "impratio" in physics:
+        model.opt.impratio = physics["impratio"]
+    if "noslip_iterations" in physics:
+        model.opt.noslip_iterations = physics["noslip_iterations"]
+    if "contact_solref" in physics:
+        model.geom_solref[:, 0] = physics["contact_solref"]
+
+
 def contact_forces(model, data) -> dict[str, np.ndarray]:
     """Sum world-frame contact force on each foot from floor and wall contacts."""
     feet = {model.geom(leg).id: leg for leg in LEGS}
@@ -51,14 +69,16 @@ def run(
     arm: str,
     seconds: float,
     gains_scale: float = 1.0,
+    physics: dict | None = None,
 ) -> dict:
     model, data = compile_robot(
         case=case,
         wall_x=pose["wall_x_m"],
         floor_mu=floor_mu,
         wall_mu=wall_mu,
-        mount_x=pose.get("mount_x_m", 0.0),
+        mount_x=pose.get("mount_x_m"),
     )
+    apply_physics(model, physics or {})
     limits = torque_limits(arm)
     qpos = np.array(pose["qpos"])
     data.qpos[:] = qpos
@@ -155,6 +175,7 @@ def run(
         "push_n": push,
         "seconds": seconds,
         "gains_scale": gains_scale,
+        "physics": physics or {},
         "tip_height_m": pose["tip_height_m"],
         "tip_height_measured_m": float(data.site_xpos[site][2]),
         "max_foot_slip_mm": max_slip * 1e3,
@@ -189,7 +210,7 @@ def max_static_push(pose: dict, case: str, floor_mu: float, wall_mu: float, arm:
         wall_x=pose["wall_x_m"],
         floor_mu=floor_mu,
         wall_mu=wall_mu,
-        mount_x=pose.get("mount_x_m", 0.0),
+        mount_x=pose.get("mount_x_m"),
     )
     limits = torque_limits(arm)
     contacts = braced_contacts(floor_mu, wall_mu)
@@ -216,9 +237,7 @@ def max_static_push(pose: dict, case: str, floor_mu: float, wall_mu: float, arm:
 
 
 def render(pose: dict, case: str, path: Path) -> None:
-    model, data = compile_robot(
-        case=case, wall_x=pose["wall_x_m"], mount_x=pose.get("mount_x_m", 0.0)
-    )
+    model, data = compile_robot(case=case, wall_x=pose["wall_x_m"], mount_x=pose.get("mount_x_m"))
     model.vis.global_.offwidth = 1280
     model.vis.global_.offheight = 960
     data.qpos[:] = np.array(pose["qpos"])

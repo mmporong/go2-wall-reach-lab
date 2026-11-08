@@ -9,7 +9,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from .robot import LEG_PARTS, LEGS, compile_robot, load_parameters
+from .robot import LEG_PARTS, LEGS, compile_robot, load_parameters, resolve_mount
 from .statics import FLOOR_NORMAL, WALL_NORMAL, Contact, joint_names, solve_static, torque_limits
 
 HIP_X = 0.1934
@@ -157,8 +157,9 @@ def search_pitch(
     push: float,
     arm: str,
     wall_x: float,
-    mount_x: float = 0.0,
+    mount_x: float | None = None,
 ) -> list[dict]:
+    mount_x = resolve_mount(mount_x)
     model, data = compile_robot(
         case=case, wall_x=wall_x, floor_mu=floor_mu, wall_mu=wall_mu, mount_x=mount_x
     )
@@ -217,8 +218,9 @@ def search_pitch(
     return found
 
 
-def four_leg_reach(case: str, mount_x: float = 0.0, push: float = 5.0) -> dict:
+def four_leg_reach(case: str, mount_x: float | None = None, push: float = 5.0) -> dict:
     """Return the highest wall point reachable with all four feet on the floor."""
+    mount_x = resolve_mount(mount_x)
     results = {}
     contacts = [Contact(leg, FLOOR_NORMAL, 0.6 * FRICTION_MARGIN) for leg in LEGS]
     for name, height in (("nominal_0.33", 0.33), ("tall_0.385", 0.385)):
@@ -264,8 +266,9 @@ def search(
     push: float,
     arm: str,
     wall_x: float = 0.75,
-    mount_x: float = 0.0,
+    mount_x: float | None = None,
 ) -> list[dict]:
+    mount_x = resolve_mount(mount_x)
     jobs = [(degrees, case, floor_mu, wall_mu, push, arm, wall_x, mount_x) for degrees in PITCHES]
     with multiprocessing.Pool(len(jobs)) as pool:
         return [item for part in pool.starmap(search_pitch, jobs) for item in part]

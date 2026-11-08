@@ -60,6 +60,12 @@ def main() -> None:
         ("push_30", dict(push=30.0)),
         ("mu_0.4", dict(floor_mu=0.4, wall_mu=0.4)),
         ("mu_0.3", dict(floor_mu=0.3, wall_mu=0.3)),
+        # Simulator settings from the MuJoCo 4.0 model tuning guide. Loads should not move.
+        ("integrator_implicitfast", dict(physics={"integrator": "implicitfast"})),
+        ("integrator_discrete", dict(physics={"integrator": "discrete"})),
+        ("contact_solref_0.005", dict(physics={"contact_solref": 0.005})),
+        ("impratio_10", dict(physics={"impratio": 10.0})),
+        ("noslip_2", dict(physics={"noslip_iterations": 2})),
     ]
     fixed = {}
     for name, change in variants:
