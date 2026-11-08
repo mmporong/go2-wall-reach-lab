@@ -1,0 +1,411 @@
+{
+ "wall_x_m": 0.75,
+ "start_base": [
+  0.357,
+  0.0,
+  0.3,
+  0.0
+ ],
+ "start": {
+  "FL": {
+   "position_m": [
+    0.5504,
+    0.142,
+    0.022
+   ],
+   "surface": "floor"
+  },
+  "FR": {
+   "position_m": [
+    0.5504,
+    -0.142,
+    0.022
+   ],
+   "surface": "floor"
+  },
+  "RL": {
+   "position_m": [
+    0.1636,
+    0.142,
+    0.022
+   ],
+   "surface": "floor"
+  },
+  "RR": {
+   "position_m": [
+    0.1636,
+    -0.142,
+    0.022
+   ],
+   "surface": "floor"
+  }
+ },
+ "search": {
+  "paths": 424,
+  "backtracks": 0
+ },
+ "candidates": [
+  138,
+  4,
+  173,
+  674,
+  769,
+  534,
+  345,
+  106
+ ],
+ "steps": [
+  {
+   "leg": "RL",
+   "base_xyz_pitch": [
+    0.37,
+    -0.03,
+    0.31,
+    0.0
+   ],
+   "path_cost": 0.3917,
+   "stance": {
+    "FL": {
+     "position_m": [
+      0.5504,
+      0.142,
+      0.022
+     ],
+     "surface": "floor"
+    },
+    "FR": {
+     "position_m": [
+      0.5504,
+      -0.142,
+      0.022
+     ],
+     "surface": "floor"
+    },
+    "RL": {
+     "position_m": [
+      0.2781,
+      0.142,
+      0.022
+     ],
+     "surface": "floor"
+    },
+    "RR": {
+     "position_m": [
+      0.1636,
+      -0.142,
+      0.022
+     ],
+     "surface": "floor"
+    }
+   }
+  },
+  {
+   "leg": "RR",
+   "base_xyz_pitch": [
+    0.37,
+    0.09,
+    0.34,
+    0.0
+   ],
+   "path_cost": 0.442,
+   "stance": {
+    "FL": {
+     "position_m": [
+      0.5504,
+      0.142,
+      0.022
+     ],
+     "surface": "floor"
+    },
+    "FR": {
+     "position_m": [
+      0.5504,
+      -0.142,
+      0.022
+     ],
+     "surface": "floor"
+    },
+    "RL": {
+     "position_m": [
+      0.2781,
+      0.142,
+      0.022
+     ],
+     "surface": "floor"
+    },
+    "RR": {
+     "position_m": [
+      0.2781,
+      -0.142,
+      0.022
+     ],
+     "surface": "floor"
+    }
+   }
+  },
+  {
+   "leg": "FL",
+   "base_xyz_pitch": [
+    0.37,
+    0.0,
+    0.34,
+    0.0
+   ],
+   "path_cost": 0.4084,
+   "stance": {
+    "FL": {
+     "position_m": [
+      0.728,
+      0.142,
+      0.35
+     ],
+     "surface": "wall"
+    },
+    "FR": {
+     "position_m": [
+      0.5504,
+      -0.142,
+      0.022
+     ],
+     "surface": "floor"
+    },
+    "RL": {
+     "position_m": [
+      0.2781,
+      0.142,
+      0.022
+     ],
+     "surface": "floor"
+    },
+    "RR": {
+     "position_m": [
+      0.2781,
+      -0.142,
+      0.022
+     ],
+     "surface": "floor"
+    }
+   }
+  },
+  {
+   "leg": "FR",
+   "base_xyz_pitch": [
+    0.37,
+    0.0,
+    0.31,
+    0.3491
+   ],
+   "path_cost": 0.5455,
+   "stance": {
+    "FL": {
+     "position_m": [
+      0.728,
+      0.142,
+      0.35
+     ],
+     "surface": "wall"
+    },
+    "FR": {
+     "position_m": [
+      0.728,
+      -0.142,
+      0.35
+     ],
+     "surface": "wall"
+    },
+    "RL": {
+     "position_m": [
+      0.2781,
+      0.142,
+      0.022
+     ],
+     "surface": "floor"
+    },
+    "RR": {
+     "position_m": [
+      0.2781,
+      -0.142,
+      0.022
+     ],
+     "surface": "floor"
+    }
+   }
+  },
+  {
+   "leg": "FL",
+   "base_xyz_pitch": [
+    0.37,
+    -0.03,
+    0.37,
+    0.4363
+   ],
+   "path_cost": 0.5515,
+   "stance": {
+    "FL": {
+     "position_m": [
+      0.728,
+      0.142,
+      0.55
+     ],
+     "surface": "wall"
+    },
+    "FR": {
+     "position_m": [
+      0.728,
+      -0.142,
+      0.35
+     ],
+     "surface": "wall"
+    },
+    "RL": {
+     "position_m": [
+      0.2781,
+      0.142,
+      0.022
+     ],
+     "surface": "floor"
+    },
+    "RR": {
+     "position_m": [
+      0.2781,
+      -0.142,
+      0.022
+     ],
+     "surface": "floor"
+    }
+   }
+  },
+  {
+   "leg": "FR",
+   "base_xyz_pitch": [
+    0.37,
+    0.0,
+    0.4,
+    0.4363
+   ],
+   "path_cost": 0.5354,
+   "stance": {
+    "FL": {
+     "position_m": [
+      0.728,
+      0.142,
+      0.55
+     ],
+     "surface": "wall"
+    },
+    "FR": {
+     "position_m": [
+      0.728,
+      -0.142,
+      0.55
+     ],
+     "surface": "wall"
+    },
+    "RL": {
+     "position_m": [
+      0.2781,
+      0.142,
+      0.022
+     ],
+     "surface": "floor"
+    },
+    "RR": {
+     "position_m": [
+      0.2781,
+      -0.142,
+      0.022
+     ],
+     "surface": "floor"
+    }
+   }
+  },
+  {
+   "leg": "FL",
+   "base_xyz_pitch": [
+    0.4,
+    0.0,
+    0.43,
+    1.0472
+   ],
+   "path_cost": 0.6403,
+   "stance": {
+    "FL": {
+     "position_m": [
+      0.728,
+      0.142,
+      0.7518
+     ],
+     "surface": "wall"
+    },
+    "FR": {
+     "position_m": [
+      0.728,
+      -0.142,
+      0.55
+     ],
+     "surface": "wall"
+    },
+    "RL": {
+     "position_m": [
+      0.2781,
+      0.142,
+      0.022
+     ],
+     "surface": "floor"
+    },
+    "RR": {
+     "position_m": [
+      0.2781,
+      -0.142,
+      0.022
+     ],
+     "surface": "floor"
+    }
+   }
+  },
+  {
+   "leg": "FR",
+   "base_xyz_pitch": [
+    0.4,
+    0.0,
+    0.46,
+    1.0472
+   ],
+   "path_cost": 0.6072,
+   "stance": {
+    "FL": {
+     "position_m": [
+      0.728,
+      0.142,
+      0.7518
+     ],
+     "surface": "wall"
+    },
+    "FR": {
+     "position_m": [
+      0.728,
+      -0.142,
+      0.7518
+     ],
+     "surface": "wall"
+    },
+    "RL": {
+     "position_m": [
+      0.2781,
+      0.142,
+      0.022
+     ],
+     "surface": "floor"
+    },
+    "RR": {
+     "position_m": [
+      0.2781,
+      -0.142,
+      0.022
+     ],
+     "surface": "floor"
+    }
+   }
+  }
+ ]
+}
