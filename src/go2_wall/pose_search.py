@@ -37,9 +37,16 @@ def set_legs(model, data, values: tuple[float, float, float] = (0.0, 0.9, -1.8))
             data.qpos[model.joint(f"{leg}_{part}_joint").qposadr[0]] = value
 
 
-def solve_leg_ik(model, data, targets: dict[str, np.ndarray], iterations: int = 60) -> float:
-    """Place each foot centre by damped least squares inside the joint limits."""
-    set_legs(model, data)
+def solve_leg_ik(
+    model, data, targets: dict[str, np.ndarray], iterations: int = 60, reset: bool = True
+) -> float:
+    """Place each foot centre by damped least squares inside the joint limits.
+
+    With reset=False the solve starts from the leg angles already in data, which keeps a
+    sequence of poses on one branch.
+    """
+    if reset:
+        set_legs(model, data)
     error = np.inf
     for _ in range(iterations):
         mujoco.mj_kinematics(model, data)

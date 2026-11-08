@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import mujoco
 import numpy as np
-from scipy.optimize import linprog
+from scipy.optimize import linprog, minimize
 
 from .robot import ARM_JOINTS, LEG_LIMITS, LEG_PARTS, LEGS, load_parameters
 
@@ -59,12 +59,28 @@ def solve_static(
     contacts: list[Contact],
     limits: np.ndarray,
     tip_force: np.ndarray | None = None,
+    max_normal: dict[str, float] | None = None,
+    com_force: np.ndarray | None = None,
+    smooth: bool = False,
+    extra_qfrc: np.ndarray | None = None,
+    min_normal: dict[str, float] | None = None,
 ) -> StaticSolution | None:
     """Find contact forces that balance the robot and minimise the largest joint-limit ratio.
 
     Friction uses the inscribed pyramid |f1| + |f2| <= mu * fn, which is stricter than the cone.
     Static balance is qfrc_bias = S'tau + J_c'f + J_tip'f_tip. tip_force acts on the robot.
+    max_normal caps the normal force of named contacts, used to hand load to or from a foot.
+    com_force is an extra force on the whole-robot centre of mass, used as a disturbance test.
+    extra_qfrc is any other external generalized force on the robot, such as a feedback wrench.
+    min_normal sets a lower bound on the normal force of named contacts (a preload).
+
+    The min-max LP has many optimal force sets when more than three feet touch, and it may jump
+    between them as the pose changes. smooth=True instead returns the unique minimum of the sum
+    of squared joint-limit ratios inside the same constraints, which changes continuously with
+    the pose and is used for feedforward torques.
     """
+    max_normal = max_normal or {}
+    min_normal = min_normal or {}
     data.qvel[:] = 0
     mujoco.mj_forward(model, data)
     bias = data.qfrc_bias.copy()
@@ -72,6 +88,12 @@ def solve_static(
         site = model.site("arm_tip").id
         tip = _point_jacobian(model, data, data.site_xpos[site], model.site_bodyid[site])
         bias = bias - tip.T @ tip_force
+    if com_force is not None:
+        com = np.zeros((3, model.nv))
+        mujoco.mj_jacSubtreeCom(model, data, com, 1)
+        bias = bias - com.T @ com_force
+    if extra_qfrc is not None:
+        bias = bias - extra_qfrc
     blocks = []
     for contact in contacts:
         body = model.geom_bodyid[model.geom(contact.leg).id]
@@ -103,7 +125,12 @@ def solve_static(
         row = np.zeros(count + 1)
         row[span] = -normal
         upper.append(row)
-        lower.append(0.0)
+        lower.append(-min_normal.get(contact.leg, 0.0))
+        if contact.leg in max_normal:
+            row = np.zeros(count + 1)
+            row[span] = normal
+            upper.append(row)
+            lower.append(max_normal[contact.leg])
     cost = np.r_[np.zeros(count), 1.0]
     balance = np.c_[jacobian[:6], np.zeros(6)]
     result = linprog(
@@ -118,11 +145,42 @@ def solve_static(
     if result.status != 0:
         return None
     forces = result.x[:count]
+    if smooth:
+        forces = _smooth_forces(
+            forces, np.array(upper), np.array(lower), jacobian[:6], bias[:6], actuated, load, limits
+        )
     torque = load - actuated @ forces
     residual = float(np.abs(jacobian[:6] @ forces - bias[:6]).max())
     return StaticSolution(
-        float(result.x[-1]),
+        float(np.max(np.abs(torque) / limits)) if smooth else float(result.x[-1]),
         torque,
         {c.leg: forces[3 * i : 3 * i + 3] for i, c in enumerate(contacts)},
         residual,
     )
+
+
+def _smooth_forces(start, upper, lower, balance, bias, actuated, load, limits) -> np.ndarray:
+    """Minimise sum((tau / limit)^2) over contact forces, keeping torques inside the limits."""
+    a, b = upper[:, :-1], lower - upper[:, -1]
+    weight = 1.0 / limits**2
+    regular = 1e-6
+
+    def cost(forces):
+        torque = load - actuated @ forces
+        value = float(weight @ torque**2 + regular * forces @ forces)
+        grad = -2 * actuated.T @ (weight * torque) + 2 * regular * forces
+        return value, grad
+
+    result = minimize(
+        cost,
+        start,
+        jac=True,
+        method="SLSQP",
+        constraints=[
+            {"type": "eq", "fun": lambda f: balance @ f - bias, "jac": lambda f: balance},
+            {"type": "ineq", "fun": lambda f: b - a @ f, "jac": lambda f: -a},
+        ],
+        options={"maxiter": 200, "ftol": 1e-12},
+    )
+    feasible = np.abs(balance @ result.x - bias).max() < 1e-6 and (b - a @ result.x).min() > -1e-6
+    return result.x if feasible else start
