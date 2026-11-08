@@ -28,6 +28,8 @@ GRID = {
     "pitch_offsets": range(-30, 11, 5),
 }
 FIRST_REAR_TREAD = 2
+ARM = "d1"
+"""Arm on the robot for stair work: "d1" or "z1". Set before building scenes."""
 STOW = {"arm_joint2": -1.57, "arm_joint3": 1.44, "arm_joint5": 0.39}
 """Arm stow for stairs: the lowest arm centre of mass (0.19 m above the base origin, against
 0.32 m for the wall-task tuck) among collision-free poses whose gravity torque stays within
@@ -69,7 +71,7 @@ def build_stairs(
     """Robot on a floor with a ship stair rising along +x from x = 0."""
     stair = stair_parameters()
     depth, thick, width = stair["tread_depth_m"], stair["tread_thickness_m"], stair["clear_width_m"]
-    spec = build_robot(case=case, wall_x=None, floor_mu=floor_mu)
+    spec = build_robot(case=case, wall_x=None, floor_mu=floor_mu, arm=ARM)
     world = spec.worldbody
     going = going_of(slope_deg, rise)
     for k in range(1, treads + 1):
@@ -131,9 +133,14 @@ def cycle(rear: int, gap: int, slope_deg, rise, depth, radius, order=("RL", "RR"
     return start, sequence
 
 
+STOW_Z1 = {"arm_joint2": 0.0, "arm_joint3": 0.0, "arm_joint5": 1.34}
+"""Z1 stow from tools/find_stow.py: arm centre of mass 0.18 m above and 0.06 m ahead of the base
+origin, gravity torque 17% of the Menagerie limits at 0 and 60 deg pitch."""
+
+
 def use_stow() -> None:
     """Make the shared planner helpers use the stair stow instead of the wall-task tuck."""
-    tr.TUCK = dict(STOW)
+    tr.TUCK = dict(STOW_Z1 if ARM == "z1" else STOW)
 
 
 def _init(slope_deg: float, rise: float) -> None:

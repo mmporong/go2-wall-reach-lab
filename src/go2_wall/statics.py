@@ -23,6 +23,7 @@ def torque_limits(arm: str = "derived") -> np.ndarray:
         "derived": parameters["arm_torque_lower_bound_nm"]["value"],
         "urdf": parameters["joint_torque_limit_public_nm"]["urdf"],
         "osu": parameters["joint_torque_limit_public_nm"]["osu"],
+        "z1": parameters["z1_torque_limit_nm"]["value"],
     }
     return np.r_[LEG_LIMITS, np.array(sets[arm])]
 

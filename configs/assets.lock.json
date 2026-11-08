@@ -23,6 +23,34 @@
       "unitree_go2/go2.xml": "50adb09a4365293e2acdaf2010ae35a82b0f09fea18ae51806fef91e310ed04a"
     }
   },
+  "z1": {
+    "repo": "google-deepmind/mujoco_menagerie",
+    "commit": "98a70c569c4c1b6da467a20012f766ee1f8dc521",
+    "files": {
+      "unitree_z1/LICENSE": "2b794acf1e250f5545ae5a47d81e5685ea5488ce077d1087ed8be5f81e9ba5c0",
+      "unitree_z1/assets/z1_GripperMover.stl": "7b88f56bd0c92448713ce167286cf1a8a27df027081bbcfec68650449fe2aa09",
+      "unitree_z1/assets/z1_GripperMover_col_1.stl": "e5f3f92d4444d58d5bb438af3bb554e3415b822f38d15a00af3f0cda22d6baef",
+      "unitree_z1/assets/z1_GripperMover_col_2.stl": "2c236c4bd283c4ad8370ad80a01a778c9f629a72876303cab2c0bbad044d3e5f",
+      "unitree_z1/assets/z1_GripperMover_col_3.stl": "e7cc5f0a728855a6611a8c9545315058a476478675841dcf33f9d4d6f9f8eab8",
+      "unitree_z1/assets/z1_GripperMover_col_4.stl": "a0a330f50af07470bc61a7aa5046e2ef74dfeffb75ea0542c4ea171df51d6ebb",
+      "unitree_z1/assets/z1_GripperMover_col_5.stl": "13b959c18081ea848b022662ef51c4c9778231ae3393fd197db7290dfb091ad8",
+      "unitree_z1/assets/z1_GripperStator.stl": "9f5dc7cc40f53de018c9bc201c14e2602eb10fedbd130609a3ddcb162ed9cee7",
+      "unitree_z1/assets/z1_GripperStator_col_1.stl": "14e70222863b725f462381cf1cc3b1bb7c078611a7deaa928bac58fca77d5576",
+      "unitree_z1/assets/z1_GripperStator_col_2.stl": "6eff356928ad4f76fe82aa69d7f755ad402ca5b50428dee9aab7ddc4374da0c9",
+      "unitree_z1/assets/z1_GripperStator_col_3.stl": "a20f5d9c651e3eda86af3f78dcaabd6a2e906bfd0285f80849bdbca21db58885",
+      "unitree_z1/assets/z1_GripperStator_col_4.stl": "10d12c40f52841b250a9aa7d3078e8ee26faad027e7b0098f471bf4364c61b61",
+      "unitree_z1/assets/z1_GripperStator_col_5.stl": "8589982f430e2cf49f34a7fb6910e6881321f4d80ad2d46962200e843f4e9030",
+      "unitree_z1/assets/z1_GripperStator_col_6.stl": "385bd1ee96796b8756b208e8b474a0064daf83d334f90097122e54724b285f3d",
+      "unitree_z1/assets/z1_Link00.stl": "d75a404679bd85795b09fdc95cfd490211d1bced9a8b9228b2e737394f8dccbf",
+      "unitree_z1/assets/z1_Link01.stl": "489238d3af107b967e57d260887363b3ffc635b2005e378b8f6d881f796da649",
+      "unitree_z1/assets/z1_Link02.stl": "20b767758fce2d00991180abb5893cb1208c99ca912b9d787821ee3f28214949",
+      "unitree_z1/assets/z1_Link03.stl": "bc367e92accb5653e7f59ce8f92c67f6fe5ca58adb6f34b58b10e2c98ac3adf1",
+      "unitree_z1/assets/z1_Link04.stl": "cf597837f10e7c062f24234f80c443f1ccd5f29db0eb8acd47f639612248e804",
+      "unitree_z1/assets/z1_Link05.stl": "11672541c399a9fe93621f30f323f012d8216a064749dabf437bf849c0ea81bc",
+      "unitree_z1/assets/z1_Link06.stl": "c6f401da94b1dd329ff3ab4cc094fcab034f514db8edaa95a3e84d457d313431",
+      "unitree_z1/z1_gripper.xml": "b7cf72ca30b53808f70f96e1a01758cbde4912d4541abba7d24ce63b63e8e86d"
+    }
+  },
   "d1": {
     "repo": "JeewanthaSadaruwan/unitree-D1-550-Robot-ARM",
     "commit": "3bb0435cbf027826995b96248e60c2026e6e6be3",

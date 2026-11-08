@@ -15,6 +15,11 @@ SOURCES = {
         "commit": "98a70c569c4c1b6da467a20012f766ee1f8dc521",
         "prefix": "unitree_go2/",
     },
+    "z1": {
+        "repo": "google-deepmind/mujoco_menagerie",
+        "commit": "98a70c569c4c1b6da467a20012f766ee1f8dc521",
+        "prefix": "unitree_z1/",
+    },
     "d1": {
         "repo": "JeewanthaSadaruwan/unitree-D1-550-Robot-ARM",
         "commit": "3bb0435cbf027826995b96248e60c2026e6e6be3",
@@ -23,6 +28,7 @@ SOURCES = {
 }
 KEEP = {
     "menagerie": ("go2.xml", "assets/", "LICENSE"),
+    "z1": ("z1_gripper.xml", "assets/", "LICENSE"),
     "d1": ("urdf/d1_550_description.urdf", "meshes/"),
 }
 

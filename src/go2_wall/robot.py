@@ -1,4 +1,4 @@
-"""Build Go2 with the D1 arm in MuJoCo from pinned assets and graded parameters."""
+"""Build Go2 with the D1 or Z1 arm in MuJoCo from pinned assets and graded parameters."""
 
 import json
 import xml.etree.ElementTree as ET
@@ -12,6 +12,9 @@ ROOT = Path(__file__).resolve().parents[2]
 GO2_XML = ROOT / ".assets/menagerie/unitree_go2/go2.xml"
 D1_URDF = ROOT / ".assets/d1/d1_550_description/urdf/d1_550_description.urdf"
 D1_MESH = ROOT / ".assets/d1/d1_550_description/meshes"
+Z1_XML = ROOT / ".assets/z1/unitree_z1/z1_gripper.xml"
+Z1_TIP = (0.18, 0.0, -0.009)
+"""Grasp point between the Z1 gripper pads in the link06 frame; the pads sit near x 0.186."""
 PARAMS = ROOT / "configs/d1_parameters.json"
 ARM_JOINTS = [f"arm_joint{i}" for i in range(1, 7)]
 LEGS = ["FL", "FR", "RL", "RR"]
@@ -192,12 +195,48 @@ def _add_arm(
     wrist.add_site(name="arm_payload", pos=[params["payload_point_from_joint6_m"]["value"], 0, 0])
 
 
+def _add_z1(spec: mujoco.MjSpec, mount: mujoco.MjsBody, params: dict) -> None:
+    """Attach the Menagerie Z1 with gripper, with torque motors at the model force ranges."""
+    child = mujoco.MjSpec.from_file(str(Z1_XML))
+    for mesh in child.meshes:
+        mesh.file = str(Z1_XML.parent / "assets" / Path(mesh.file).name)
+    for actuator in list(child.actuators):
+        child.delete(actuator)
+    for key in list(child.keys):
+        child.delete(key)
+    child.option.integrator = spec.option.integrator
+    frame = mount.add_frame()
+    frame.attach_body(child.body("link00"), "arm_", "")
+    limits = params["z1_torque_limit_nm"]["value"]
+    for index, limit in enumerate(limits, start=1):
+        motor = spec.add_actuator(
+            name=f"arm_motor{index}", target=f"arm_joint{index}", trntype=mujoco.mjtTrn.mjTRN_JOINT
+        )
+        motor.ctrlrange = [-limit, limit]
+        motor.ctrllimited = True
+    grip = spec.add_actuator(
+        name="arm_gripper", target="arm_jointGripper", trntype=mujoco.mjtTrn.mjTRN_JOINT
+    )
+    grip.gaintype = mujoco.mjtGain.mjGAIN_FIXED
+    grip.biastype = mujoco.mjtBias.mjBIAS_AFFINE
+    grip.gainprm[0] = 50.0
+    grip.biasprm[:3] = [0.0, -50.0, -2.0]
+    grip.ctrlrange = [-1.5, 0.0]
+    grip.ctrllimited = True
+    grip.forcerange = [-30.0, 30.0]
+    grip.forcelimited = True
+    wrist = spec.body("arm_link06")
+    wrist.add_site(name="arm_tip", pos=list(Z1_TIP))
+    wrist.add_site(name="arm_payload", pos=list(Z1_TIP))
+
+
 def build_robot(
     case: str = "scaled",
     wall_x: float | None = None,
     floor_mu: float = 0.6,
     wall_mu: float = 0.6,
     mount_x: float | None = None,
+    arm: str = "d1",
 ) -> mujoco.MjSpec:
     """Return a Go2+D1 spec, optionally with a wall. Floor and wall friction override the feet.
 
@@ -222,13 +261,17 @@ def build_robot(
         geom.density = params["aluminum_density_kg_m3"]["value"]
         spec.add_exclude(bodyname1="base", bodyname2="bracket")
     mount = spec.body("base").add_body(name="arm_mount", pos=offset.tolist())
-    links = distribute_mass(read_urdf(), case, params)
-    _add_arm(spec, mount, links, params, collide=True)
-    spec.add_exclude(bodyname1="base", bodyname2="arm_base_link")
-    spec.add_exclude(bodyname1="base", bodyname2="arm_Empty_Link1")
-    if mount_x > 0:
-        spec.add_exclude(bodyname1="bracket", bodyname2="arm_base_link")
-        spec.add_exclude(bodyname1="bracket", bodyname2="arm_Empty_Link1")
+    if arm == "z1":
+        _add_z1(spec, mount, params)
+        first = ("arm_link00", "arm_link01", "arm_link02")
+    else:
+        links = distribute_mass(read_urdf(), case, params)
+        _add_arm(spec, mount, links, params, collide=True)
+        first = ("arm_base_link", "arm_Empty_Link1")
+    for name in first:
+        spec.add_exclude(bodyname1="base", bodyname2=name)
+        if mount_x > 0:
+            spec.add_exclude(bodyname1="bracket", bodyname2=name)
     world = spec.worldbody
     floor = world.add_geom(name="floor", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[5, 5, 0.1])
     floor.friction = [floor_mu, 0.02, 0.01]

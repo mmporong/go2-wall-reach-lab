@@ -179,5 +179,17 @@
     "value": 0.12,
     "grade": "assumption",
     "source": "Lever length for a 1/2 in ball valve is not in the M10HP data found; 0.12 m is a typical small lever length chosen for T2 and varied in N4."
+  },
+  "z1_torque_limit_nm": {
+    "value": [
+      30.0,
+      60.0,
+      30.0,
+      30.0,
+      30.0,
+      30.0
+    ],
+    "grade": "public_model",
+    "source": "MuJoCo Menagerie unitree_z1/z1_gripper.xml at commit 98a70c5: actuator forcerange -30..30 N m, joint2 -60..60 N m. The model is derived from Unitree's public z1_description URDF. A reseller lists 33 N m maximum joint torque for Z1 Air/Pro."
   }
 }

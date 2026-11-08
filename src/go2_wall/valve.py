@@ -25,6 +25,8 @@ from .robot import ARM_JOINTS, load_parameters
 from .statics import max_tip_force, torque_limits
 
 ARM_LIMIT_SET = "urdf"
+ARM_TORQUE_OVERRIDE: float | None = None
+"""If set, every arm joint limit becomes this value (N m), to ask what a stronger arm adds."""
 ANGLES_DEG = tuple(range(-180, 180, 30))
 HANDLE_DX_M = (0.15, 0.25, 0.35)
 HANDLE_DZ_M = (0.5, 0.7, 0.9, 1.1)
@@ -95,11 +97,20 @@ def directions() -> list[np.ndarray]:
     return [np.array([np.cos(np.radians(a)), 0.0, np.sin(np.radians(a))]) for a in ANGLES_DEG]
 
 
-def _init(slope_deg: float, rise: float, friction_share: float) -> None:
+def arm_limits() -> np.ndarray:
+    limits = torque_limits(ARM_LIMIT_SET)
+    if ARM_TORQUE_OVERRIDE is not None:
+        limits[12:] = ARM_TORQUE_OVERRIDE
+    return limits
+
+
+def _init(slope_deg: float, rise: float, friction_share: float, override=None) -> None:
+    global ARM_TORQUE_OVERRIDE
+    ARM_TORQUE_OVERRIDE = override
     st.use_stow()
     tr.FRICTION_MARGIN = friction_share
     _STATE["pair"] = st.build_stairs(slope_deg, rise)
-    _STATE["limits"] = torque_limits(ARM_LIMIT_SET)
+    _STATE["limits"] = arm_limits()
 
 
 def _robust_bases(job) -> list[tuple[float, tuple]]:
@@ -168,10 +179,12 @@ def study(
     radius = model.geom_size[model.geom("FL").id][0]
     feet_state = stance(slope_deg, rise, gap, radius)
     points = handle_points(feet_state)
-    limits = torque_limits(ARM_LIMIT_SET)
+    limits = arm_limits()
     offsets = list(st.GRID["pitch_offsets"])
     with multiprocessing.Pool(
-        len(offsets), initializer=_init, initargs=(slope_deg, rise, friction_share)
+        len(offsets),
+        initializer=_init,
+        initargs=(slope_deg, rise, friction_share, ARM_TORQUE_OVERRIDE),
     ) as pool:
         bases = sorted(
             x
@@ -202,7 +215,7 @@ def study(
         "gap": gap,
         "friction_share": friction_share,
         "needed_n": need,
-        "arm_limits": ARM_LIMIT_SET,
+        "arm_limits": ARM_LIMIT_SET if ARM_TORQUE_OVERRIDE is None else ARM_TORQUE_OVERRIDE,
         "angles_deg": list(ANGLES_DEG),
         "points_m": [np.round(p, 3).tolist() for p in points],
         "robust_stances": len(bases),
@@ -228,11 +241,15 @@ def main() -> None:
     parser.add_argument("--gap", type=int, default=2)
     parser.add_argument("--friction-share", type=float, default=0.7)
     parser.add_argument("--keep", type=int, default=BASES_KEPT)
+    parser.add_argument("--arm-torque", type=float, help="override every arm joint limit (N m)")
     args = parser.parse_args()
+    global ARM_TORQUE_OVERRIDE
+    ARM_TORQUE_OVERRIDE = args.arm_torque
     args.out.mkdir(parents=True, exist_ok=True)
     result = study(args.slope, args.rise, args.gap, args.friction_share, args.keep)
     share = int(round(args.friction_share * 100))
-    name = f"capacity_{int(args.slope)}deg_{int(args.rise * 1000)}mm_mu{share}.json"
+    arm = "" if args.arm_torque is None else f"_arm{int(args.arm_torque)}"
+    name = f"capacity_{int(args.slope)}deg_{int(args.rise * 1000)}mm_mu{share}{arm}.json"
     (args.out / name).write_text(json.dumps(result, indent=1), encoding="utf-8")
     print(json.dumps({k: result[k] for k in ("needed_n", "robust_stances", "share_reaching_need")}))
     whole = np.array(result["whole_body_n"])
