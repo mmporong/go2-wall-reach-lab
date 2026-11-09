@@ -3,9 +3,10 @@
 All robots are pinned to one terrain level (the curriculum term is removed), run for one
 episode, and scored at the last step before the time-out:
 
-- distance: horizontal distance from the spawn origin, the quantity the mjlab curriculum
-  compares with half the sub-terrain size (4 m) to promote a robot;
-- demote: distance < |command| x episode x 0.5, the curriculum's demotion rule;
+- distance: horizontal distance from the spawn origin;
+- promote / demote: the task's `stair_levels` rule (distance over PROMOTE_M; distance under
+  DEMOTE_M while commanded to move). Results saved before that rule existed (version 1)
+  used mjlab's terrain_levels_vel: over 4 m, and under |command| x episode x 0.5;
 - survived: no termination during the episode;
 - dz: base height above the spawn origin at the end (about 0.53 m when standing on
   the spawn level; more = climbed, less = descended);
@@ -35,8 +36,6 @@ from mjlab.tasks.registry import load_env_cfg, load_rl_cfg, load_runner_cls  # n
 
 TASK_FILE = Path(__file__).with_name("rbq_rb1_stairs.py")
 LEVELS = (0, 2, 4, 6, 9)
-PROMOTE_M = 4.0
-"""Half of the 8 m sub-terrain: the curriculum promotes robots that walk farther."""
 
 
 def load_task():
@@ -113,6 +112,8 @@ def main():
         "command": args.command,
         "num_envs": args.num_envs,
         "steps": steps,
+        "promote_m": task.PROMOTE_M,
+        "demote_m": task.DEMOTE_M,
         "levels": {},
     }
     for level in levels:
@@ -135,7 +136,7 @@ def main():
         offset = robot.data.root_link_pos_w - origin
         distance = torch.norm(offset[:, :2], dim=1)
         command = torch.norm(env.command_manager.get_command("twist")[:, :2], dim=1)
-        demote = distance < command * env.max_episode_length_s * 0.5
+        demote = (distance < task.DEMOTE_M) & (command > 0.1)
         per_type = {}
         for name in dict.fromkeys(names):
             cols = [i for i, n in enumerate(names) if n == name]
@@ -145,7 +146,7 @@ def main():
                 "envs": int(mask.sum()),
                 "survived": round(float(ok.sum() / mask.sum()), 3),
                 "distance_median_m": _stat(distance[ok], torch.median, 2),
-                "promote_share": _stat(distance[ok] > PROMOTE_M, _share, 3),
+                "promote_share": _stat(distance[ok] > task.PROMOTE_M, _share, 3),
                 "demote_share": _stat(demote[ok], _share, 3),
                 "dz_median_m": _stat(offset[ok, 2], torch.median, 3),
                 "command_median_mps": _stat(command[ok], torch.median, 2),

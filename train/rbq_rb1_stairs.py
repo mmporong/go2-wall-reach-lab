@@ -13,8 +13,14 @@ fetched by tools/fetch_assets.py). For training:
 
 Leg PD gains, default joint angles and armature follow Rainbow's published rbq10_trot policy
 (resources/policy/rbq10_trot/info.json) and the vendor model. The terrain mixes closed and
-open stairs; open stairs go from 0.10 m rise on 0.35 m run (16 deg) to 0.20 m on 0.12 m
-(59 deg), closed stairs keep a 0.25 m run (22 to 39 deg).
+open stairs. The rise grows from 0 at level 0 to 0.20 m at the hardest level; open stairs
+narrow from a 0.35 m to a 0.12 m run (0 to 59 deg), closed stairs keep a 0.25 m run (0 to
+39 deg).
+
+Version 1 (rise from 0.10 m, robots spawned on levels 0 to 5, mjlab's terrain_levels_vel)
+learned to stand still on the spawn platform: every robot fell to level 0 within 50
+iterations and none was promoted again (evidence/t1-train/). The terrain curriculum is now
+`stair_levels`, tied to this terrain's geometry instead of the commanded speed.
 
 A second task, RBQ10RB1-Flat, uses the same robot on flat ground only.
 
@@ -30,8 +36,10 @@ sys.path.insert(0, str(Path.cwd()))  # the unitree_rl_mjlab checkout provides `s
 
 import mujoco  # noqa: E402
 import numpy as np  # noqa: E402
+import torch  # noqa: E402
 from mjlab.actuator import BuiltinPositionActuatorCfg  # noqa: E402
 from mjlab.entity import EntityArticulationInfoCfg, EntityCfg  # noqa: E402
+from mjlab.managers.curriculum_manager import CurriculumTermCfg  # noqa: E402
 from mjlab.tasks.registry import register_mjlab_task  # noqa: E402
 from mjlab.terrains import primitive_terrains as prim  # noqa: E402
 from mjlab.utils.spec_config import CollisionCfg  # noqa: E402
@@ -94,10 +102,34 @@ COLLISION = CollisionCfg(
     contype=1,
     conaffinity=0,
 )
-STEP_HEIGHT_RANGE = (0.10, 0.20)
+STEP_HEIGHT_RANGE = (0.0, 0.20)
 STEP_WIDTH_RANGE = (0.12, 0.35)
 CLOSED_STEP_WIDTH = 0.25
-"""Closed stairs keep one run: 0.10 m rise is 22 deg, 0.20 m is 39 deg."""
+"""Closed stairs keep one run: 0.20 m rise on it is 39 deg."""
+PLATFORM_M = 2.0
+BORDER_M = 0.5
+PROMOTE_M = 3.0
+"""Stairs span 1.0 to 3.5 m from the spawn point (8 m tile, 2 m platform, 0.5 m border);
+3 m means at least 2 of the 2.5 m of stairs were crossed."""
+DEMOTE_M = 1.0
+"""Still on the spawn platform at the end of the episode."""
+MAX_INIT_LEVEL = 2
+
+
+def stair_levels(env, env_ids: torch.Tensor, command_name: str = "twist") -> torch.Tensor:
+    """Promote robots that crossed most of the stairs, demote moving ones that never left.
+
+    Robots told to stand still (command under 0.1 m/s at the end) are not demoted.
+    """
+    terrain = env.scene.terrain
+    robot = env.scene["robot"]
+    offset = robot.data.root_link_pos_w[env_ids, :2] - env.scene.env_origins[env_ids, :2]
+    distance = torch.norm(offset, dim=1)
+    command = torch.norm(env.command_manager.get_command(command_name)[env_ids, :2], dim=1)
+    move_up = distance > PROMOTE_M
+    move_down = (distance < DEMOTE_M) & (command > 0.1) & ~move_up
+    terrain.update_env_origins(env_ids, move_up, move_down)
+    return torch.mean(terrain.terrain_levels.float())
 
 
 def _freeze(spec: mujoco.MjSpec, joint: mujoco.MjsJoint, angle: float) -> None:
@@ -192,7 +224,9 @@ def flat_env_cfg(play: bool = False):
 def stairs_env_cfg(play: bool = False):
     cfg = _use_rbq(unitree_go2_rough_env_cfg(play=play))
     generator = cfg.scene.terrain.terrain_generator
-    common = dict(step_height_range=STEP_HEIGHT_RANGE, platform_width=2.0, border_width=0.5)
+    common = dict(
+        step_height_range=STEP_HEIGHT_RANGE, platform_width=PLATFORM_M, border_width=BORDER_M
+    )
     closed = dict(step_width=CLOSED_STEP_WIDTH, **common)
     open_ = dict(step_width_range=STEP_WIDTH_RANGE, step_thickness=0.03, **common)
     generator.sub_terrains = {
@@ -202,6 +236,11 @@ def stairs_env_cfg(play: bool = False):
         "open_stairs_up": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=False, **open_),
         "open_stairs_down": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=True, **open_),
     }
+    if not play:
+        cfg.scene.terrain.max_init_terrain_level = MAX_INIT_LEVEL
+        cfg.curriculum["terrain_levels"] = CurriculumTermCfg(
+            func=stair_levels, params={"command_name": "twist"}
+        )
     return cfg
 
 
