@@ -2,9 +2,9 @@
 
 ## 지금 위치
 
-- 기준: 2026-11-08, `main`
+- 기준: 2026-11-09, `main`
 - 완료: S0~S9 (M0~M5) 전체, 결정 D1 반영
-- 다음: 2단계(선박형 계단과 밸브 조작, `PLAN.md`). T0 결과 준정적 등반 불가로 방향 결정 대기
+- 다음: 2단계(선박형 계단과 밸브 조작, `PLAN.md`). 2026-11-09 기체를 RBQ-10+RB1으로 바꿨고 밸브 조작력은 충분(T2). 다음은 RBQ용 계단 등반 학습 과제(T1)와 경사 결정
 - 재현: `python tools/fetch_assets.py`, `python tools/run_matrix.py evidence/<ID>`, `python tools/mount_study.py evidence/<ID>`, `python -m go2_wall.transition --out <dir>`, `python -m go2_wall.lever --plan <plan.json> --out <dir> --pitch 40`, `python tools/run_conditions.py <plan.json> <dir>`, `python -m go2_wall.loads --mission <mission.npz>`, `python tools/render_mission.py <dir> <mp4>`. 학습 처리량은 `docs/train-throughput.md`
 
 ## 조각 상태
@@ -34,9 +34,9 @@
 | 조각 | 상태 | 비고 |
 |---|---|---|
 | T0 계단 가능 지도 | 완료 | `docs/stairs-feasibility.md`, 15개 조건 모두 준정적 한 주기 없음 |
-| T1 계단 등반 학습 | 중단 | 결정 A(오르기는 강화학습). D1 질량 기준 2,048개 환경 734회에서 중단: 넘어짐 0이나 지형 난이도 0단계로 하락(오르지 못함), 팔 결정 후 재학습. 환경 4,096개는 GPU 12GB를 넘어 초당 211 step |
-| T2 밸브 조작력 | 완료 | `docs/valve-capacity.md`. 90° 원호 판정: D1 0/96, Z1도 0.12m 레버로 0/96(50° 최소 70.5N, 필요 83.3N), Z1+0.2m 레버 50°에서 12/96 |
-| T3~T5 | 대기 | T2 결과로 조작 방식 결정 필요 |
+| T1 계단 등반 학습 | 대기 | Go2+D1 질량으로 734회에서 중단(지형 난이도 0단계). 기체를 RBQ-10+RB1으로 바꿔 학습 과제를 새로 써야 함(mjlab에 RBQ 설정 없음) |
+| T2 밸브 조작력 | 완료 | `docs/valve-capacity.md`. 90° 원호 판정(0.12m, 83.3N): Go2+D1 0/96, Go2+Z1 0/96, **RBQ-10+RB1 50° 74/96·60° 37/96**(최대 201N), 팔 토크를 LIMS-EX 값으로 낮춰도 73/96·46/96 |
+| T3~T5 | 대기 | RBQ-10+RB1 기준으로 진행. 경사(선박형 50°·60° 또는 공식 사양 안의 계단) 결정 필요 |
 
 ## 남은 개선
 
@@ -49,6 +49,12 @@
 | 학습 정책 비교 | S5 환경으로 일어서기 정책을 학습해 계획 방식과 하중 비교 | `docs/train-throughput.md` |
 
 ## 작업 기록
+
+### 2026-11-09 기체를 RBQ-10+RB1으로 전환
+
+- Go2+Z1도 0.12m 손잡이로 0/96이었고, 상한은 마찰 × 무게(83N)였다. 사용자가 국내 기업 기체로 바꾸기로 정해 레인보우로보틱스 RBQ-10을 골랐다. 팔은 레인보우 RBQ 저장소에 함께 공개된 RB1(문 레버·문고리 장면에 쓰는 팔)이다.
+- `robot._rbq_spec`: 제조사 모델을 이름만 바꿔 기존 계획 코드에 연결했다(몸통 `base`, 다리 `<leg>_<hip|thigh|calf>_joint`, 팔 `arm_joint1~6`). 대상 큐브·센서·카메라·바닥 접촉 쌍은 지웠다. 계단 모듈은 기체별 발 간격(0.193m), 고관절 간격(0.624m), 몸통 높이 탐색 범위를 쓴다.
+- 결과: 견고한 서기 자세 50° 3,610개·60° 1,104개(Go2+D1 371·109개), 원호 성공 50° 74/96·60° 37/96, 최대 201N(마찰 0.42 × 480N). RB1 토크 근거가 약해 LIMS-EX 관절별 값으로 낮춰도 73/96·46/96.
 
 ### 2026-11-08 2단계 시작, T0
 

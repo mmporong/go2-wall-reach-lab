@@ -2,7 +2,7 @@
 arm limits at 0 and 60 deg body pitch, and the smallest arm centre-of-mass height plus half its
 fore-aft offset from the base origin.
 
-Usage: python tools/find_stow.py <d1|z1>
+Usage: python tools/find_stow.py <d1|z1|rb1>
 """
 
 import itertools
@@ -21,14 +21,14 @@ def main() -> None:
     arm = sys.argv[1]
     model = build_robot(arm=arm).compile()
     data = mujoco.MjData(model)
-    bodies = [b for b in range(model.nbody) if model.body(b).name.startswith("arm_")]
+    bodies = [b for b in range(model.nbody) if model.body(b).name.startswith(("arm_", "RB1_"))]
     geoms = {
         g
         for g in range(model.ngeom)
         if model.geom_bodyid[g] in bodies and (model.geom_contype[g] or model.geom_conaffinity[g])
     }
     dofs = [model.joint(j).dofadr[0] for j in ARM_JOINTS]
-    limits = torque_limits("z1" if arm == "z1" else "urdf")[12:]
+    limits = torque_limits({"d1": "urdf"}.get(arm, arm))[12:]
     names = ("arm_joint2", "arm_joint3", "arm_joint5")
     ranges = [model.joint(n).range for n in names]
     mass = sum(model.body_mass[b] for b in bodies)

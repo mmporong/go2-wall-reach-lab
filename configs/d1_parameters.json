@@ -191,5 +191,26 @@
     ],
     "grade": "public_model",
     "source": "MuJoCo Menagerie unitree_z1/z1_gripper.xml at commit 98a70c5: actuator forcerange -30..30 N m, joint2 -60..60 N m. The model is derived from Unitree's public z1_description URDF. A reseller lists 33 N m maximum joint torque for Z1 Air/Pro."
+  },
+  "rbq_leg_torque_limit_nm": {
+    "value": [
+      100.0,
+      100.0,
+      150.0
+    ],
+    "grade": "public_model",
+    "source": "RainbowRobotics/RBQ resources/model/rbq10_with_rb1.xml at commit c7b80ba: motor ctrlrange -100..100 N m for abduction and hip, -150..150 N m for knee. Order hip (abduction), thigh, calf. Official RBQ-10 data: 42 kg, payload 15 kg; no joint torque published."
+  },
+  "rb1_torque_limit_nm": {
+    "value": [
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0
+    ],
+    "grade": "assumption",
+    "source": "Same model: every RB1 arm motor has ctrlrange -100..100 N m, wrist included, so this reads as a model input rather than a rated torque. No public RB1 specification found. Results that depend on wrist torque are checked against the LIMS-EX arm model in the same repository (gear 92.5, 85, 42.5, 15.2, 7.6, 15.2 N m)."
   }
 }

@@ -1,4 +1,4 @@
-"""Build Go2 with the D1 or Z1 arm in MuJoCo from pinned assets and graded parameters."""
+"""Build Go2 with the D1 or Z1 arm, or Rainbow RBQ-10 with its RB1 arm, from pinned assets."""
 
 import json
 import xml.etree.ElementTree as ET
@@ -15,6 +15,21 @@ D1_MESH = ROOT / ".assets/d1/d1_550_description/meshes"
 Z1_XML = ROOT / ".assets/z1/unitree_z1/z1_gripper.xml"
 Z1_TIP = (0.18, 0.0, -0.009)
 """Grasp point between the Z1 gripper pads in the link06 frame; the pads sit near x 0.186."""
+RBQ_XML = ROOT / ".assets/rbq/resources/model/rbq10_with_rb1.xml"
+"""Rainbow Robotics' own RBQ-10 + RB1 arm model (RBQ repo release v1.2609.0)."""
+RBQ_LEGS = {"HR": "RR", "HL": "RL", "FR": "FR", "FL": "FL"}
+RBQ_PARTS = {"R": "hip", "P": "thigh", "K": "calf"}
+RB1_JOINTS = [
+    "RB1_Base_Yaw_joint",
+    "RB1_Shoulder_Pitch_joint",
+    "RB1_Elbow_Pitch_joint",
+    "RB1_Elbow_Yaw_joint",
+    "RB1_Wrist_Pitch_joint",
+    "RB1_Wrist_Yaw_joint",
+]
+RBQ_FOOT_Y = 0.19285
+"""Foot centre y with the legs straight down: hip 0.09 + thigh 0.10285 in the RBQ model."""
+RBQ_HIP_X = 0.31218
 PARAMS = ROOT / "configs/d1_parameters.json"
 ARM_JOINTS = [f"arm_joint{i}" for i in range(1, 7)]
 LEGS = ["FL", "FR", "RL", "RR"]
@@ -230,6 +245,51 @@ def _add_z1(spec: mujoco.MjSpec, mount: mujoco.MjsBody, params: dict) -> None:
     wrist.add_site(name="arm_payload", pos=list(Z1_TIP))
 
 
+def platform_of(arm: str) -> str:
+    """The body an arm sits on: Go2 for D1 and Z1, RBQ-10 for RB1.
+
+    >>> platform_of("rb1"), platform_of("z1")
+    ('rbq', 'go2')
+    """
+    return "rbq" if arm == "rb1" else "go2"
+
+
+def _rbq_spec(params: dict) -> mujoco.MjSpec:
+    """RBQ-10 + RB1 renamed to the Go2 conventions used by the planners.
+
+    Base body "base", leg joints "<leg>_<hip|thigh|calf>_joint", arm joints "arm_joint1..6",
+    and torque motors in statics.joint_names order. The vendor scene extras (target cube,
+    floor contact pairs, sensors, cameras) are removed; the gripper fingers stay passive.
+    """
+    spec = mujoco.MjSpec.from_file(str(RBQ_XML))
+    for item in [*spec.actuators, *spec.sensors, *spec.pairs, *spec.keys, *spec.cameras]:
+        spec.delete(item)
+    spec.delete(spec.body("target_cube_green_body"))
+    spec.body("base_link").name = "base"
+    for joint in spec.joints:
+        if joint.name.startswith("joint") and "_" in joint.name:
+            code = joint.name.split("_")[1]
+            joint.name = f"{RBQ_LEGS[code[:2]]}_{RBQ_PARTS[code[2]]}_joint"
+    for index, name in enumerate(RB1_JOINTS, start=1):
+        spec.joint(name).name = f"arm_joint{index}"
+    tip = list(spec.site("ee_site").pos)
+    wrist = spec.body("RB1_Wrist_Yaw")
+    wrist.add_site(name="arm_tip", pos=tip)
+    wrist.add_site(name="arm_payload", pos=tip)
+    for name in ("RB1_Base", "RB1_Base_Yaw", "RB1_Shoulder_Pitch"):
+        spec.add_exclude(bodyname1="base", bodyname2=name)
+    legs = params["rbq_leg_torque_limit_nm"]["value"]
+    names = [f"{leg}_{part}_joint" for leg in LEGS for part in LEG_PARTS]
+    limits = list(legs) * 4 + list(params["rb1_torque_limit_nm"]["value"])
+    for name, limit in zip(names + ARM_JOINTS, limits):
+        motor = spec.add_actuator(
+            name=name.replace("_joint", "_motor"), target=name, trntype=mujoco.mjtTrn.mjTRN_JOINT
+        )
+        motor.ctrlrange = [-limit, limit]
+        motor.ctrllimited = True
+    return spec
+
+
 def build_robot(
     case: str = "scaled",
     wall_x: float | None = None,
@@ -244,6 +304,8 @@ def build_robot(
     Any forward position adds the bracket plate, its mass, and its thickness under the arm.
     """
     params = load_parameters()
+    if arm == "rb1":
+        return _add_ground(_rbq_spec(params), wall_x, floor_mu, wall_mu)
     mount_x = resolve_mount(mount_x)
     spec = mujoco.MjSpec.from_file(str(GO2_XML))
     spec.meshdir = str(GO2_XML.parent / "assets")
@@ -272,6 +334,12 @@ def build_robot(
         spec.add_exclude(bodyname1="base", bodyname2=name)
         if mount_x > 0:
             spec.add_exclude(bodyname1="bracket", bodyname2=name)
+    return _add_ground(spec, wall_x, floor_mu, wall_mu)
+
+
+def _add_ground(
+    spec: mujoco.MjSpec, wall_x: float | None, floor_mu: float, wall_mu: float
+) -> mujoco.MjSpec:
     world = spec.worldbody
     floor = world.add_geom(name="floor", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[5, 5, 0.1])
     floor.friction = [floor_mu, 0.02, 0.01]

@@ -17,15 +17,19 @@ def joint_names() -> list[str]:
 
 
 def torque_limits(arm: str = "derived") -> np.ndarray:
-    """Return leg limits from the Go2 model joined with one of the graded arm limit sets."""
+    """Leg limits of the body (Go2, or RBQ-10 for "rb1") joined with one graded arm limit set."""
     parameters = load_parameters()
     sets = {
         "derived": parameters["arm_torque_lower_bound_nm"]["value"],
         "urdf": parameters["joint_torque_limit_public_nm"]["urdf"],
         "osu": parameters["joint_torque_limit_public_nm"]["osu"],
         "z1": parameters["z1_torque_limit_nm"]["value"],
+        "rb1": parameters["rb1_torque_limit_nm"]["value"],
     }
-    return np.r_[LEG_LIMITS, np.array(sets[arm])]
+    legs = LEG_LIMITS
+    if arm == "rb1":
+        legs = np.tile(parameters["rbq_leg_torque_limit_nm"]["value"], len(LEGS))
+    return np.r_[legs, np.array(sets[arm])]
 
 
 @dataclass

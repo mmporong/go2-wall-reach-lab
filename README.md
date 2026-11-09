@@ -16,6 +16,14 @@ All planned milestones pass in simulation:
 
 Arm torques are judged against a limit derived from the rated payload; against the public URDF limit the arm shoulder would be overloaded. RL training runs in WSL with `unitree_rl_mjlab` at about 50k steps/s on an RTX 3060, and is not yet used for the climb.
 
+## Phase 2: ship stair and valve (in progress)
+
+The second task closes a quarter-turn ball valve (10 N m, 83 N on a 0.12 m lever) while standing on a 50 to 60 degree ship stair. Each placement of the valve is judged over the whole 90 degree stroke, re-posing the body at every sample.
+
+- Go2 with D1 or Z1 cannot close it: no placement out of 96. With Z1 the limit is foot friction times body weight (about 83 N).
+- Rainbow Robotics RBQ-10 with its RB1 arm, loaded from the vendor's MuJoCo model, closes it in 74 of 96 placements at 50 degrees and 37 at 60 degrees, up to 201 N. With lower per-joint arm limits taken from the LIMS-EX arm model it still closes 73 and 46.
+- Quasi-static stair climbing is infeasible for Go2; climbing is planned as RL training for RBQ-10.
+
 ## Setup
 
 ```bash
@@ -41,6 +49,8 @@ python tools/run_conditions.py evidence/s6-transition/plan.json evidence/<run-id
 python -m go2_wall.loads --mission evidence/<run-id>/mission.npz
 python tools/render_mission.py evidence/<run-id> evidence/<run-id>/mission.mp4 [--heat]
 python tools/load_heatmap.py evidence/<run-id> evidence/<run-id>/heatmap.html
+python -m go2_wall.stairs --out evidence/<run-id> --arm <d1|z1|rb1>
+python -m go2_wall.valve_arc --out evidence/<run-id> --arm <d1|z1|rb1> --slope 50 --gap 3
 ```
 
 ## Layout
@@ -54,5 +64,7 @@ python tools/load_heatmap.py evidence/<run-id> evidence/<run-id>/heatmap.html
 - `docs/lever-results.md`: lever operation
 - `docs/conditions-results.md`: friction, wall, lever, and mass conditions
 - `docs/loads-results.md`: joint and link loads, bracket stress, video
-- `src/go2_wall/`: model builder, static solver, pose search, physics hold, transition planner and controller, lever task, load analysis
+- `docs/stairs-feasibility.md`: quasi-static ship stair climbing map
+- `docs/valve-capacity.md`: valve force on the stair for Go2+D1, Go2+Z1, and RBQ-10+RB1
+- `src/go2_wall/`: model builder (Go2+D1, Go2+Z1, RBQ-10+RB1), static solver, pose search, physics hold, transition planner and controller, lever task, load analysis, ship stair, valve stroke
 - `evidence/`: generated results

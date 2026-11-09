@@ -20,6 +20,11 @@ SOURCES = {
         "commit": "98a70c569c4c1b6da467a20012f766ee1f8dc521",
         "prefix": "unitree_z1/",
     },
+    "rbq": {
+        "repo": "RainbowRobotics/RBQ",
+        "commit": "c7b80ba49f9a79f983cb977e2726cb2246701fcf",
+        "prefix": "resources/",
+    },
     "d1": {
         "repo": "JeewanthaSadaruwan/unitree-D1-550-Robot-ARM",
         "commit": "3bb0435cbf027826995b96248e60c2026e6e6be3",
@@ -29,6 +34,16 @@ SOURCES = {
 KEEP = {
     "menagerie": ("go2.xml", "assets/", "LICENSE"),
     "z1": ("z1_gripper.xml", "assets/", "LICENSE"),
+    "rbq": (
+        "model/rbq10_with_rb1.xml",
+        "model/README.md",
+        "meshes/rbq/trunk.obj",
+        "meshes/rbq/hip2.obj",
+        "meshes/rbq/hip3.obj",
+        "meshes/rbq/thigh.obj",
+        "meshes/rbq/calf.obj",
+        "meshes/rb1/",
+    ),
     "d1": ("urdf/d1_550_description.urdf", "meshes/"),
 }
 

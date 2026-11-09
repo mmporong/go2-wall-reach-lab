@@ -51,6 +51,30 @@
       "unitree_z1/z1_gripper.xml": "b7cf72ca30b53808f70f96e1a01758cbde4912d4541abba7d24ce63b63e8e86d"
     }
   },
+  "rbq": {
+    "repo": "RainbowRobotics/RBQ",
+    "commit": "c7b80ba49f9a79f983cb977e2726cb2246701fcf",
+    "files": {
+      "resources/meshes/rb1/Link0.stl": "45e637f4a07d34238c401682389316b23b2e59c01a492534700c635388928e86",
+      "resources/meshes/rb1/Link1.stl": "581e578df79d66f03cf2587f551dcf92c4843f05ac20a0f44199988e467b3108",
+      "resources/meshes/rb1/Link2.stl": "2c2d632ab45575b91710c7a94dc47910319eee940d8262859546126ae1b937a9",
+      "resources/meshes/rb1/Link3.stl": "c5e21860caa8e6cd6d853fe7cdb7e8e6d85ba89443e2e63165fcc5e23c6d3559",
+      "resources/meshes/rb1/Link4.stl": "d0a6191685e902b21b32d64fc12ba4a14b97c05b688a350317bc9ad7d9bfb130",
+      "resources/meshes/rb1/Link5.stl": "47d90e2501197dd80083be31363b54624c33d81878e015e9c6b38e17e41910a6",
+      "resources/meshes/rb1/Link6.stl": "ee45c66ce6d93bb439eb26e473bb8e1b7a2252b321e9a101a85ddcd060f8e2f4",
+      "resources/meshes/rb1/RB1_Handcam.stl": "f414e54ef898f4f3510269c4e7dfadc5a094616234e8a7a0f5742121840a814d",
+      "resources/meshes/rb1/RB1_Palm.stl": "6e6a1a93e3500d7f2150b29156b03c2bf2620bff9063cd89fe021cc61c2cbb1d",
+      "resources/meshes/rb1/RB1_finger_lower.stl": "8d3219788aa6db0c7ac271f063aa87fb2186b189dd1a1c166858fd0c8d2e51de",
+      "resources/meshes/rb1/RB1_finger_upper.stl": "f0c6967aa54b2d2aa8a91bb7c11bb2524847201d3fccac91f16470ba3a9de4cf",
+      "resources/meshes/rbq/calf.obj": "c690fa922cef7734c7649f09f6a040035353f38873a9dda874fdd010928517e9",
+      "resources/meshes/rbq/hip2.obj": "0c260eaf543767ebc60da2082bd1027c27377244eb93d440a7be89d447d59c1a",
+      "resources/meshes/rbq/hip3.obj": "7603867d4b96061301f226637ebbbad31c54fad9c799e8b66b01b063e50b5945",
+      "resources/meshes/rbq/thigh.obj": "575533eaa7dbee1779a67b6ec292e5aa6b158a1b7dd002cf3e1ecd082e0aeb8f",
+      "resources/meshes/rbq/trunk.obj": "f11a4ff2065b7483112400456df8d7c9210fb7279c150f62bf0acdb8d2ac2891",
+      "resources/model/README.md": "5685135a54f76044fe7e28cf217fa45de70edc6689fb948924d9d932a90e0fdc",
+      "resources/model/rbq10_with_rb1.xml": "fa01e1ff0df8575a60773efef9339f15ce710e7beb3d6dc4af7009238909f32a"
+    }
+  },
   "d1": {
     "repo": "JeewanthaSadaruwan/unitree-D1-550-Robot-ARM",
     "commit": "3bb0435cbf027826995b96248e60c2026e6e6be3",

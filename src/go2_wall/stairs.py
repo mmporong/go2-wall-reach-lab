@@ -1,4 +1,4 @@
-"""Ship stair scene and the N0 map: can Go2+D1 climb one gait cycle quasi-statically?
+"""Ship stair scene and the N0 map: can the robot climb one gait cycle quasi-statically?
 
 A ship stair (OSHA 1910.21(b)) rises at 50 to 70 degrees with open risers. Treads are boxes
 whose top is at k * rise and whose back edge starts at (k - 1) * going, where going is
@@ -18,18 +18,28 @@ import numpy as np
 
 from . import transition as tr
 from .pose_search import FOOT_Y
-from .robot import LEGS, build_robot, load_parameters
+from .robot import LEGS, RBQ_FOOT_Y, RBQ_HIP_X, build_robot, load_parameters
 from .statics import torque_limits
 
-GRID = {
+GRID_GO2 = {
     "dx": np.round(np.arange(-0.15, 0.16, 0.03), 3),
     "dy": np.round(np.arange(-0.09, 0.10, 0.03), 3),
     "dz": np.round(np.arange(0.15, 0.46, 0.03), 3),
     "pitch_offsets": range(-30, 11, 5),
 }
+GRID_RBQ = {
+    "dx": np.round(np.arange(-0.21, 0.22, 0.03), 3),
+    "dy": np.round(np.arange(-0.09, 0.10, 0.03), 3),
+    "dz": np.round(np.arange(0.24, 0.67, 0.03), 3),
+    "pitch_offsets": range(-30, 11, 5),
+}
+"""RBQ legs are 0.33 + 0.33 m against 0.213 + 0.213 m on Go2, so the base search band is set
+higher and longer by about the same ratio."""
+GRID = dict(GRID_GO2)
 FIRST_REAR_TREAD = 2
 ARM = "d1"
-"""Arm on the robot for stair work: "d1" or "z1". Set before building scenes."""
+"""Arm on the robot for stair work: "d1" or "z1" on Go2, "rb1" on RBQ-10. Set before building
+scenes; use_stow() then switches the stow, the base grid and the foot spacing."""
 STOW = {"arm_joint2": -1.57, "arm_joint3": 1.44, "arm_joint5": 0.39}
 """Arm stow for stairs: the lowest arm centre of mass (0.19 m above the base origin, against
 0.32 m for the wall-task tuck) among collision-free poses whose gravity torque stays within
@@ -110,13 +120,23 @@ def build_stairs(
     return model, mujoco.MjData(model)
 
 
+def foot_y() -> float:
+    return RBQ_FOOT_Y if ARM == "rb1" else FOOT_Y
+
+
+def hip_span() -> float:
+    """Front-to-rear hip distance: 2 x 0.1934 m on Go2, 2 x 0.31218 m on RBQ-10."""
+    return 2 * (RBQ_HIP_X if ARM == "rb1" else 0.1934)
+
+
 def stance_on(rear: int, front: int, slope_deg: float, rise: float, depth: float, radius: float):
     """Feet on tread centres: rear feet on `rear`, front feet on `front`."""
     out = {}
+    side = foot_y()
     for leg in LEGS:
         k = front if leg[0] == "F" else rear
         point = tread_centre(k, slope_deg, rise, depth)
-        out[leg] = (point + [0.0, FOOT_Y if leg[1] == "L" else -FOOT_Y, radius], "floor")
+        out[leg] = (point + [0.0, side if leg[1] == "L" else -side, radius], "floor")
     return out
 
 
@@ -128,7 +148,8 @@ def cycle(rear: int, gap: int, slope_deg, rise, depth, radius, order=("RL", "RR"
         k = (rear + gap if leg[0] == "F" else rear) + 1
         point = tread_centre(k, slope_deg, rise, depth)
         current = dict(current)
-        current[leg] = (point + [0.0, FOOT_Y if leg[1] == "L" else -FOOT_Y, radius], "floor")
+        side = foot_y()
+        current[leg] = (point + [0.0, side if leg[1] == "L" else -side, radius], "floor")
         sequence.append((leg, current))
     return start, sequence
 
@@ -138,9 +159,17 @@ STOW_Z1 = {"arm_joint2": 0.0, "arm_joint3": 0.0, "arm_joint5": 1.34}
 origin, gravity torque 17% of the Menagerie limits at 0 and 60 deg pitch."""
 
 
+STOW_RB1 = {"arm_joint2": -1.6, "arm_joint5": -2.967}
+"""RB1 stow from tools/find_stow.py: upper arm laid back along the top of the body, wrist folded;
+arm centre of mass 0.145 m above and 0.007 m behind the base origin, gravity torque 21% of the
+assumed 100 N m limits at 0 and 60 deg pitch."""
+
+
 def use_stow() -> None:
-    """Make the shared planner helpers use the stair stow instead of the wall-task tuck."""
-    tr.TUCK = dict(STOW_Z1 if ARM == "z1" else STOW)
+    """Make the shared planner helpers use the stair stow and the grid for the chosen body."""
+    tr.TUCK = dict({"z1": STOW_Z1, "rb1": STOW_RB1}.get(ARM, STOW))
+    GRID.clear()
+    GRID.update(GRID_RBQ if ARM == "rb1" else GRID_GO2)
 
 
 def _init(slope_deg: float, rise: float) -> None:
@@ -249,14 +278,17 @@ def plan_cycle(slope_deg: float, rise: float, gap: int, limit: int = 60, branch:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--arm", default="d1", choices=("d1", "z1", "rb1"))
     args = parser.parse_args()
+    global ARM
+    ARM = args.arm
     args.out.mkdir(parents=True, exist_ok=True)
     stair = stair_parameters()
     rows = []
     for slope in stair["slopes_deg"]:
         for rise in stair["rises_m"]:
             going = going_of(slope, rise)
-            ideal = 0.3868 * np.cos(np.radians(slope)) / going
+            ideal = hip_span() * np.cos(np.radians(slope)) / going
             gaps = sorted({max(1, int(np.floor(ideal))), max(1, int(np.ceil(ideal)))})
             result = {"found": False, "reason": "not run"}
             for gap in gaps:

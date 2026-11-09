@@ -45,15 +45,22 @@ def stroke(centre: np.ndarray, start_deg: float, sense: int, length: float):
     return points, dirs
 
 
-def limits_for(arm: str) -> np.ndarray:
-    return torque_limits("z1" if arm == "z1" else vl.ARM_LIMIT_SET)
+def limits_for(arm: str, arm_limits=None) -> np.ndarray:
+    """Leg and arm limits; arm_limits (six values, N m) replaces the arm part when given."""
+    limits = torque_limits(arm if arm in ("z1", "rb1") else vl.ARM_LIMIT_SET)
+    if arm_limits is not None:
+        limits[12:] = arm_limits
+    return limits
 
 
-def _init(arm: str, slope: float, rise: float, bases: list, share: float = 0.7) -> None:
+def _init(
+    arm: str, slope: float, rise: float, bases: list, share: float = 0.7, arm_limits=None
+) -> None:
     tr.FRICTION_MARGIN = share
     st.ARM = arm
     st.use_stow()
-    _STATE.update(pair=st.build_stairs(slope, rise), limits=limits_for(arm), bases=bases)
+    limits = limits_for(arm, arm_limits)
+    _STATE.update(pair=st.build_stairs(slope, rise), limits=limits, bases=bases)
     vl._STATE.update(pair=_STATE["pair"], limits=_STATE["limits"])
 
 
@@ -86,7 +93,13 @@ def _point_max(job) -> float:
 
 
 def study(
-    arm: str, slope: float, rise: float, gap: int, share: float = 0.7, handle: float | None = None
+    arm: str,
+    slope: float,
+    rise: float,
+    gap: int,
+    share: float = 0.7,
+    handle: float | None = None,
+    arm_limits=None,
 ) -> dict:
     """share is the part of the true friction the feet may use (plan default 0.7)."""
     tr.FRICTION_MARGIN = share
@@ -99,7 +112,7 @@ def study(
     need = vl.needed_force() * vl.load_parameters()["valve_handle_length_m"]["value"] / length
     offsets = list(st.GRID["pitch_offsets"])
     with multiprocessing.Pool(
-        len(offsets), initializer=_init, initargs=(arm, slope, rise, [], share)
+        len(offsets), initializer=_init, initargs=(arm, slope, rise, [], share, arm_limits)
     ) as pool:
         stances = sorted(
             x
@@ -115,7 +128,7 @@ def study(
         arcs.append({"centre_m": np.round(centre, 3).tolist(), "start_deg": start, "sense": sense})
         jobs += [(p, d, feet_state) for p, d in zip(points, dirs)]
     with multiprocessing.Pool(
-        len(offsets), initializer=_init, initargs=(arm, slope, rise, bases, share)
+        len(offsets), initializer=_init, initargs=(arm, slope, rise, bases, share, arm_limits)
     ) as pool:
         forces = pool.map(_point_max, jobs, chunksize=4)
     for index, arc in enumerate(arcs):
@@ -130,6 +143,7 @@ def study(
         "rise_m": rise,
         "gap": gap,
         "friction_share": share,
+        "arm_limits_nm": [round(float(v), 2) for v in limits_for(arm, arm_limits)[12:]],
         "needed_n": need,
         "handle_length_m": length,
         "robust_stances": len(stances),
@@ -144,18 +158,25 @@ def study(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--arm", default="z1", choices=("d1", "z1"))
+    parser.add_argument("--arm", default="z1", choices=("d1", "z1", "rb1"))
     parser.add_argument("--slope", type=float, default=60.0)
     parser.add_argument("--rise", type=float, default=0.2)
     parser.add_argument("--gap", type=int, default=2)
     parser.add_argument("--friction-share", type=float, default=0.7)
     parser.add_argument("--handle", type=float, help="lever length in m (default: parameter file)")
+    parser.add_argument("--arm-limits", type=float, nargs=6, help="replace the arm limits (N m)")
+    parser.add_argument("--tag", default="", help="suffix for the output file name")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    result = study(args.arm, args.slope, args.rise, args.gap, args.friction_share, args.handle)
+    result = study(
+        args.arm, args.slope, args.rise, args.gap, args.friction_share, args.handle, args.arm_limits
+    )
     share = int(round(args.friction_share * 100))
     lever = "" if args.handle is None else f"_lever{int(round(args.handle * 1000))}"
-    name = f"arcs_{args.arm}_{int(args.slope)}deg_{int(args.rise * 1000)}mm_mu{share}{lever}.json"
+    tag = f"_{args.tag}" if args.tag else ""
+    name = (
+        f"arcs_{args.arm}_{int(args.slope)}deg_{int(args.rise * 1000)}mm_mu{share}{lever}{tag}.json"
+    )
     (args.out / name).write_text(json.dumps(result, indent=1), encoding="utf-8")
     print(
         args.arm,
