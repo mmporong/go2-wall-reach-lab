@@ -229,12 +229,15 @@ def stairs_env_cfg(play: bool = False):
     )
     closed = dict(step_width=CLOSED_STEP_WIDTH, **common)
     open_ = dict(step_width_range=STEP_WIDTH_RANGE, step_thickness=0.03, **common)
+    # Robots spawn on the central platform and walk outward. mjlab's pyramid (and open stairs
+    # with inverted=False) puts that platform at the top, so leaving it means going down;
+    # the inverted variants put it at the bottom. Before 2026-11-10 the names were swapped.
     generator.sub_terrains = {
         "flat": prim.BoxFlatTerrainCfg(proportion=0.1),
-        "stairs_up": prim.BoxPyramidStairsTerrainCfg(proportion=0.2, **closed),
-        "stairs_down": prim.BoxInvertedPyramidStairsTerrainCfg(proportion=0.2, **closed),
-        "open_stairs_up": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=False, **open_),
-        "open_stairs_down": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=True, **open_),
+        "stairs_up": prim.BoxInvertedPyramidStairsTerrainCfg(proportion=0.2, **closed),
+        "stairs_down": prim.BoxPyramidStairsTerrainCfg(proportion=0.2, **closed),
+        "open_stairs_up": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=True, **open_),
+        "open_stairs_down": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=False, **open_),
     }
     if not play:
         cfg.scene.terrain.max_init_terrain_level = MAX_INIT_LEVEL

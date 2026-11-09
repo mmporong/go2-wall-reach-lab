@@ -71,6 +71,7 @@ def main():
     parser.add_argument("--task", choices=("stairs", "flat"), default="stairs")
     parser.add_argument("--command", choices=("train", "straight"), default="train")
     parser.add_argument("--num-envs", type=int, default=1000)
+    parser.add_argument("--levels", type=int, nargs="+", default=list(LEVELS))
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
@@ -103,7 +104,7 @@ def main():
         names, levels = ["plane"], (None,)
         types = torch.zeros(args.num_envs, dtype=torch.long, device=env.device)
     else:
-        names, levels = column_names(generator), LEVELS
+        names, levels = column_names(generator), args.levels
         types = terrain.terrain_types
     steps = int(env.max_episode_length) - 2
     result = {
