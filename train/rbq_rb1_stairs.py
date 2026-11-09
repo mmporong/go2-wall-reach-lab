@@ -16,8 +16,10 @@ Leg PD gains, default joint angles and armature follow Rainbow's published rbq10
 open stairs; open stairs go from 0.10 m rise on 0.35 m run (16 deg) to 0.20 m on 0.12 m
 (59 deg), closed stairs keep a 0.25 m run (22 to 39 deg).
 
+A second task, RBQ10RB1-Flat, uses the same robot on flat ground only.
+
 Run from the unitree_rl_mjlab checkout:
-  python <path to this file> train --env.scene.num-envs 2048 --agent.logger tensorboard
+  python <this file> train [stairs|flat] --env.scene.num-envs 2048 --agent.logger tensorboard
 """
 
 import runpy
@@ -33,7 +35,10 @@ from mjlab.entity import EntityArticulationInfoCfg, EntityCfg  # noqa: E402
 from mjlab.tasks.registry import register_mjlab_task  # noqa: E402
 from mjlab.terrains import primitive_terrains as prim  # noqa: E402
 from mjlab.utils.spec_config import CollisionCfg  # noqa: E402
-from src.tasks.velocity.config.go2.env_cfgs import unitree_go2_rough_env_cfg  # noqa: E402
+from src.tasks.velocity.config.go2.env_cfgs import (  # noqa: E402
+    unitree_go2_flat_env_cfg,
+    unitree_go2_rough_env_cfg,
+)
 from src.tasks.velocity.config.go2.rl_cfg import unitree_go2_ppo_runner_cfg  # noqa: E402
 from src.tasks.velocity.rl import VelocityOnPolicyRunner  # noqa: E402
 
@@ -166,9 +171,26 @@ def robot_cfg() -> EntityCfg:
     )
 
 
-def stairs_env_cfg(play: bool = False):
-    cfg = unitree_go2_rough_env_cfg(play=play)
+def _use_rbq(cfg):
+    """Swap the robot and set the command ranges and foot clearance shared by both tasks."""
     cfg.scene.entities = {"robot": robot_cfg()}
+    twist = cfg.commands["twist"]
+    twist.ranges.lin_vel_x = (-0.5, 0.8)
+    twist.ranges.lin_vel_y = (-0.3, 0.3)
+    twist.ranges.ang_vel_z = (-0.8, 0.8)
+    cfg.curriculum.pop("command_vel", None)
+    cfg.rewards["foot_clearance"].params["target_height"] = 0.15
+    cfg.viewer.distance = 2.5
+    return cfg
+
+
+def flat_env_cfg(play: bool = False):
+    """Flat ground only: checks that the robot learns to walk at all."""
+    return _use_rbq(unitree_go2_flat_env_cfg(play=play))
+
+
+def stairs_env_cfg(play: bool = False):
+    cfg = _use_rbq(unitree_go2_rough_env_cfg(play=play))
     generator = cfg.scene.terrain.terrain_generator
     common = dict(step_height_range=STEP_HEIGHT_RANGE, platform_width=2.0, border_width=0.5)
     closed = dict(step_width=CLOSED_STEP_WIDTH, **common)
@@ -180,35 +202,35 @@ def stairs_env_cfg(play: bool = False):
         "open_stairs_up": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=False, **open_),
         "open_stairs_down": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=True, **open_),
     }
-    twist = cfg.commands["twist"]
-    twist.ranges.lin_vel_x = (-0.5, 0.8)
-    twist.ranges.lin_vel_y = (-0.3, 0.3)
-    twist.ranges.ang_vel_z = (-0.8, 0.8)
-    cfg.curriculum.pop("command_vel", None)
-    cfg.rewards["foot_clearance"].params["target_height"] = 0.15
-    cfg.viewer.distance = 2.5
     return cfg
 
 
-def runner_cfg():
+def runner_cfg(experiment: str, iterations: int):
     cfg = unitree_go2_ppo_runner_cfg()
-    cfg.experiment_name = "rbq10_rb1_stairs"
-    cfg.max_iterations = 4000
+    cfg.experiment_name = experiment
+    cfg.max_iterations = iterations
     return cfg
 
 
 TASK_ID = "RBQ10RB1-Stairs"
-register_mjlab_task(
-    task_id=TASK_ID,
-    env_cfg=stairs_env_cfg(),
-    play_env_cfg=stairs_env_cfg(play=True),
-    rl_cfg=runner_cfg(),
-    runner_cls=VelocityOnPolicyRunner,
-)
+FLAT_TASK_ID = "RBQ10RB1-Flat"
+TASKS = {
+    "stairs": (TASK_ID, stairs_env_cfg, "rbq10_rb1_stairs", 4000),
+    "flat": (FLAT_TASK_ID, flat_env_cfg, "rbq10_rb1_flat", 1000),
+}
+for task_id, env_fn, experiment, iterations in TASKS.values():
+    register_mjlab_task(
+        task_id=task_id,
+        env_cfg=env_fn(),
+        play_env_cfg=env_fn(play=True),
+        rl_cfg=runner_cfg(experiment, iterations),
+        runner_cls=VelocityOnPolicyRunner,
+    )
 
 
 if __name__ == "__main__":
-    mode = sys.argv[1]
+    mode, rest = sys.argv[1], sys.argv[2:]
+    task = TASKS[rest.pop(0)][0] if rest and rest[0] in TASKS else TASK_ID
     script = Path.cwd() / "scripts" / f"{mode}.py"
-    sys.argv = [str(script), TASK_ID, *sys.argv[2:]]
+    sys.argv = [str(script), task, *rest]
     runpy.run_path(str(script), run_name="__main__")
