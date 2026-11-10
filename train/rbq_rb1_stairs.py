@@ -42,7 +42,13 @@ from mjlab.actuator import BuiltinPositionActuatorCfg  # noqa: E402
 from mjlab.entity import EntityArticulationInfoCfg, EntityCfg  # noqa: E402
 from mjlab.managers.curriculum_manager import CurriculumTermCfg  # noqa: E402
 from mjlab.managers.reward_manager import RewardTermCfg  # noqa: E402
-from mjlab.sensor import ContactMatch, ContactSensorCfg  # noqa: E402
+from mjlab.sensor import (  # noqa: E402
+    ContactMatch,
+    ContactSensorCfg,
+    GridPatternCfg,
+    ObjRef,
+    RayCastSensorCfg,
+)
 from mjlab.tasks.registry import register_mjlab_task  # noqa: E402
 from mjlab.terrains import primitive_terrains as prim  # noqa: E402
 from mjlab.utils.spec_config import CollisionCfg  # noqa: E402
@@ -261,6 +267,73 @@ def _shin_contact_is_penalty(cfg) -> None:
     )
 
 
+FOOT_SITES = ("FR", "FL", "RR", "RL")
+
+
+def _foot_ray(site: str) -> RayCastSensorCfg:
+    """One ray straight down from a foot site, to find the surface under that foot."""
+    return RayCastSensorCfg(
+        name=f"ground_under_{site}",
+        frame=ObjRef(type="site", name=site, entity="robot"),
+        ray_alignment="world",
+        pattern=GridPatternCfg(size=(0.0, 0.0)),
+        max_distance=5.0,
+    )
+
+
+def _foot_height_above_ground(env, asset_cfg) -> torch.Tensor:
+    """[B, 4] foot site height above the surface right under it, in asset_cfg site order.
+
+    A foot with no surface within 5 m below (off the terrain edge) counts as 0.05 m, the
+    standing height on flat ground.
+    """
+    asset = env.scene[asset_cfg.name]
+    names = [asset.site_names[i] for i in asset_cfg.site_ids]
+    foot_z = asset.data.site_pos_w[:, asset_cfg.site_ids, 2]
+    heights = []
+    for k, name in enumerate(names):
+        ray = env.scene[f"ground_under_{name}"].data
+        hit = ray.distances[:, 0] >= 0
+        heights.append(torch.where(hit, foot_z[:, k] - ray.hit_pos_w[:, 0, 2], 0.05))
+    return torch.stack(heights, dim=1)
+
+
+def foot_height_terrain(env, asset_cfg) -> torch.Tensor:
+    return _foot_height_above_ground(env, asset_cfg)
+
+
+def feet_clearance_terrain(
+    env, target_height: float, command_name: str, command_threshold: float, asset_cfg
+) -> torch.Tensor:
+    """mjlab feet_clearance with the foot height taken above the ground under the foot.
+
+    The original uses the world z, which on a stair tile whose spawn platform sits at
+    z = -0.9 m or +1.0 m (level 4) charges every moving foot for being ~1 m off target.
+    """
+    asset = env.scene[asset_cfg.name]
+    delta = torch.abs(_foot_height_above_ground(env, asset_cfg) - target_height)
+    speed = torch.norm(asset.data.site_lin_vel_w[:, asset_cfg.site_ids, :2], dim=-1)
+    cost = torch.sum(delta * speed, dim=1)
+    command = env.command_manager.get_command(command_name)
+    moving = torch.norm(command[:, :2], dim=1) + torch.abs(command[:, 2]) > command_threshold
+    return cost * moving.float()
+
+
+def _foot_height_from_ground(cfg) -> None:
+    """Version 4: foot clearance (reward) and foot height (critic) relative to the ground.
+
+    At 1,800 iterations, robots pinned to level 4 paid -0.61 to -0.74 per second in
+    foot_clearance while stepping in place, against -0.19 for robots walking on flat
+    ground (scratchpad reward_terms.py).
+    """
+    cfg.scene.sensors = (*cfg.scene.sensors, *(_foot_ray(site) for site in FOOT_SITES))
+    clearance = cfg.rewards["foot_clearance"]
+    clearance.func = feet_clearance_terrain
+    critic = cfg.observations["critic"].terms
+    if "foot_height" in critic:
+        critic["foot_height"].func = foot_height_terrain
+
+
 def stairs_env_cfg(play: bool = False):
     cfg = _use_rbq(unitree_go2_rough_env_cfg(play=play))
     generator = cfg.scene.terrain.terrain_generator
@@ -280,6 +353,7 @@ def stairs_env_cfg(play: bool = False):
         "open_stairs_down": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=False, **open_),
     }
     _shin_contact_is_penalty(cfg)
+    _foot_height_from_ground(cfg)
     if not play:
         cfg.scene.terrain.max_init_terrain_level = MAX_INIT_LEVEL
         cfg.curriculum["terrain_levels"] = CurriculumTermCfg(
