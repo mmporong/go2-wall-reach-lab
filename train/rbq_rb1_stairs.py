@@ -51,6 +51,7 @@ from mjlab.sensor import (  # noqa: E402
 )
 from mjlab.tasks.registry import register_mjlab_task  # noqa: E402
 from mjlab.terrains import primitive_terrains as prim  # noqa: E402
+from mjlab.terrains.terrain_generator import TerrainGeometry  # noqa: E402
 from mjlab.utils.spec_config import CollisionCfg  # noqa: E402
 from src.tasks.velocity.config.go2.env_cfgs import (  # noqa: E402
     unitree_go2_flat_env_cfg,
@@ -129,6 +130,40 @@ LEG = r"^[FR][LR]_(thigh|calf)_collision\d*$"
 LEG_CONTACT_WEIGHT = -1.0
 """Per substep with a leg contact over 10 N; x dt 0.02 and 4 substeps per step, 50 steps of
 constant contact cost as much as one termination (-200 x 0.02). legged_gym uses -1 too."""
+
+
+FLOOR_THICKNESS = 0.5
+
+
+@dataclasses.dataclass(kw_only=True)
+class OpenStairsOnFloorCfg(prim.BoxOpenStairsTerrainCfg):
+    """mjlab open stairs with a solid floor under the treads.
+
+    mjlab builds open stairs from 3 cm boards with nothing below them, the spawn platform
+    included (a ray cast down from under any board finds no surface, scratchpad
+    void_check.py). A real ship ladder has open risers but stands on a deck. The floor here
+    sits under the lowest board: just below the bottom platform when the stairs go up from
+    the spawn point, and at ground level (z = 0, the border top) when they go down.
+    """
+
+    def function(self, difficulty, spec, rng):
+        out = super().function(difficulty, spec, rng)
+        step_height = self.step_height_range[0] + difficulty * (
+            self.step_height_range[1] - self.step_height_range[0]
+        )
+        if self.inverted:
+            top = out.origin[2] - self.step_thickness
+        else:
+            top = 0.0
+        inner = (self.size[0] - 2 * self.border_width, self.size[1] - 2 * self.border_width)
+        floor = spec.body("terrain").add_geom(
+            type=mujoco.mjtGeom.mjGEOM_BOX,
+            size=(inner[0] / 2.0, inner[1] / 2.0, FLOOR_THICKNESS / 2.0),
+            pos=(self.size[0] / 2.0, self.size[1] / 2.0, top - FLOOR_THICKNESS / 2.0),
+        )
+        del step_height
+        out.geometries.append(TerrainGeometry(geom=floor, color=(0.35, 0.35, 0.4, 1.0)))
+        return out
 
 
 def stair_levels(env, env_ids: torch.Tensor, command_name: str = "twist") -> torch.Tensor:
@@ -351,8 +386,8 @@ def stairs_env_cfg(play: bool = False):
         "flat": prim.BoxFlatTerrainCfg(proportion=0.1),
         "stairs_up": prim.BoxInvertedPyramidStairsTerrainCfg(proportion=0.2, **closed),
         "stairs_down": prim.BoxPyramidStairsTerrainCfg(proportion=0.2, **closed),
-        "open_stairs_up": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=True, **open_),
-        "open_stairs_down": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=False, **open_),
+        "open_stairs_up": OpenStairsOnFloorCfg(proportion=0.25, inverted=True, **open_),
+        "open_stairs_down": OpenStairsOnFloorCfg(proportion=0.25, inverted=False, **open_),
     }
     _leg_contact_is_penalty(cfg)
     _foot_height_from_ground(cfg)
