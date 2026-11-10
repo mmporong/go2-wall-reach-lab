@@ -166,6 +166,24 @@ class OpenStairsOnFloorCfg(prim.BoxOpenStairsTerrainCfg):
         return out
 
 
+STALL_WEIGHT = -1.0
+"""Per second stalled while told to move. On top of the lost velocity tracking (about 0.6/s
+between standing and walking at 0.6 m/s), so standing at a stair edge costs more than
+the -4 of one termination after about 2.5 s."""
+
+
+def stall(env, command_name: str = "twist", min_command: float = 0.2, max_speed: float = 0.1):
+    """1 while the planar command exceeds min_command but the base moves slower than max_speed.
+
+    Version 7. The 5,000-iteration policy stopped at the platform edge in front of every
+    descent of 11 cm or more (100% survival, 0.6 to 1.1 m in 20 s), the stand-still optimum
+    that Rudin et al. 2022 and Hoeller et al. 2024 break with a similar stall penalty.
+    """
+    command = torch.norm(env.command_manager.get_command(command_name)[:, :2], dim=1)
+    speed = torch.norm(env.scene["robot"].data.root_link_lin_vel_b[:, :2], dim=1)
+    return ((command > min_command) & (speed < max_speed)).float()
+
+
 def stair_levels(env, env_ids: torch.Tensor, command_name: str = "twist") -> torch.Tensor:
     """Promote robots that crossed most of the stairs, demote moving ones that never left.
 
@@ -391,6 +409,9 @@ def stairs_env_cfg(play: bool = False):
     }
     _leg_contact_is_penalty(cfg)
     _foot_height_from_ground(cfg)
+    cfg.rewards["stall"] = RewardTermCfg(
+        func=stall, weight=STALL_WEIGHT, params={"command_name": "twist"}
+    )
     if not play:
         cfg.scene.terrain.max_init_terrain_level = MAX_INIT_LEVEL
         cfg.curriculum["terrain_levels"] = CurriculumTermCfg(
