@@ -22,7 +22,7 @@ The second task closes a quarter-turn ball valve (10 N m, 83 N on a 0.12 m lever
 
 - Go2 with D1 or Z1 cannot close it: no placement out of 96. With Z1 the limit is foot friction times body weight (about 83 N).
 - Rainbow Robotics RBQ-10 with its RB1 arm, loaded from the vendor's MuJoCo model, closes it in 74 of 96 placements at 50 degrees and 37 at 60 degrees, up to 201 N. With lower per-joint arm limits taken from the LIMS-EX arm model it still closes 73 and 46.
-- Quasi-static stair climbing is infeasible for Go2, so RBQ-10 learns to climb with RL (mjlab, PPO, 2,048 robots, a 10-level curriculum of closed and open-riser stairs). After 5,000 iterations, under a 0.6 m/s forward command, it climbs 13 cm closed steps (82% of robots, 1.4 m of height) and 11 cm open-riser steps (92%, 1.0 m). Descents work up to 9 cm. The 50 to 60 degree ship stair (19 cm steps) is not reached yet.
+- Quasi-static stair climbing is infeasible for Go2, so RBQ-10 learns to climb with RL (mjlab, PPO, 2,048 robots, a 10-level curriculum of closed and open-riser stairs). After 9,000 iterations, under a 0.6 m/s forward command, it climbs 13 cm closed steps (98% of robots, 1.4 m of height) and 15 cm closed steps (74%), climbs and descends 11 cm open-riser steps (96% and 94%), and descends closed steps up to 11 cm. Steeper descents and open-riser steps of 13 cm or more still fail, so the 50 to 60 degree ship stair (19 cm steps) is not reached yet. Failure cases are kept as images and video in `evidence/t1-train/failures/`.
 
 ## Setup
 
