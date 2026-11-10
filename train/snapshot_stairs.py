@@ -58,6 +58,7 @@ def main():
     parser.add_argument("checkpoint")
     parser.add_argument("--level", type=int, default=2)
     parser.add_argument("--num-envs", type=int, default=50)
+    parser.add_argument("--device", default="cuda:0", help="cpu keeps the GPU free for training")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
@@ -95,11 +96,11 @@ def main():
         term.func = wrapped
 
     agent_cfg = load_rl_cfg(task_id)
-    env = ManagerBasedRlEnv(cfg=cfg, device="cuda:0", render_mode="rgb_array")
+    env = ManagerBasedRlEnv(cfg=cfg, device=args.device, render_mode="rgb_array")
     vec = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
-    runner = load_runner_cls(task_id)(vec, asdict(agent_cfg), device="cuda:0")
-    runner.load(args.checkpoint, load_cfg={"actor": True}, strict=True, map_location="cuda:0")
-    policy = runner.get_inference_policy(device="cuda:0")
+    runner = load_runner_cls(task_id)(vec, asdict(agent_cfg), device=args.device)
+    runner.load(args.checkpoint, load_cfg={"actor": True}, strict=True, map_location=args.device)
+    policy = runner.get_inference_policy(device=args.device)
 
     renderer = env._offline_renderer
     model = renderer._model
