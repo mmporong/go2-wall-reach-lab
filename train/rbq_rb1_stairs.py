@@ -28,6 +28,7 @@ Run from the unitree_rl_mjlab checkout:
   python <this file> train [stairs|flat] --env.scene.num-envs 2048 --agent.logger tensorboard
 """
 
+import dataclasses
 import runpy
 import sys
 from pathlib import Path
@@ -40,6 +41,8 @@ import torch  # noqa: E402
 from mjlab.actuator import BuiltinPositionActuatorCfg  # noqa: E402
 from mjlab.entity import EntityArticulationInfoCfg, EntityCfg  # noqa: E402
 from mjlab.managers.curriculum_manager import CurriculumTermCfg  # noqa: E402
+from mjlab.managers.reward_manager import RewardTermCfg  # noqa: E402
+from mjlab.sensor import ContactMatch, ContactSensorCfg  # noqa: E402
 from mjlab.tasks.registry import register_mjlab_task  # noqa: E402
 from mjlab.terrains import primitive_terrains as prim  # noqa: E402
 from mjlab.utils.spec_config import CollisionCfg  # noqa: E402
@@ -48,6 +51,7 @@ from src.tasks.velocity.config.go2.env_cfgs import (  # noqa: E402
     unitree_go2_rough_env_cfg,
 )
 from src.tasks.velocity.config.go2.rl_cfg import unitree_go2_ppo_runner_cfg  # noqa: E402
+from src.tasks.velocity.mdp import self_collision_cost  # noqa: E402
 from src.tasks.velocity.rl import VelocityOnPolicyRunner  # noqa: E402
 
 RBQ_XML = Path(__file__).resolve().parents[1] / ".assets/rbq/resources/model/rbq10_with_rb1.xml"
@@ -114,6 +118,11 @@ PROMOTE_M = 3.0
 DEMOTE_M = 1.0
 """Still on the spawn platform at the end of the episode."""
 MAX_INIT_LEVEL = 2
+SHIN = r"^[FR][LR]_calf_collision2$"
+"""Lower shin boxes, about 4 cm above the foot sphere."""
+SHIN_CONTACT_WEIGHT = -1.0
+"""Per substep with a shin contact over 10 N; x dt 0.02 and 4 substeps per step, 50 steps of
+constant contact cost as much as one termination (-200 x 0.02)."""
 
 
 def stair_levels(env, env_ids: torch.Tensor, command_name: str = "twist") -> torch.Tensor:
@@ -221,6 +230,37 @@ def flat_env_cfg(play: bool = False):
     return _use_rbq(unitree_go2_flat_env_cfg(play=play))
 
 
+def _shin_contact_is_penalty(cfg) -> None:
+    """Version 3: a lower shin on a tread edge is penalised instead of ending the episode.
+
+    At 1,100 iterations, 41 of 60 robots on level-4 open stairs going up ended by the front
+    lower shin touching a tread (scratchpad diag_contact.py); base, hip and thigh contacts
+    still end the episode.
+    """
+    sensors = list(cfg.scene.sensors)
+    for i, sensor in enumerate(sensors):
+        if sensor.name == "nonfoot_ground_touch":
+            primary = dataclasses.replace(sensor.primary, exclude=(*sensor.primary.exclude, SHIN))
+            sensors[i] = dataclasses.replace(sensor, primary=primary)
+    sensors.append(
+        ContactSensorCfg(
+            name="shin_ground_touch",
+            primary=ContactMatch(mode="geom", entity="robot", pattern=SHIN),
+            secondary=ContactMatch(mode="body", pattern="terrain"),
+            fields=("found", "force"),
+            reduce="none",
+            num_slots=1,
+            history_length=4,
+        )
+    )
+    cfg.scene.sensors = tuple(sensors)
+    cfg.rewards["shin_contact"] = RewardTermCfg(
+        func=self_collision_cost,
+        weight=SHIN_CONTACT_WEIGHT,
+        params={"sensor_name": "shin_ground_touch", "force_threshold": 10.0},
+    )
+
+
 def stairs_env_cfg(play: bool = False):
     cfg = _use_rbq(unitree_go2_rough_env_cfg(play=play))
     generator = cfg.scene.terrain.terrain_generator
@@ -239,6 +279,7 @@ def stairs_env_cfg(play: bool = False):
         "open_stairs_up": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=True, **open_),
         "open_stairs_down": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=False, **open_),
     }
+    _shin_contact_is_penalty(cfg)
     if not play:
         cfg.scene.terrain.max_init_terrain_level = MAX_INIT_LEVEL
         cfg.curriculum["terrain_levels"] = CurriculumTermCfg(
