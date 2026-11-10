@@ -14,7 +14,7 @@ All planned milestones pass in simulation:
 - Under 14 changed conditions the nominal plan succeeds 10 times; low friction (0.5 and below) is the main failure.
 - Link loads and a bracket stress bound (14.5 MPa, beam theory) are computed over the whole mission and shown as an interactive heatmap and in captioned videos, one with each link coloured by its joint load.
 
-Arm torques are judged against a limit derived from the rated payload; against the public URDF limit the arm shoulder would be overloaded. RL training runs in WSL with `unitree_rl_mjlab` at about 50k steps/s on an RTX 3060, and is not yet used for the climb.
+Arm torques are judged against a limit derived from the rated payload; against the public URDF limit the arm shoulder would be overloaded. RL training runs in WSL with `unitree_rl_mjlab` at about 50k steps/s on an RTX 3060; it is not used for the Go2 wall climb.
 
 ## Phase 2: ship stair and valve (in progress)
 
@@ -22,7 +22,7 @@ The second task closes a quarter-turn ball valve (10 N m, 83 N on a 0.12 m lever
 
 - Go2 with D1 or Z1 cannot close it: no placement out of 96. With Z1 the limit is foot friction times body weight (about 83 N).
 - Rainbow Robotics RBQ-10 with its RB1 arm, loaded from the vendor's MuJoCo model, closes it in 74 of 96 placements at 50 degrees and 37 at 60 degrees, up to 201 N. With lower per-joint arm limits taken from the LIMS-EX arm model it still closes 73 and 46.
-- Quasi-static stair climbing is infeasible for Go2; climbing is planned as RL training for RBQ-10.
+- Quasi-static stair climbing is infeasible for Go2, so RBQ-10 learns to climb with RL (mjlab, PPO, 2,048 robots, a 10-level curriculum of closed and open-riser stairs). After 5,000 iterations, under a 0.6 m/s forward command, it climbs 13 cm closed steps (82% of robots, 1.4 m of height) and 11 cm open-riser steps (92%, 1.0 m). Descents work up to 9 cm. The 50 to 60 degree ship stair (19 cm steps) is not reached yet.
 
 ## Setup
 
@@ -67,4 +67,5 @@ python -m go2_wall.valve_arc --out evidence/<run-id> --arm <d1|z1|rb1> --slope 5
 - `docs/stairs-feasibility.md`: quasi-static ship stair climbing map
 - `docs/valve-capacity.md`: valve force on the stair for Go2+D1, Go2+Z1, and RBQ-10+RB1
 - `src/go2_wall/`: model builder (Go2+D1, Go2+Z1, RBQ-10+RB1), static solver, pose search, physics hold, transition planner and controller, lever task, load analysis, ship stair, valve stroke
+- `train/`: RBQ-10+RB1 stair task for `unitree_rl_mjlab`, per-level evaluation, checkpoint snapshots, contact and reward diagnostics
 - `evidence/`: generated results

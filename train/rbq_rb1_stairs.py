@@ -140,7 +140,7 @@ class OpenStairsOnFloorCfg(prim.BoxOpenStairsTerrainCfg):
     """mjlab open stairs with a solid floor under the treads.
 
     mjlab builds open stairs from 3 cm boards with nothing below them, the spawn platform
-    included (a ray cast down from under any board finds no surface, scratchpad
+    included (a ray cast down from under any board finds no surface, train/
     void_check.py). A real ship ladder has open risers but stands on a deck. The floor here
     sits under the lowest board: just below the bottom platform when the stairs go up from
     the spawn point, and at ground level (z = 0, the border top) when they go down.
@@ -278,7 +278,7 @@ def _leg_contact_is_penalty(cfg) -> None:
     level-4 open stairs going up ended by the front lower shin touching a tread. Version 5
     extends it to the whole leg, as legged_gym does (terminate on base, penalise thigh and
     calf): at 2,800 iterations on level 6, 13 of 18 robots on open stairs going up ended by
-    the upper shin box (calf_collision1) and none by the base (scratchpad diag_contact.py).
+    the upper shin box (calf_collision1) and none by the base (train/diag_contact.py).
     """
     sensors = list(cfg.scene.sensors)
     for i, sensor in enumerate(sensors):
@@ -361,7 +361,7 @@ def _foot_height_from_ground(cfg) -> None:
 
     At 1,800 iterations, robots pinned to level 4 paid -0.61 to -0.74 per second in
     foot_clearance while stepping in place, against -0.19 for robots walking on flat
-    ground (scratchpad reward_terms.py).
+    ground (train/reward_terms.py).
     """
     cfg.scene.sensors = (*cfg.scene.sensors, *(_foot_ray(site) for site in FOOT_SITES))
     clearance = cfg.rewards["foot_clearance"]
