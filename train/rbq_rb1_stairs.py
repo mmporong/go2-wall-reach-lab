@@ -124,11 +124,11 @@ PROMOTE_M = 3.0
 DEMOTE_M = 1.0
 """Still on the spawn platform at the end of the episode."""
 MAX_INIT_LEVEL = 2
-SHIN = r"^[FR][LR]_calf_collision2$"
-"""Lower shin boxes, about 4 cm above the foot sphere."""
-SHIN_CONTACT_WEIGHT = -1.0
-"""Per substep with a shin contact over 10 N; x dt 0.02 and 4 substeps per step, 50 steps of
-constant contact cost as much as one termination (-200 x 0.02)."""
+LEG = r"^[FR][LR]_(thigh|calf)_collision\d*$"
+"""Hip capsule, thigh and both shin boxes of every leg (not the foot spheres)."""
+LEG_CONTACT_WEIGHT = -1.0
+"""Per substep with a leg contact over 10 N; x dt 0.02 and 4 substeps per step, 50 steps of
+constant contact cost as much as one termination (-200 x 0.02). legged_gym uses -1 too."""
 
 
 def stair_levels(env, env_ids: torch.Tensor, command_name: str = "twist") -> torch.Tensor:
@@ -236,22 +236,24 @@ def flat_env_cfg(play: bool = False):
     return _use_rbq(unitree_go2_flat_env_cfg(play=play))
 
 
-def _shin_contact_is_penalty(cfg) -> None:
-    """Version 3: a lower shin on a tread edge is penalised instead of ending the episode.
+def _leg_contact_is_penalty(cfg) -> None:
+    """Leg contacts with the terrain are penalised; only base and arm contacts end episodes.
 
-    At 1,100 iterations, 41 of 60 robots on level-4 open stairs going up ended by the front
-    lower shin touching a tread (scratchpad diag_contact.py); base, hip and thigh contacts
-    still end the episode.
+    Version 3 did this for the lower shin box only: at 1,100 iterations, 41 of 60 robots on
+    level-4 open stairs going up ended by the front lower shin touching a tread. Version 5
+    extends it to the whole leg, as legged_gym does (terminate on base, penalise thigh and
+    calf): at 2,800 iterations on level 6, 13 of 18 robots on open stairs going up ended by
+    the upper shin box (calf_collision1) and none by the base (scratchpad diag_contact.py).
     """
     sensors = list(cfg.scene.sensors)
     for i, sensor in enumerate(sensors):
         if sensor.name == "nonfoot_ground_touch":
-            primary = dataclasses.replace(sensor.primary, exclude=(*sensor.primary.exclude, SHIN))
+            primary = dataclasses.replace(sensor.primary, exclude=(*sensor.primary.exclude, LEG))
             sensors[i] = dataclasses.replace(sensor, primary=primary)
     sensors.append(
         ContactSensorCfg(
-            name="shin_ground_touch",
-            primary=ContactMatch(mode="geom", entity="robot", pattern=SHIN),
+            name="leg_ground_touch",
+            primary=ContactMatch(mode="geom", entity="robot", pattern=LEG),
             secondary=ContactMatch(mode="body", pattern="terrain"),
             fields=("found", "force"),
             reduce="none",
@@ -260,10 +262,10 @@ def _shin_contact_is_penalty(cfg) -> None:
         )
     )
     cfg.scene.sensors = tuple(sensors)
-    cfg.rewards["shin_contact"] = RewardTermCfg(
+    cfg.rewards["leg_contact"] = RewardTermCfg(
         func=self_collision_cost,
-        weight=SHIN_CONTACT_WEIGHT,
-        params={"sensor_name": "shin_ground_touch", "force_threshold": 10.0},
+        weight=LEG_CONTACT_WEIGHT,
+        params={"sensor_name": "leg_ground_touch", "force_threshold": 10.0},
     )
 
 
@@ -352,7 +354,7 @@ def stairs_env_cfg(play: bool = False):
         "open_stairs_up": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=True, **open_),
         "open_stairs_down": prim.BoxOpenStairsTerrainCfg(proportion=0.25, inverted=False, **open_),
     }
-    _shin_contact_is_penalty(cfg)
+    _leg_contact_is_penalty(cfg)
     _foot_height_from_ground(cfg)
     if not play:
         cfg.scene.terrain.max_init_terrain_level = MAX_INIT_LEVEL
