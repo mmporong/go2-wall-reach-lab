@@ -635,6 +635,7 @@ BASE_GAINS = (1600.0, 340.0)
 ROT_GAINS = (40.0, 6.0)
 """Base orientation feedback in N m/rad and N m s/rad."""
 CONTROL_EVERY = 10
+LOG_EVERY = 10
 STANCE_DAMPING = 0.3
 SWING_FROM_PLAN = True
 """Swing legs follow planned joint angles instead of world foot targets from the measured base."""
@@ -748,17 +749,23 @@ def execute(
     with stance feet aimed at where they actually touched down, plus the planned static
     torques. mode="force" is described below.
 
-    Every CONTROL_EVERY steps the static QP is solved again at the measured pose with a base
-    feedback wrench added, and its torques drive the stance legs. Swing legs follow the planned
-    world foot position by inverse kinematics from the measured base, and the arm follows its
-    planned joints, both with PD on top of the QP torques. `builder` may supply another model
-    (the lever scene) and `watch(model, data)` may return an extra value to log.
+    Every 0.02 s (CONTROL_EVERY steps of the model's own timestep) the static QP is solved again
+    at the measured pose with a base feedback wrench added, and its torques drive the stance
+    legs. Swing legs follow the planned world foot position by inverse kinematics from the
+    measured base, and the arm follows its planned joints, both with PD on top of the QP
+    torques. `builder` may supply another model (the lever scene) and `watch(model, data)` may
+    return an extra value to log.
     """
     if builder is None:
         model, data = compile_robot(wall_x=wall_x, floor_mu=floor_mu, wall_mu=wall_mu)
     else:
         model, data = builder()
+    model_dt = model.opt.timestep
     apply_physics(model, physics or {})
+    # Control and logging stay at the same rate in seconds when the timestep is overridden.
+    per_model_step = model_dt / model.opt.timestep
+    control_every = max(1, round(CONTROL_EVERY * per_model_step))
+    log_every = max(1, round(LOG_EVERY * per_model_step))
     scratch = mujoco.MjData(model)
     limits = torque_limits()
     names = joint_names()
@@ -815,7 +822,7 @@ def execute(
         stance = track["stance"][i] & track["stance"][i + 1]
         if mode == "joint":
             feed = (1 - w) * track["torque"][i] + w * track["torque"][i + 1]
-            if step % CONTROL_EVERY == 0:
+            if step % control_every == 0:
                 previous = swing_target.copy()
                 ahead = min(i + 1, len(times) - 1)
                 for k, leg in enumerate(LEGS):
@@ -826,10 +833,10 @@ def execute(
                         else track["feet"][ahead][k]
                     )
                     swing_target[columns[leg]] = leg_ik(model, scratch, leg, goal)
-                swing_speed = (swing_target - previous) / (CONTROL_EVERY * model.opt.timestep)
+                swing_speed = (swing_target - previous) / (control_every * model.opt.timestep)
                 if step == 0:
                     swing_speed[:] = 0
-        elif step % CONTROL_EVERY == 0:
+        elif step % control_every == 0:
             wrench = _feedback_wrench(model, data, track, i, planned)
             cap = {
                 leg: float(track["cap"][i][k])
@@ -889,7 +896,7 @@ def execute(
                     scratch.qpos[:] = data.qpos
                     goal = track["feet"][ahead][k]
                     swing_target[columns[leg]] = leg_ik(model, scratch, leg, goal)
-            swing_speed = (swing_target - previous) / (CONTROL_EVERY * model.opt.timestep)
+            swing_speed = (swing_target - previous) / (control_every * model.opt.timestep)
         dt = times[i + 1] - times[i]
         arm_target = (1 - w) * track["target"][i][12:] + w * track["target"][i + 1][12:]
         arm_speed = (track["target"][i + 1][12:] - track["target"][i][12:]) / dt
@@ -938,7 +945,7 @@ def execute(
                 max_slip[k] = max(max_slip[k], float(np.linalg.norm(slid[k])))
             else:
                 anchor[k] = None
-        if step % 10 == 0:
+        if step % log_every == 0:
             mujoco.mj_forward(model, data)
             applied = data.actuator_force[:18].copy()
             worst["ratio"] = max(worst["ratio"], float(np.max(np.abs(applied) / limits)))

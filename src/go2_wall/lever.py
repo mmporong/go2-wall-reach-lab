@@ -22,7 +22,7 @@ from .pose_search import (
     solve_arm_ik,
     solve_leg_ik,
 )
-from .robot import LEGS, build_robot, compile_robot, load_parameters
+from .robot import LEGS, build_robot, compile_robot, load_parameters, set_damping
 from .statics import solve_static, torque_limits
 
 PUSHER_BODIES = ("arm_Empty_Link6", "arm_Empty_Link_L", "arm_Empty_Link_R")
@@ -77,7 +77,7 @@ def build_scene(
     joint.range = [-0.1, 1.3]
     joint.limited = True
     joint.frictionloss = lever["tip_force_n"] * length
-    joint.damping[0] = 0.05
+    set_damping(joint, 0.05)
     # Stiffest friction constraint allowed at the 2 ms step. With the default 0.02 s time
     # constant a 3 N push (below the 5 N needed) moved the handle 11 deg in 1 s; now 2.3 deg.
     joint.solref_friction = [FRICTION_TIME_S, 1.0]

@@ -37,6 +37,17 @@ LEG_PARTS = ["hip", "thigh", "calf"]
 LEG_LIMITS = np.array([23.7, 23.7, 45.43] * 4)
 
 
+def set_damping(joint: mujoco.MjsJoint, value: float) -> None:
+    """Set joint damping on MuJoCo 4.0, where it is an array, and on 3.x, where it is a float.
+
+    The training environment pins MuJoCo 3.5, and tools/integrator_study.py runs there too.
+    """
+    if np.ndim(joint.damping) == 0:
+        joint.damping = value
+    else:
+        joint.damping[0] = value
+
+
 def load_parameters() -> dict:
     return json.loads(PARAMS.read_text(encoding="utf-8"))
 
@@ -184,7 +195,7 @@ def _add_arm(
             joint.axis = link.axis.tolist()
             joint.range = list(link.limits)
             joint.limited = True
-            joint.damping[0] = damping
+            set_damping(joint, damping)
             joint.armature = armature
         visual = body.add_geom()
         visual.type = mujoco.mjtGeom.mjGEOM_MESH

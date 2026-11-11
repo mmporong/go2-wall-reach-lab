@@ -22,9 +22,12 @@ FRICTION_USE_LIMIT = 0.8
 def apply_physics(model: mujoco.MjModel, physics: dict) -> None:
     """Override simulator settings to check that results do not depend on one setting.
 
-    Keys: integrator (name such as "discrete"), impratio, noslip_iterations, contact_solref
-    (time constant applied to every geom). The defaults come from the Go2 Menagerie model.
+    Keys: integrator (name such as "discrete"), timestep, impratio, noslip_iterations,
+    contact_solref (time constant applied to every geom). The defaults come from the Go2
+    Menagerie model.
     """
+    if "timestep" in physics:
+        model.opt.timestep = physics["timestep"]
     if "integrator" in physics:
         model.opt.integrator = getattr(
             mujoco.mjtIntegrator, f"mjINT_{physics['integrator'].upper()}"
