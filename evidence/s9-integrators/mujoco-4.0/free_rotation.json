@@ -1,0 +1,122 @@
+{
+ "mujoco": "4.0.0",
+ "duration_s": 2.0,
+ "base_angvel_rad_s": [
+  1.5,
+  -2.0,
+  1.0
+ ],
+ "joint_vel_rad_s": 0.5,
+ "reference": "rk4 at 0.015625 ms",
+ "timesteps_ms": [
+  4.0,
+  2.0,
+  1.0,
+  0.5,
+  0.25
+ ],
+ "integrators": {
+  "euler": {
+   "errors": [
+    {
+     "base_position_m": 0.0018000623645962658,
+     "base_rotation_rad": 0.012342682995476317,
+     "joints_max_rad": 0.005296698823764823
+    },
+    {
+     "base_position_m": 0.0008981066704116216,
+     "base_rotation_rad": 0.006122800342403588,
+     "joints_max_rad": 0.0026283592495144337
+    },
+    {
+     "base_position_m": 0.00044857494374191137,
+     "base_rotation_rad": 0.003049392490224277,
+     "joints_max_rad": 0.0013092317971417078
+    },
+    {
+     "base_position_m": 0.00022416821569953548,
+     "base_rotation_rad": 0.0015217101940652774,
+     "joints_max_rad": 0.0006533850796801577
+    },
+    {
+     "base_position_m": 0.00011205433658155253,
+     "base_rotation_rad": 0.0007601105638143582,
+     "joints_max_rad": 0.0003263855976540775
+    }
+   ],
+   "observed_order": [
+    {
+     "base_position_m": 1.0,
+     "base_rotation_rad": 1.01,
+     "joints_max_rad": 1.01
+    },
+    {
+     "base_position_m": 1.0,
+     "base_rotation_rad": 1.01,
+     "joints_max_rad": 1.01
+    },
+    {
+     "base_position_m": 1.0,
+     "base_rotation_rad": 1.0,
+     "joints_max_rad": 1.0
+    },
+    {
+     "base_position_m": 1.0,
+     "base_rotation_rad": 1.0,
+     "joints_max_rad": 1.0
+    }
+   ]
+  },
+  "rk4": {
+   "errors": [
+    {
+     "base_position_m": 2.028289523947752e-07,
+     "base_rotation_rad": 1.054524525621662e-07,
+     "joints_max_rad": 5.2334224731609424e-08
+    },
+    {
+     "base_position_m": 1.0015008631122758e-08,
+     "base_rotation_rad": 5.181695308569662e-09,
+     "joints_max_rad": 2.5844930640062103e-09
+    },
+    {
+     "base_position_m": 5.600285205944741e-10,
+     "base_rotation_rad": 2.8907555526750566e-10,
+     "joints_max_rad": 1.445219499629502e-10
+    },
+    {
+     "base_position_m": 3.3126077561514805e-11,
+     "base_rotation_rad": 1.707369888685963e-11,
+     "joints_max_rad": 8.537615059367454e-12
+    },
+    {
+     "base_position_m": 2.0240058096083834e-12,
+     "base_rotation_rad": 1.0531203380100227e-12,
+     "joints_max_rad": 5.149214388211476e-13
+    }
+   ],
+   "observed_order": [
+    {
+     "base_position_m": 4.34,
+     "base_rotation_rad": 4.35,
+     "joints_max_rad": 4.34
+    },
+    {
+     "base_position_m": 4.16,
+     "base_rotation_rad": 4.16,
+     "joints_max_rad": 4.16
+    },
+    {
+     "base_position_m": 4.08,
+     "base_rotation_rad": 4.08,
+     "joints_max_rad": 4.08
+    },
+    {
+     "base_position_m": 4.03,
+     "base_rotation_rad": 4.02,
+     "joints_max_rad": 4.05
+    }
+   ]
+  }
+ }
+}

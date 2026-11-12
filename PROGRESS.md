@@ -2,10 +2,10 @@
 
 ## 지금 위치
 
-- 기준: 2026-11-10, `main`
+- 기준: 2026-11-12, `main`
 - 완료: S0~S9 (M0~M5) 전체, 결정 D1 반영
 - 다음: 2단계(선박형 계단과 밸브 조작, `PLAN.md`). 2026-11-09 기체를 RBQ-10+RB1으로 바꿨고 밸브 조작력은 충분(T2). 계단 학습은 7판(9,000회)에서 닫힌 계단 15cm 오르막(74%)·11cm 내리막, 열린 계단 11cm 오르막·내리막까지 됐다(T1). 13cm 이상 내리막과 13cm 이상 열린 계단 오르막이 남음. 경사 결정 남음
-- 재현: `python tools/fetch_assets.py`, `python tools/run_matrix.py evidence/<ID>`, `python tools/mount_study.py evidence/<ID>`, `python -m go2_wall.transition --out <dir>`, `python -m go2_wall.lever --plan <plan.json> --out <dir> --pitch 40`, `python tools/run_conditions.py <plan.json> <dir>`, `python -m go2_wall.loads --mission <mission.npz>`, `python tools/render_mission.py <dir> <mp4>`. 학습 처리량은 `docs/train-throughput.md`
+- 재현: `python tools/fetch_assets.py`, `python tools/run_matrix.py evidence/<ID>`, `python tools/mount_study.py evidence/<ID>`, `python -m go2_wall.transition --out <dir>`, `python -m go2_wall.lever --plan <plan.json> --out <dir> --pitch 40`, `python tools/run_conditions.py <plan.json> <dir>`, `python -m go2_wall.loads --mission <mission.npz>`, `python tools/render_mission.py <dir> <mp4>`, `python tools/integrator_study.py <dir>`, `python tools/free_rotation_order.py <json>`. 학습 처리량은 `docs/train-throughput.md`, 적분 오차는 `docs/integrator-accuracy.md`
 
 ## 조각 상태
 
@@ -49,6 +49,22 @@
 | 학습 정책 비교 | S5 환경으로 일어서기 정책을 학습해 계획 방식과 하중 비교 | `docs/train-throughput.md` |
 
 ## 작업 기록
+
+### 2026-11-12 적분기·스텝별 하중 오차와 MuJoCo 4.0 RK4
+
+`docs/integrator-accuracy.md`, 근거 `evidence/s9-integrators/`.
+
+- S7 임무를 Euler·implicitfast·RK4, 스텝 2~0.25ms 8가지로 돌려 RK4 0.25ms와 비교했다. 4.0과 WSL 3.5에서 같은 도구를 돌렸다.
+- 제어와 기록 주기는 초 단위로 고정했다(`transition.execute`의 `control_every`, `log_every`). 기본 설정은 기존 결과와 비트 단위로 같다.
+- S9 설정(Euler 2ms)과 기준해의 차이:
+  - 브래킷 최대 14.521 대 14.529MPa
+  - 토크 비율 0.732 대 0.742
+  - 미끄러짐 7.10 대 6.77mm
+  - 하중 결론은 그대로다.
+- 임무에서 4.0 RK4는 스텝을 반으로 줄일 때마다 오차가 정확히 절반이 됐다(1차). 제어 입력이 스텝마다 고정되는 구조 때문으로 보지만 검증하지 않았다.
+- 같은 로봇을 중력·제약·구동 없이 회전시키면 RK4 몸통 자세 차수가 4.0에서 4.0~4.35, 3.5에서 2.0이다. 관절은 두 버전 모두 4차다. 2ms에서 자세 오차는 4.0이 3.5의 166분의 1이다.
+- 3.5 호환: 4.0의 `MjsJoint.damping`은 배열이고 3.5는 실수라서 `robot.set_damping`으로 맞췄다.
+- 조합별 `npz`(약 91MB)는 커밋하지 않았다.
 
 ### 2026-11-10 계단 학습 2~6판
 

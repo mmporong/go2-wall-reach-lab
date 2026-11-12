@@ -1,0 +1,181 @@
+{
+ "observed_order": {
+  "rk4": {
+   "2ms->1ms": {
+    "base_max_mm": 1.22,
+    "torque_rms_nm": 1.23
+   },
+   "1ms->0.5ms": {
+    "base_max_mm": 1.59,
+    "torque_rms_nm": 1.58
+   }
+  },
+  "euler": {
+   "2ms->1ms": {
+    "base_max_mm": 1.22,
+    "torque_rms_nm": 0.75
+   },
+   "1ms->0.5ms": {
+    "base_max_mm": 0.17,
+    "torque_rms_nm": 0.15
+   }
+  }
+ },
+ "reference": "rk4_0.25ms",
+ "mission": "evidence/s6-transition/plan.json, lever pitch 40 deg",
+ "note": "Control (QP every 0.02 s) and logging (50 Hz) keep their rate in seconds.",
+ "variants": {
+  "rk4_0.25ms": {
+   "mujoco": "4.0.0",
+   "wall_clock_s": 191.8,
+   "mission_passed": true,
+   "fell": false,
+   "bracket_peak_mpa": 14.529,
+   "max_torque_ratio": 0.742,
+   "max_base_track_mm": 8.534,
+   "lever_max_deg": 52.724,
+   "max_stance_slip_mm": 6.774,
+   "vs_reference": {
+    "torque_max_abs_nm": 0.0,
+    "torque_rms_nm": 0.0,
+    "bracket_max_abs_mpa": 0.0,
+    "joint_bend_max_abs_nm": 0.0,
+    "base_max_mm": 0.0,
+    "samples": 3650
+   }
+  },
+  "rk4_0.5ms": {
+   "mujoco": "4.0.0",
+   "wall_clock_s": 146.0,
+   "mission_passed": true,
+   "fell": false,
+   "bracket_peak_mpa": 14.531,
+   "max_torque_ratio": 0.7403,
+   "max_base_track_mm": 8.515,
+   "lever_max_deg": 52.725,
+   "max_stance_slip_mm": 6.774,
+   "vs_reference": {
+    "torque_max_abs_nm": 0.0478,
+    "torque_rms_nm": 0.00181,
+    "bracket_max_abs_mpa": 0.4715,
+    "joint_bend_max_abs_nm": 0.5081,
+    "base_max_mm": 0.0309,
+    "samples": 3650
+   }
+  },
+  "euler_0.5ms": {
+   "mujoco": "4.0.0",
+   "wall_clock_s": 132.8,
+   "mission_passed": true,
+   "fell": false,
+   "bracket_peak_mpa": 14.526,
+   "max_torque_ratio": 0.7408,
+   "max_base_track_mm": 8.528,
+   "lever_max_deg": 52.733,
+   "max_stance_slip_mm": 6.854,
+   "vs_reference": {
+    "torque_max_abs_nm": 2.4208,
+    "torque_rms_nm": 0.02112,
+    "bracket_max_abs_mpa": 0.469,
+    "joint_bend_max_abs_nm": 3.4252,
+    "base_max_mm": 0.0771,
+    "samples": 3650
+   }
+  },
+  "rk4_1ms": {
+   "mujoco": "4.0.0",
+   "wall_clock_s": 117.2,
+   "mission_passed": true,
+   "fell": false,
+   "bracket_peak_mpa": 14.533,
+   "max_torque_ratio": 0.737,
+   "max_base_track_mm": 8.477,
+   "lever_max_deg": 52.733,
+   "max_stance_slip_mm": 6.773,
+   "vs_reference": {
+    "torque_max_abs_nm": 0.1435,
+    "torque_rms_nm": 0.0054,
+    "bracket_max_abs_mpa": 0.4441,
+    "joint_bend_max_abs_nm": 0.7185,
+    "base_max_mm": 0.0929,
+    "samples": 3650
+   }
+  },
+  "euler_1ms": {
+   "mujoco": "4.0.0",
+   "wall_clock_s": 106.8,
+   "mission_passed": true,
+   "fell": false,
+   "bracket_peak_mpa": 14.525,
+   "max_torque_ratio": 0.7379,
+   "max_base_track_mm": 8.502,
+   "lever_max_deg": 52.743,
+   "max_stance_slip_mm": 6.936,
+   "vs_reference": {
+    "torque_max_abs_nm": 2.4057,
+    "torque_rms_nm": 0.0235,
+    "bracket_max_abs_mpa": 0.4591,
+    "joint_bend_max_abs_nm": 3.4006,
+    "base_max_mm": 0.0868,
+    "samples": 3650
+   }
+  },
+  "rk4_2ms": {
+   "mujoco": "4.0.0",
+   "wall_clock_s": 97.5,
+   "mission_passed": true,
+   "fell": false,
+   "bracket_peak_mpa": 14.538,
+   "max_torque_ratio": 0.7303,
+   "max_base_track_mm": 8.4,
+   "lever_max_deg": 52.745,
+   "max_stance_slip_mm": 6.772,
+   "vs_reference": {
+    "torque_max_abs_nm": 0.3355,
+    "torque_rms_nm": 0.01264,
+    "bracket_max_abs_mpa": 0.5645,
+    "joint_bend_max_abs_nm": 0.7817,
+    "base_max_mm": 0.2168,
+    "samples": 3650
+   }
+  },
+  "implicitfast_2ms": {
+   "mujoco": "4.0.0",
+   "wall_clock_s": 92.4,
+   "mission_passed": true,
+   "fell": false,
+   "bracket_peak_mpa": 14.521,
+   "max_torque_ratio": 0.732,
+   "max_base_track_mm": 8.451,
+   "lever_max_deg": 52.724,
+   "max_stance_slip_mm": 7.104,
+   "vs_reference": {
+    "torque_max_abs_nm": 2.4805,
+    "torque_rms_nm": 0.03959,
+    "bracket_max_abs_mpa": 0.5321,
+    "joint_bend_max_abs_nm": 3.4938,
+    "base_max_mm": 0.2019,
+    "samples": 3650
+   }
+  },
+  "euler_2ms": {
+   "mujoco": "4.0.0",
+   "wall_clock_s": 91.6,
+   "mission_passed": true,
+   "fell": false,
+   "bracket_peak_mpa": 14.521,
+   "max_torque_ratio": 0.732,
+   "max_base_track_mm": 8.451,
+   "lever_max_deg": 52.724,
+   "max_stance_slip_mm": 7.104,
+   "vs_reference": {
+    "torque_max_abs_nm": 2.4805,
+    "torque_rms_nm": 0.03959,
+    "bracket_max_abs_mpa": 0.5321,
+    "joint_bend_max_abs_nm": 3.4938,
+    "base_max_mm": 0.2019,
+    "samples": 3650
+   }
+  }
+ }
+}

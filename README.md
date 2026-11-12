@@ -13,6 +13,7 @@ All planned milestones pass in simulation:
 - The arm presses a wall lever at 1.28 m, which the four-legged pose cannot reach, past 40 degrees while the body moves 3.6 mm.
 - Under 14 changed conditions the nominal plan succeeds 10 times; low friction (0.5 and below) is the main failure.
 - Link loads and a bracket stress bound (14.5 MPa, beam theory) are computed over the whole mission and shown as an interactive heatmap and in captioned videos, one with each link coloured by its joint load.
+- These loads hold under a change of integrator: against RK4 at 0.25 ms the bracket peak moves by 0.008 MPa and the peak torque ratio by 0.01. On the same robot tumbling freely, MuJoCo 4.0 RK4 is fourth order in the base orientation where MuJoCo 3.5 is second order.
 
 Arm torques are judged against a limit derived from the rated payload; against the public URDF limit the arm shoulder would be overloaded. RL training runs in WSL with `unitree_rl_mjlab` at about 50k steps/s on an RTX 3060; it is not used for the Go2 wall climb.
 
@@ -49,6 +50,8 @@ python tools/run_conditions.py evidence/s6-transition/plan.json evidence/<run-id
 python -m go2_wall.loads --mission evidence/<run-id>/mission.npz
 python tools/render_mission.py evidence/<run-id> evidence/<run-id>/mission.mp4 [--heat]
 python tools/load_heatmap.py evidence/<run-id> evidence/<run-id>/heatmap.html
+python tools/integrator_study.py evidence/<run-id>
+python tools/free_rotation_order.py evidence/<run-id>/free_rotation.json
 python -m go2_wall.stairs --out evidence/<run-id> --arm <d1|z1|rb1>
 python -m go2_wall.valve_arc --out evidence/<run-id> --arm <d1|z1|rb1> --slope 50 --gap 3
 ```
@@ -64,6 +67,7 @@ python -m go2_wall.valve_arc --out evidence/<run-id> --arm <d1|z1|rb1> --slope 5
 - `docs/lever-results.md`: lever operation
 - `docs/conditions-results.md`: friction, wall, lever, and mass conditions
 - `docs/loads-results.md`: joint and link loads, bracket stress, video
+- `docs/integrator-accuracy.md`: load error by integrator and timestep, MuJoCo 4.0 and 3.5 RK4 order
 - `docs/stairs-feasibility.md`: quasi-static ship stair climbing map
 - `docs/valve-capacity.md`: valve force on the stair for Go2+D1, Go2+Z1, and RBQ-10+RB1
 - `src/go2_wall/`: model builder (Go2+D1, Go2+Z1, RBQ-10+RB1), static solver, pose search, physics hold, transition planner and controller, lever task, load analysis, ship stair, valve stroke

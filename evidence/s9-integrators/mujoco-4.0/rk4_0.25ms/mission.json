@@ -1,0 +1,57 @@
+{
+ "round_trip": {
+  "passed": true,
+  "fell": false,
+  "saturated_steps": 0,
+  "qp_failed_ticks": 0,
+  "qp_relaxed_ticks": 932,
+  "max_ratio": 0.7419685383051597,
+  "max_base_track_mm": 8.533885510566323,
+  "max_tilt_track_deg": 6.829140595446755,
+  "return_error_mm": 1.8187139367903191,
+  "feet_down_at_end": true,
+  "max_stance_slip_mm": {
+   "FL": 3.621,
+   "FR": 5.236,
+   "RL": 6.774,
+   "RR": 6.689
+  },
+  "max_friction_use": {
+   "FL": 1.0,
+   "FR": 1.0,
+   "RL": 0.699,
+   "RR": 0.701
+  },
+  "unexpected_contacts_n": {
+   "arm_Empty_Link6+lever": 2.1597431207070956,
+   "arm_Empty_Link_L+lever": 1.6547085222600055,
+   "arm_Empty_Link_R+lever": 1.331941613436978
+  },
+  "floor_mu": 0.6,
+  "wall_mu": 0.6,
+  "physics": {
+   "integrator": "rk4",
+   "timestep": 0.00025
+  },
+  "gains_scale": 1.0,
+  "mode": "force",
+  "seconds": 72.99999999999997
+ },
+ "lever": {
+  "passed": true,
+  "lever_before_task_deg": 0.0,
+  "lever_max_deg": 52.72429797353059,
+  "lever_after_deg": 52.7242979735262,
+  "target_deg": 40.0,
+  "max_base_shift_mm": 3.611030301365707,
+  "max_foot_slip_mm": 1.3995799785461105,
+  "max_friction_use": 0.5985046897606942,
+  "max_ratio": 0.7050678726188543,
+  "window_s": [
+   31.519999999999985,
+   41.499999999999986
+  ]
+ },
+ "wall_clock_s": 191.79133240005467,
+ "mujoco": "4.0.0"
+}
