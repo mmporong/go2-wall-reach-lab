@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import math
+from collections.abc import Callable
 from pathlib import Path
 
 import mujoco
@@ -95,7 +96,16 @@ def route_command(
     return command.astype(np.float32), error
 
 
-def run_route(cpu: CpuStairs, speed: float, treads: int, start_height: float) -> dict:
+def run_route(
+    cpu: CpuStairs,
+    speed: float,
+    treads: int,
+    start_height: float,
+    *,
+    command_for: Callable[[CpuStairs, mujoco.MjData, str, float], tuple[np.ndarray, float]] = (
+        route_command
+    ),
+) -> dict:
     model = cpu.model
     substeps = evaluation_substeps(cpu, cpu.meta["physics_timestep_s"], False)
     floor = model.geom("approach_floor").id
@@ -237,12 +247,12 @@ def run_route(cpu: CpuStairs, speed: float, treads: int, start_height: float) ->
                 phase = "settle"
                 phase_started = step
                 events["reached_start_s"] = step * cpu.control_dt
-        command, heading_error = route_command(cpu, data, phase, speed)
+        command, heading_error = command_for(cpu, data, phase, speed)
         if phase == "turn" and abs(heading_error) <= TURN_TOLERANCE_RAD and feet_over_landing():
             phase = "descend"
             phase_started = step
             events["turned_s"] = step * cpu.control_dt
-            command, _ = route_command(cpu, data, phase, speed)
+            command, _ = command_for(cpu, data, phase, speed)
         if step - phase_started >= cpu.meta["steps"]:
             termination = "phase_timeout"
             break

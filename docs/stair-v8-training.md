@@ -57,6 +57,21 @@
 
 `9200`의 관측 기준 900개 중 9단계 한 상태에서 높이 레이 한 개가 어긋났다. 원본 MuJoCo 3.5 장면과 내보낸 XML을 같은 3.5에서 재생해 원인을 확인했다. XML 직렬화가 발판 경계를 46μm 옮기면서 같은 레이가 188mm 높은 인접 발판에 닿았다. 그 두 발판의 원본 좌표를 돌려놓은 검증용 번들은 기존 허용 오차로 900개를 모두 통과했다. 정책 간 CPU 보행 비교는 공통 XML과 같은 시작 배열을 사용했다. [레이 재현](../evidence/t1-v8-20261120/v8-9200-ray-seam.json), [900개 재검증](../evidence/t1-v8-20261120/v8-9200-parity-corrected.json)
 
+## 목표 계단의 진입 동작 비교
+
+같은 50°·19cm 계단과 동결 정책으로 140개 진입을 CPU에서 재생했다. 시작 자세, 마찰 0.6, 5ms 물리 스텝, 발판·토크·왕복 판정은 기준 재생과 같다. 속도·보행 위상 표본 104개에는 기존 세 속도의 기준 재생 12개가 들어 있다. [실험 코드](../train/probe_stair_entry.py)
+
+| 진입 조건 | 시행 수 | 상부 도달 | 몸통·팔 종료 접촉 | 전복 | 단계 시간 초과 |
+|---|---:|---:|---:|---:|---:|
+| 접근 속도·보행 위상 | 104 | 0 | 93 | 4 | 7 |
+| 다리 관절 목표 보정 | 36 | 0 | 17 | 6 | 13 |
+
+속도·보행 위상 비교는 체크포인트 4개에서 정책에 들어가는 위상을 제어 스텝 단위로 앞당기거나 오르막 속도를 바꿨다. 속도 시험은 몸통 X −0.65m부터 −0.35m 사이에서 0.5m/s를 0.22m/s 또는 0.75m/s로 바꾸고, −0.35m보다 앞에서는 새 속도를 유지했다. `9100`의 0.6m/s·위상 +25스텝 시행에서만 3단 하중 접촉이 나왔다. 2.245초에 발판 아래 바닥 지지, 2.935초에 앞왼발의 3단 수직 하중 161N, 4.30초에 전복이 기록됐다. 3단 접촉 시 몸통 X는 계단 시작보다 0.135m 뒤였다. [104개 실측](../evidence/t1-entry-cpu-20261120/timing.json), [접촉 시각과 하중](../evidence/t1-entry-cpu-20261120/tread3-touch.json), [3단 접촉 장면](../evidence/t1-train/failures/v8-9100-tread3-touch-before-fall.png)
+
+다리 관절 목표 보정은 기본 자세의 발 자코비안으로 35mm 또는 70mm 아래쪽 발 목표에 해당하는 관절 변화를 구했다. 계단 진입에서 앞다리 또는 네 다리의 관절 목표에 이 변화를 더하고 관절 범위를 적용했다. 실제 몸통 높이와 발 하중은 물리 재생에서 측정했다. 36개 모두 2단 이하의 하중 접촉에 그쳤다. 가장 멀리 전진한 시행은 몸통 X가 3.50m에 도달했으나 상부에 올라서지 못했고 허용 경로 밖의 지지면을 밟았다. [36개 실측](../evidence/t1-entry-cpu-20261120/extension.json)
+
+현재 시험한 범위에서는 진입 속도·보행 위상 조정과 진입 관절 보정 모두 N1 왕복을 충족하지 못했다. T3의 시작 조건은 목표 계단의 물리 왕복이다.
+
 ## 재현
 
 `docs/stair-policy-sim2sim.md`의 CPU 번들이 있는 Windows 작업 디렉터리에서 실행한다. 결과 경로는 시행마다 새로 고른다.
@@ -102,4 +117,11 @@ $bundle = '.omx/t1-v8-cpu-9496-repeat'
 & $py train/eval_stairs_cpu.py $bundle "$run/v8-9496-native-4.0.0.json" --workers 4
 & $py train/diag_descent.py $bundle "$run/v8-9496-descent-physics.json"
 & $py train/eval_target_stairs.py $bundle "$run/v8-9496-target-50deg-route.json"
+```
+
+진입 비교를 재현하려면 `9000`·`9100`·`9200`·`9496`을 CPU 번들로 가져와 `.omx/t1-v8-cpu-<체크포인트>`에 둔다. 위 PowerShell 작업 디렉터리에서 새 출력 경로를 사용한다.
+
+```powershell
+& $py train/probe_stair_entry.py .omx 'evidence/t1-entry-repeat/timing.json' --mode timing --workers 6
+& $py train/probe_stair_entry.py .omx 'evidence/t1-entry-repeat/extension.json' --mode extension --workers 4
 ```
