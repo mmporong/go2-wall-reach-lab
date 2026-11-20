@@ -114,6 +114,14 @@ Windows의 `spawn` 작업자에서 RBQ-10 선택이 사라지는 것을 재현�
 
 734초 동안 전복은 없었다. 몸통 추종 오차는 최대 34.1mm였고 토크 포화는 7스텝이었다. 접은 팔목과 뒷오른쪽 넓적다리의 접촉은 133.3N, 같은 정강이와는 125.9N까지 높아져 전체 왕복 검사를 통과하지 못했다. 바닥 정지 검사는 처음 재생한 몸통 위치에서 수평 0.15m, 기울기 10°, 몸통 선속 0.05m/s, 각속 0.15rad/s 및 네 발 각각 바닥 하중 1N 이상을 끝 0.5초 동안 적용했다. [정지 복귀 판정에 사용한 기준](../train/eval_target_stairs.py)
 
+## N1 상부 회전과 후진 하강 왕복
+
+RB1의 팔 접기 자세에서 두 번째·세 번째 관절을 함께 조정했다. 두 조합 `−1.20/+0.30rad`와 `−1.40/+0.60rad` 모두 734초 전체 재생에서 전복·토크 포화·발 이외 접촉을 없앴다. 두 재생 모두 바닥에 멈췄고 추종 오차는 각각 34.0mm와 34.1mm였다. 오른쪽 앞발 이동 전 몸통을 하강 방향으로 225mm, 아래로 270mm 옮기는 동작에서 오차가 가장 컸다. 같은 시작 자세에서 이 동작의 시간만 1.5초, 2.5초, 3.5초로 바꿨을 때 최대 추종 오차는 각각 34.1mm, 24.5mm, 21.2mm였다. [팔 자세와 이동 시간 비교](../evidence/t1-stair-ascent-20261120/floor-return-stow-comparison.json)
+
+`−1.40/+0.60rad`와 3.5초 이동을 적용한 736.0초 연속 재생이 N1을 통과했다. 244.2초에 플랫폼에 네 발로 올랐고 367.2초에 179.91° 회전했다. 같은 플랫폼에서 다시 오르막 쪽으로 돌아서 후진으로 내려왔다. 착지 156회에서 하중을 확인했고 최대 토크는 모델 한계의 60.3%, 최대 추종 오차는 24.0mm, 최대 지지 미끄러짐 추정치는 6.75mm였다. 전복·토크 포화·힘 분배 실패·발 이외 접촉은 없었다. [736초 왕복 경로](../evidence/t1-stair-ascent-20261120/target-round-trip-plan.json), [팔 자세와 계단 입력](../evidence/t1-stair-ascent-20261120/target-round-trip-geometry.json), [전체 물리 결과](../evidence/t1-stair-ascent-20261120/target-round-trip-replay.json)
+
+바닥에서 끝 0.5초 동안 출발점과의 수평 오차는 최대 28.2mm, 몸통 선속은 최대 0.00273m/s, 각속은 최대 0.00511rad/s였다. 네 발 각각의 최소 하중은 69.3N이었다. 마지막 하중은 70.0·100.7·133.8·175.7N이었다. `physical_round_trip_verified=true`를 기록했다. [바닥 정지 검사와 마지막 하중](../evidence/t1-stair-ascent-20261120/target-round-trip-replay.json)
+
 하강 방향으로 돌아선 플랫폼 중앙 자세에서 계단 가장자리로 이동한 뒤 두 앞발을 10단에 내렸다. 28.2초 재생에서 마지막 몸통 방향의 절댓값은 179.90°였다. 두 앞발은 10단, 두 뒷발은 플랫폼에 하중을 실었고, 최대 토크는 모델 한계의 46.9%였다. [하강 진입 경로와 물리 재생](../evidence/t1-stair-ascent-20261120/platform-descent-entry.json)
 
 두 앞발 10단 지지에서 시작해 두 뒷발을 플랫폼 가장자리 쪽으로 270mm씩 옮겼다. 이어 두 앞발을 9단에 내렸다. 24초 재생의 마지막 하중은 앞발 51.9·37.1N, 뒷발 202.7·188.5N이었다. 최대 토크는 모델 한계의 53.0%였으며 전복·토크 포화·발 이외 접촉은 없었다. [9단 하강 경로](../evidence/t1-stair-ascent-20261120/tread-nine-descent-plan.json), [9단 하강 재생과 하중](../evidence/t1-stair-ascent-20261120/tread-nine-descent-replay.json)
@@ -211,6 +219,9 @@ $ascent = 'evidence/t1-stair-ascent-20261120'
     "$ascent/rolled-rear-right-nine-plan.json" "$run/rolled-rear-right-nine-replay.json"
 & $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" "$prefix/front-pair.json" `
     "$ascent/ascent-turn-rear-nine-roll-plan.json" "$run/ascent-turn-rear-nine-roll-replay.json"
+& $py tools/replay_stair_sequence.py "$ascent/target-round-trip-geometry.json" `
+    "$prefix/front-pair.json" "$ascent/target-round-trip-plan.json" `
+    "$run/target-round-trip-replay.json" --round-trip
 ```
 
 보존된 개별 1→2단 시행을 대조할 때는 `evidence/t1-stair-posture-20261120/poses.json`을 입력으로 사용한다. 보존된 바닥 시작 및 앞발 연속 시행의 입력은 `evidence/t1-stair-posture-20261120/poses-continuous.json`이다.
