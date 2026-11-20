@@ -5,7 +5,8 @@
 - 기준: 2026-11-20, `main`
 - 완료: S0~S9 (M0~M5) 전체, 결정 D1 반영
 - 2단계는 RBQ-10+RB1의 선박형 계단 왕복과 밸브 조작이다. T2 정적 조작력 평가를 통과했다. 8판은 종료 벌점 `−50`으로 500회 추가 학습했다. 13cm 내리막은 중간 정책 `9200`에서 닫힌·열린 각각 5/6을 확인했다. 19cm·50° 목표 계단에서는 최종 정책도 오르막에서 몸통이 3단과 충돌했다. [8판 CPU 대조와 실패 기점](docs/stair-v8-training.md)
-- 50°·19cm 목표 계단 N1 물리 왕복을 736.0초 연속 재생으로 통과했다. 상부에서 179.91° 회전한 뒤 오르막 쪽으로 돌아서 후진으로 내려왔고, 출발점 28.2mm 이내에서 네 발로 정지했다. 착지 156회, 최대 토크 60.3%, 추종 오차 24.0mm를 확인했다. 전복·포화·발 이외 접촉은 없었다. 같은 형상에서 T3 밸브 조작을 시작했다. [상승·회전·복귀 지지 하중](docs/stair-transfer-50deg.md)
+- 50°·19cm 목표 계단 N1 물리 왕복을 736.0초 연속 재생으로 통과했다. 상부에서 179.91° 회전한 뒤 오르막 쪽으로 돌아서 후진으로 내려왔고, 출발점 28.2mm 이내에서 네 발로 정지했다. 착지 156회, 최대 토크 60.3%, 추종 오차 24.0mm를 확인했다. 전복·포화·발 이외 접촉은 없었다. [상승·회전·복귀 지지 하중](docs/stair-transfer-50deg.md)
+- 같은 50°·19cm 계단의 앞발 5단·뒷발 3단 자세에서 T3 밸브 90° 조작을 통과했다. 이상화한 핀 그립으로 실제 회전 저항 10.0N·m를 확인했고, 5초 동안 89.977~90.016°를 유지했다. 몸통 이동 5.25mm, 발 미끄러짐 4.44mm, 마찰 사용률 0.4704였다. [밸브 조작 재생과 M1 판정](docs/stair-valve-50deg.md)
 - 재현: `python tools/fetch_assets.py`, `python tools/run_matrix.py evidence/<ID>`, `python tools/mount_study.py evidence/<ID>`, `python -m go2_wall.transition --out <dir>`, `python -m go2_wall.lever --plan <plan.json> --out <dir> --pitch 40`, `python tools/run_conditions.py <plan.json> <dir>`, `python -m go2_wall.loads --mission <mission.npz>`, `python tools/render_mission.py <dir> <mp4>`, `python tools/integrator_study.py <dir>`, `python tools/free_rotation_order.py <json>`. 학습 처리량은 `docs/train-throughput.md`, 적분 오차는 `docs/integrator-accuracy.md`
 
 ## 조각 상태
@@ -37,7 +38,8 @@
 | T0 계단 가능 지도 | 완료 | `docs/stairs-feasibility.md`, 15개 조건 모두 준정적 한 주기 없음 |
 | T1 계단 등반 학습 | 진행 | `train/rbq_rb1_stairs.py`(`RBQ10RB1-Stairs`): 레인보우 공식 모델, RB1은 계단용 접는 자세로 고정, 레인보우 rbq10_trot 정책의 PD 게인·기본 자세. 1판(4,000회)은 모든 지형에서 0.06m/s로 서 있기만 함. 같은 로봇이 평지에서는 걸음(0.6m/s 명령에 0.56m/s). 2~5판에서 원인 넷을 고쳐 5판 5,000회 정책이 0.6m/s 직진 명령에서 닫힌 계단 13cm 오르막 82%·1.38m 상승, 열린 계단 11cm 오르막 92%·1.03m 상승, 내리막은 9cm까지(11cm부터 계단 앞에서 멈춤). 6판(열린 계단 아래 바닥)·7판(정체 벌점) 뒤 9,000회 정책은 닫힌 계단 13cm 오르막 98%·1.42m 상승, 15cm 74%·1.41m 상승, 11cm 내리막 두 종류 모두 내려감, 열린 계단 11cm 오르막 96%. 13cm 이상 내리막은 여전히 멈춤. 실패 장면 `evidence/t1-train/failures/`. 평가 `train/eval_stairs.py`, 장면 `train/snapshot_stairs.py`, 근거 `evidence/t1-train/`. 7판 CPU 교차 평가 `docs/stair-policy-sim2sim.md` |
 | T2 밸브 조작력 | 완료 | `docs/valve-capacity.md`. 90° 원호 판정(0.12m, 83.3N): Go2+D1 0/96, Go2+Z1 0/96, **RBQ-10+RB1 50° 74/96·60° 37/96**(최대 201N), 팔 토크를 LIMS-EX 값으로 낮춰도 73/96·46/96 |
-| T3~T5 | T3 진행 | 50°·19cm 목표 형상에서 T3 밸브 물리 검증 중. T4·T5는 대기 |
+| T3 밸브 조작 | 완료 | 50°·19cm 목표 형상에서 물리 90° 조작과 M1 검증. [밸브 실측](docs/stair-valve-50deg.md) |
+| T4·T5 | 대기 | 조건별 평가와 하중 시각화 |
 
 ## 남은 개선
 

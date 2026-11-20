@@ -19,7 +19,7 @@ Arm torques are judged against a limit derived from the rated payload; against t
 
 ## Phase 2: ship stair and valve (in progress)
 
-The second task closes a quarter-turn ball valve (10 N m, 83 N on a 0.12 m lever) while standing on a 50 to 60 degree ship stair. Each placement of the valve is judged over the whole 90 degree stroke, re-posing the body at every sample.
+The second task closes a quarter-turn ball valve (10 N m, 83 N on a 0.12 m lever) while standing on a 50 to 60 degree ship stair. The initial static sweep evaluates every placement over the whole 90 degree stroke and searches for a body pose at each sample.
 
 - Go2 with D1 or Z1 cannot close it: no placement out of 96. With Z1 the limit is foot friction times body weight (about 83 N).
 - The static force model for Rainbow Robotics RBQ-10 with its RB1 arm reaches the required force throughout the sampled valve stroke in 74 of 96 placements at 50 degrees and 37 at 60 degrees, with a force bound of 201 N. With lower per-joint arm limits from the LIMS-EX arm model it reaches the requirement in 73 and 46 placements.
@@ -27,6 +27,7 @@ The second task closes a quarter-turn ball valve (10 N m, 83 N on a 0.12 m lever
 - The frozen version 7 policy also runs on native MuJoCo 4.0 CPU. Matched evaluations in 3.5 and 4.0 reproduce stalling on descents from level 6. [CPU evaluation and physics probes](docs/stair-policy-sim2sim.md)
 - Version 8 uses a smaller termination penalty. An intermediate checkpoint descends roughly 13 cm steps in 5 of 6 native CPU trials for each of the closed and open-riser stair types. The final checkpoint reaches 2 of 6 on closed stairs and 0 of 6 on open stairs. Both versions stop during ascent on the 50-degree ship stair with 19 cm steps. Dynamic valve operation follows a successful stair round trip. [Matched stair evaluation and failure evidence](docs/stair-v8-training.md)
 - On the 50-degree stair with 19 cm steps, a single 736.0 s CPU replay climbs from the floor, turns 179.91 degrees on the upper landing, turns back to face uphill, and descends backward to a stable stop on the floor. It verifies 156 landings with peak torque at 60.3% of the model limit and a maximum base tracking error of 24.0 mm. The robot returns within 28.2 mm of its starting position without overturn, torque saturation, or non-foot contact. [Contact replay and support loads](docs/stair-transfer-50deg.md)
+- On the same staircase, a separate MuJoCo replay with an ideal pin grip closes a passive valve against 10 N m, holds it at 90 degrees for 5 seconds, and keeps base motion to 5.25 mm and foot slip to 4.44 mm. Joining grasp, valve operation, and the stair round trip in one mission is the next integration step. [Valve replay and stability measurements](docs/stair-valve-50deg.md)
 
 ## Setup
 

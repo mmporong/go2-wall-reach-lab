@@ -770,6 +770,7 @@ def execute(
     *,
     limits_nm: np.ndarray | None = None,
     swing_from_plan: bool | None = None,
+    log_every_step: bool = False,
 ) -> tuple[dict, dict]:
     """Run the sampled plan in contact physics.
 
@@ -784,6 +785,7 @@ def execute(
     torques. `builder` may supply another model (the lever scene) and `watch(model, data)` may
     return an extra value to log. `limits_nm` sets the limits for a different robot.
     Set `swing_from_plan=False` to solve swing targets from the measured base pose.
+    Use `log_every_step` when verification needs every physics sample.
     """
     if builder is None:
         model, data = compile_robot(wall_x=wall_x, floor_mu=floor_mu, wall_mu=wall_mu)
@@ -794,7 +796,7 @@ def execute(
     # Control and logging stay at the same rate in seconds when the timestep is overridden.
     per_model_step = model_dt / model.opt.timestep
     control_every = max(1, round(CONTROL_EVERY * per_model_step))
-    log_every = max(1, round(LOG_EVERY * per_model_step))
+    log_every = 1 if log_every_step else max(1, round(LOG_EVERY * per_model_step))
     scratch = mujoco.MjData(model)
     limits = torque_limits() if limits_nm is None else limits_nm
     follow_plan = SWING_FROM_PLAN if swing_from_plan is None else swing_from_plan
