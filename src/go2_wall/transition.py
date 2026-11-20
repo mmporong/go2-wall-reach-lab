@@ -598,6 +598,11 @@ def sample_segments(
                 flags = [True] * 4
             else:
                 base, leg = seg["base"], seg["leg"]
+                bases = seg.get("swing_bases")
+                if bases is not None:
+                    progress = s * (len(bases) - 1)
+                    phase = min(int(progress), len(bases) - 2)
+                    base = interpolate_base(bases[phase], bases[phase + 1], progress - phase)
                 feet = {name: item[0] for name, item in seg["after"].items()}
                 curve = seg.get("swing_curve", swing_point)
                 feet[leg] = curve(seg["before"][leg], seg["after"][leg], s)

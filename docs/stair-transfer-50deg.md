@@ -112,7 +112,15 @@ Windows의 `spawn` 작업자에서 RBQ-10 선택이 사라지는 것을 재현�
 
 하강 방향으로 돌아선 플랫폼 중앙 자세에서 계단 가장자리로 이동한 뒤 두 앞발을 10단에 내렸다. 28.2초 재생에서 마지막 몸통 방향의 절댓값은 179.90°였다. 두 앞발은 10단, 두 뒷발은 플랫폼에 하중을 실었고, 최대 토크는 모델 한계의 46.9%였다. [하강 진입 경로와 물리 재생](../evidence/t1-stair-ascent-20261120/platform-descent-entry.json)
 
-두 앞발 10단 지지에서 시작해 두 뒷발을 플랫폼 가장자리 쪽으로 270mm씩 옮겼다. 이어 두 앞발을 9단에 내렸다. 24초 재생의 마지막 하중은 앞발 51.9·37.1N, 뒷발 202.7·188.5N이었다. 최대 토크는 모델 한계의 53.0%였으며 전복·토크 포화·발 이외 접촉은 없었다. 뒷발을 10단에 내리는 구간부터 이어간다. [9단 하강 경로](../evidence/t1-stair-ascent-20261120/tread-nine-descent-plan.json), [9단 하강 재생과 하중](../evidence/t1-stair-ascent-20261120/tread-nine-descent-replay.json)
+두 앞발 10단 지지에서 시작해 두 뒷발을 플랫폼 가장자리 쪽으로 270mm씩 옮겼다. 이어 두 앞발을 9단에 내렸다. 24초 재생의 마지막 하중은 앞발 51.9·37.1N, 뒷발 202.7·188.5N이었다. 최대 토크는 모델 한계의 53.0%였으며 전복·토크 포화·발 이외 접촉은 없었다. [9단 하강 경로](../evidence/t1-stair-ascent-20261120/tread-nine-descent-plan.json), [9단 하강 재생과 하중](../evidence/t1-stair-ascent-20261120/tread-nine-descent-replay.json)
+
+## 두 뒷발의 10단 착지
+
+앞발 9단·뒷발 플랫폼에서 10단으로 내리는 경로를 탐색했다. 몸통을 스윙 동안 고정한 시험은 양쪽 발에서 중간 자세 392개를 찾았고, 같은 몸통에서 스윙의 모든 구간을 충족한 자세는 없었다. 뒷오른발의 착지점을 10단 중앙에서 하강 방향으로 24mm 옮기고, 발을 드는 동안 몸통도 다섯 자세를 따라 이동하도록 궤적을 이었다. [움직이는 몸통과 발의 경로](../evidence/t1-stair-ascent-20261120/rear-right-tread-ten-plan.json)
+
+같은 몸통 경로와 착지점에서 스윙 2.0초 재생은 종아리와 환경 사이에 458.9N의 접촉이 생겼고 뒷오른발이 10단에 하중을 싣지 못했다. 2.8초 재생은 네 발 지지를 통과했고 최대 토크는 모델 한계의 85.2%였다. 몸통 경로를 바꾼 2.0초 재생은 최대 토크 69.2%와 몸통 추종 오차 39.9mm를 기록했다. 그 경로에서 스윙 시간만 3.3초로 늘린 재생을 선택했다. 최대 토크는 52.6%, 몸통 추종 오차는 19.8mm였다. 마지막 뒷오른발은 10단에 85.9N을 실었고 전복·포화·발 이외 접촉과 힘 분배 제약 완화가 기록되지 않았다. [다섯 재생의 접촉과 토크](../evidence/t1-stair-ascent-20261120/rear-right-tread-ten-comparison.json), [선택한 뒷오른발 10단 재생](../evidence/t1-stair-ascent-20261120/rear-right-tread-ten-replay.json)
+
+뒷왼발을 들 때는 체중의 10% 수평 외력을 포함한 정적 탐색에서 선택한 범위 안에 출발 자세가 없었다. 기본 하중으로 경로 후보를 계산하고 기존 물리 재생 기준으로 검사했다. 뒷왼발을 10단에 내린 세 재생이 지지 검사를 통과했다. 선택한 8.6초 재생의 최대 토크는 51.4%, 몸통 추종 오차는 4.3mm, 최대 지지 미끄러짐 추정치는 1.88mm였다. 앞발 9단과 뒷발 10단에 실린 마지막 하중은 124.2·107.6·135.4·113.1N이었다. [세 뒷왼발 재생의 비교](../evidence/t1-stair-ascent-20261120/rear-left-tread-ten-comparison.json), [선택한 뒷왼발 경로](../evidence/t1-stair-ascent-20261120/rear-left-tread-ten-plan.json), [실제 접촉과 관절 기록](../evidence/t1-stair-ascent-20261120/rear-left-tread-ten-replay.json)
 
 ## 재현
 
@@ -154,6 +162,10 @@ $ascent = 'evidence/t1-stair-ascent-20261120'
     "$ascent/platform-descent-entry.json" "$run/platform-descent-entry-replay.json"
 & $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" `
     "$ascent/tread-nine-descent-plan.json" "$run/tread-nine-descent-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" `
+    "$ascent/rear-right-tread-ten-plan.json" "$run/rear-right-tread-ten-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" `
+    "$ascent/rear-left-tread-ten-plan.json" "$run/rear-left-tread-ten-replay.json"
 ```
 
 보존된 개별 1→2단 시행을 대조할 때는 `evidence/t1-stair-posture-20261120/poses.json`을 입력으로 사용한다. 보존된 바닥 시작 및 앞발 연속 시행의 입력은 `evidence/t1-stair-posture-20261120/poses-continuous.json`이다.

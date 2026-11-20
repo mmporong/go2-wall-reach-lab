@@ -42,6 +42,43 @@ def test_base_shift_preserves_pitch_while_turning_the_heading():
     np.testing.assert_allclose(rot.reshape(3, 3)[:, 0], [0, np.sqrt(3) / 2, 0.5], atol=1e-12)
 
 
+def test_swing_body_waypoints_hand_off_at_the_settled_pose(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "tools"))
+    from replay_stair_sequence import segments_and_milestones
+
+    start = [0.0, 0.0, 0.5, 0.0]
+    lifted = [0.02, 0.0, 0.5, 0.0]
+    settled = [0.05, 0.0, 0.48, 0.05]
+    initial = {
+        "base": start,
+        "feet_xyz_m": {
+            "FL": [0.20, 0.15, 0.03],
+            "FR": [0.20, -0.15, 0.03],
+            "RL": [-0.20, 0.15, 0.03],
+            "RR": [-0.20, -0.15, 0.03],
+        },
+    }
+    moves = [
+        {
+            "leg": "RR",
+            "target_xyz_m": [-0.10, -0.15, 0.03],
+            "swing_s": 2.0,
+            "path": {"start_base": start, "swing_base": lifted, "swing_bases": [lifted, settled]},
+        },
+        {
+            "leg": "RL",
+            "target_xyz_m": [-0.10, 0.15, 0.03],
+            "swing_s": 1.2,
+            "path": {"start_base": settled, "swing_base": start},
+        },
+    ]
+    segments, _ = segments_and_milestones({"foot_radius_m": 0.03}, None, moves, initial=initial)
+    _, shift, unload, swing, load, hold, next_shift, *_ = segments
+    assert shift["to"] == unload["base"] == tuple(lifted)
+    assert swing["swing_bases"] == [lifted, settled]
+    assert load["base"] == hold["base"] == next_shift["from"] == tuple(settled)
+
+
 @pytest.fixture
 def route_evaluator(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "train"))

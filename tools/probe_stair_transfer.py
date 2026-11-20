@@ -65,6 +65,16 @@ def transfer_segments(
 ) -> list[dict]:
     start = tuple(path["start_base"])
     swing = tuple(path["swing_base"])
+    swing_bases = path.get("swing_bases")
+    settled = swing
+    if swing_bases is not None:
+        if (
+            len(swing_bases) < 2
+            or tuple(swing_bases[0]) != swing
+            or any(len(base) != len(swing) or not np.all(np.isfinite(base)) for base in swing_bases)
+        ):
+            raise ValueError("Swing bases must start at the unloaded body pose")
+        settled = tuple(swing_bases[-1])
     return [
         {"kind": "hold", "base": start, "stance": before, "seconds": START_HOLD_S},
         {
@@ -88,16 +98,17 @@ def transfer_segments(
             "after": after,
             "leg": leg,
             "swing_curve": swing_curve,
+            "swing_bases": swing_bases,
             "seconds": transition.SWING_S,
         },
         {
             "kind": "load",
-            "base": swing,
+            "base": settled,
             "stance": after,
             "leg": leg,
             "seconds": transition.HANDOFF_S,
         },
-        {"kind": "hold", "base": swing, "stance": after, "seconds": END_HOLD_S},
+        {"kind": "hold", "base": settled, "stance": after, "seconds": END_HOLD_S},
     ]
 
 

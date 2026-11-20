@@ -10,6 +10,10 @@ from go2_wall.robot import LEGS
 from go2_wall.stairs import going_of
 
 
+def translate_base(base: list, offset: np.ndarray) -> list:
+    return [*(np.asarray(base[:3]) + offset).tolist(), *base[3:]]
+
+
 def repeat_cycle(
     sequence: dict, slope: float, rise: float, count: int, wrap_shift_s: float
 ) -> dict:
@@ -26,21 +30,29 @@ def repeat_cycle(
         if leg not in earlier or not np.allclose(target - earlier[leg], stride, rtol=0, atol=1e-9):
             raise ValueError(f"The saved cycle must advance {leg} by one tread")
 
-    previous = cycle[-1]["path"]["swing_base"]
+    last = cycle[-1]["path"]
+    previous = last.get("swing_bases", [last["swing_base"]])[-1]
     extension = []
     for number in range(1, count + 1):
+        offset = number * stride
         for index, move in enumerate(cycle):
-            target = np.asarray(move["target_xyz_m"]) + number * stride
-            base = np.asarray(move["path"]["swing_base"]) + number * np.r_[stride, 0.0]
+            target = np.asarray(move["target_xyz_m"]) + offset
+            original = move["path"]
+            base = translate_base(original["swing_base"], offset)
+            path = {"start_base": previous, "swing_base": base}
+            if "swing_bases" in original:
+                path["swing_bases"] = [
+                    translate_base(pose, offset) for pose in original["swing_bases"]
+                ]
             shifted = {
                 **move,
                 "target_xyz_m": target.tolist(),
-                "path": {"start_base": previous, "swing_base": base.tolist()},
+                "path": path,
             }
             if index == 0:
                 shifted["shift_s"] = wrap_shift_s
             extension.append(shifted)
-            previous = shifted["path"]["swing_base"]
+            previous = path.get("swing_bases", [base])[-1]
     return {**sequence, "moves": moves + extension}
 
 

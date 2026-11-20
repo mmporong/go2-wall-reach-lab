@@ -70,7 +70,7 @@ def segments_and_milestones(
                 segment["seconds"] = durations[segment["kind"]]
         plan.extend(extra)
         milestones.append((sum(segment["seconds"] for segment in plan), after, leg))
-        stance, origin = after, tuple(path["swing_base"])
+        stance, origin = after, tuple(extra[-1]["base"])
     return plan, milestones
 
 
