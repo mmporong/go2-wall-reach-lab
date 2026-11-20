@@ -65,6 +65,22 @@ def _stat(values: torch.Tensor, fn, digits: int) -> float | None:
     return round(float(fn(values)), digits) if values.numel() else None
 
 
+def evaluation_config(task_id: str, num_envs: int, command: str):
+    cfg = load_env_cfg(task_id)
+    cfg.scene.num_envs = num_envs
+    generator = cfg.scene.terrain.terrain_generator
+    if generator is not None:
+        generator.num_rows = generator.num_cols = 10
+    cfg.curriculum.pop("terrain_levels", None)
+    if command == "straight":
+        twist = cfg.commands["twist"]
+        twist.ranges.lin_vel_x = (0.6, 0.6)
+        twist.ranges.lin_vel_y = (0.0, 0.0)
+        twist.ranges.heading = (0.0, 0.0)
+        twist.rel_standing_envs = 0.0
+    return cfg
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("checkpoint")
@@ -77,18 +93,8 @@ def main():
 
     task = load_task()
     task_id = task.TASKS[args.task][0]
-    cfg = load_env_cfg(task_id)
-    cfg.scene.num_envs = args.num_envs
+    cfg = evaluation_config(task_id, args.num_envs, args.command)
     generator = cfg.scene.terrain.terrain_generator
-    if generator is not None:
-        generator.num_rows = generator.num_cols = 10
-    cfg.curriculum.pop("terrain_levels", None)
-    if args.command == "straight":
-        twist = cfg.commands["twist"]
-        twist.ranges.lin_vel_x = (0.6, 0.6)
-        twist.ranges.lin_vel_y = (0.0, 0.0)
-        twist.ranges.heading = (0.0, 0.0)
-        twist.rel_standing_envs = 0.0
     agent_cfg = load_rl_cfg(task_id)
 
     env = ManagerBasedRlEnv(cfg=cfg, device="cuda:0")

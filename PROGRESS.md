@@ -2,9 +2,9 @@
 
 ## 지금 위치
 
-- 기준: 2026-11-12, `main`
+- 기준: 2026-11-20, `main`
 - 완료: S0~S9 (M0~M5) 전체, 결정 D1 반영
-- 다음: 2단계(선박형 계단과 밸브 조작, `PLAN.md`). 2026-11-09 기체를 RBQ-10+RB1으로 바꿨고 밸브 조작력은 충분(T2). 계단 학습은 7판(9,000회)에서 닫힌 계단 15cm 오르막(74%)·11cm 내리막, 열린 계단 11cm 오르막·내리막까지 됐다(T1). 13cm 이상 내리막과 13cm 이상 열린 계단 오르막이 남음. 경사 결정 남음
+- 다음: 2단계(선박형 계단과 밸브 조작, `PLAN.md`). RBQ-10+RB1의 밸브 조작력은 충분(T2). 7판은 닫힌 계단 15cm 오르막·11cm 내리막, 열린 계단 11cm 오르막·내리막까지 됐다(T1). 4.0 CPU 교차 평가에서도 13cm 안팎부터 내리막 정체와 높은 열린 오르막 실패가 재현됐다. 8판 학습과 T3 이후 경사 결정 대기
 - 재현: `python tools/fetch_assets.py`, `python tools/run_matrix.py evidence/<ID>`, `python tools/mount_study.py evidence/<ID>`, `python -m go2_wall.transition --out <dir>`, `python -m go2_wall.lever --plan <plan.json> --out <dir> --pitch 40`, `python tools/run_conditions.py <plan.json> <dir>`, `python -m go2_wall.loads --mission <mission.npz>`, `python tools/render_mission.py <dir> <mp4>`, `python tools/integrator_study.py <dir>`, `python tools/free_rotation_order.py <json>`. 학습 처리량은 `docs/train-throughput.md`, 적분 오차는 `docs/integrator-accuracy.md`
 
 ## 조각 상태
@@ -16,7 +16,7 @@
 | S2 결합 모델 | 완료 | 도달 554/682mm, 공식 550/670mm |
 | S3 자세 탐색 | 완료 | 실제 팔 기구학과 충돌 검사 포함 |
 | S4 물리 유지 M1 | 완료 | 등 중앙 `docs/first-results.md`, 앞쪽 브래킷 `docs/front-mount-results.md` |
-| S5 학습 처리량 | 완료 | `docs/train-throughput.md`, 환경 8,192개에서 초당 49,682 step |
+| S5 학습 처리량·정책 재검증 | 완료 | `docs/train-throughput.md`, 환경 8,192개에서 초당 49,682 step. 7판 정책 4.0 CPU 검증 `docs/stair-policy-sim2sim.md` |
 | S6 일어서기 경로 M2 | 완료 | `docs/stand-up-results.md`, 왕복 66초, 몸통 오차 8.6mm, 포화 0 |
 | S7 레버 조작 M3 | 완료 | `docs/lever-results.md`, 레버 52.7°, 조작 중 몸통 3.6mm, 미끄러짐 1.4mm |
 | S8 조건별 평가 M4 | 완료 | `docs/conditions-results.md`, 14개 중 10개 성공, 마찰 0.5 이하·벽 20mm 멀리·레버 1.31m 실패 |
@@ -34,7 +34,7 @@
 | 조각 | 상태 | 비고 |
 |---|---|---|
 | T0 계단 가능 지도 | 완료 | `docs/stairs-feasibility.md`, 15개 조건 모두 준정적 한 주기 없음 |
-| T1 계단 등반 학습 | 진행 | `train/rbq_rb1_stairs.py`(`RBQ10RB1-Stairs`): 레인보우 공식 모델, RB1은 계단용 접는 자세로 고정, 레인보우 rbq10_trot 정책의 PD 게인·기본 자세. 1판(4,000회)은 모든 지형에서 0.06m/s로 서 있기만 함. 같은 로봇이 평지에서는 걸음(0.6m/s 명령에 0.56m/s). 2~5판에서 원인 넷을 고쳐 5판 5,000회 정책이 0.6m/s 직진 명령에서 닫힌 계단 13cm 오르막 82%·1.38m 상승, 열린 계단 11cm 오르막 92%·1.03m 상승, 내리막은 9cm까지(11cm부터 계단 앞에서 멈춤). 6판(열린 계단 아래 바닥)·7판(정체 벌점) 뒤 9,000회 정책은 닫힌 계단 13cm 오르막 98%·1.42m 상승, 15cm 74%·1.41m 상승, 11cm 내리막 두 종류 모두 내려감, 열린 계단 11cm 오르막 96%. 13cm 이상 내리막은 여전히 멈춤. 실패 장면 `evidence/t1-train/failures/`. 평가 `train/eval_stairs.py`, 장면 `train/snapshot_stairs.py`, 근거 `evidence/t1-train/` |
+| T1 계단 등반 학습 | 진행 | `train/rbq_rb1_stairs.py`(`RBQ10RB1-Stairs`): 레인보우 공식 모델, RB1은 계단용 접는 자세로 고정, 레인보우 rbq10_trot 정책의 PD 게인·기본 자세. 1판(4,000회)은 모든 지형에서 0.06m/s로 서 있기만 함. 같은 로봇이 평지에서는 걸음(0.6m/s 명령에 0.56m/s). 2~5판에서 원인 넷을 고쳐 5판 5,000회 정책이 0.6m/s 직진 명령에서 닫힌 계단 13cm 오르막 82%·1.38m 상승, 열린 계단 11cm 오르막 92%·1.03m 상승, 내리막은 9cm까지(11cm부터 계단 앞에서 멈춤). 6판(열린 계단 아래 바닥)·7판(정체 벌점) 뒤 9,000회 정책은 닫힌 계단 13cm 오르막 98%·1.42m 상승, 15cm 74%·1.41m 상승, 11cm 내리막 두 종류 모두 내려감, 열린 계단 11cm 오르막 96%. 13cm 이상 내리막은 여전히 멈춤. 실패 장면 `evidence/t1-train/failures/`. 평가 `train/eval_stairs.py`, 장면 `train/snapshot_stairs.py`, 근거 `evidence/t1-train/`. 7판 CPU 교차 평가 `docs/stair-policy-sim2sim.md` |
 | T2 밸브 조작력 | 완료 | `docs/valve-capacity.md`. 90° 원호 판정(0.12m, 83.3N): Go2+D1 0/96, Go2+Z1 0/96, **RBQ-10+RB1 50° 74/96·60° 37/96**(최대 201N), 팔 토크를 LIMS-EX 값으로 낮춰도 73/96·46/96 |
 | T3~T5 | 대기 | RBQ-10+RB1 기준으로 진행. 경사(선박형 50°·60° 또는 공식 사양 안의 계단) 결정 필요 |
 
@@ -49,6 +49,15 @@
 | 학습 정책 비교 | S5 환경으로 일어서기 정책을 학습해 계획 방식과 하중 비교 | `docs/train-throughput.md` |
 
 ## 작업 기록
+
+### 2026-11-20 계단 정책의 MuJoCo 4.0 CPU 검증
+
+[결과와 재현 명령](docs/stair-policy-sim2sim.md), [실측 JSON](evidence/t1-mujoco4-20261120/).
+
+- 인계 Q1의 2·3·4번을 검증했다. 30mm 발판의 단일 발 낙하에서 speculative contacts를 켜면 Euler와 implicitfast의 5·10·20ms 표본에서 완전 관통이 0건이었다. 발판 옆 빈 공간은 계속 통과했다.
+- 7판 열린 계단 75개에서는 5ms 기본값이 60개, 10ms에서 speculative contacts를 켠 조건이 53개 생존했다. 3m를 넘긴 생존 시행은 네 조건 모두 21개였다. CPU 평가 기준은 5ms로 둔다.
+- 구동기 실험에서 관절 합산 힘 제한이 걸린 implicitfast의 속도 미분이 3.5의 −4에서 4.0의 0으로 바뀌었다. 임무 및 7판 모델에는 관절·텐던 합산 힘 제한이 없다.
+- 7판 관측·행동·관절 목표값을 900개 기준 상태에서 대조했다. 같은 초기 상태 300개를 평가해 3.5 CPU 278개, 4.0 CPU 282개가 생존했다. 6~9단계 내리막에서 두 버전 모두 3m를 넘기지 못했다.
 
 ### 2026-11-12 적분기·스텝별 하중 오차와 MuJoCo 4.0 RK4
 
