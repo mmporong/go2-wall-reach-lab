@@ -5,7 +5,8 @@
 - 기준: 2026-11-20, `main`
 - 완료: S0~S9 (M0~M5) 전체, 결정 D1 반영
 - 2단계는 RBQ-10+RB1의 선박형 계단 왕복과 밸브 조작이다. T2 정적 조작력 평가를 통과했다. 8판은 종료 벌점 `−50`으로 500회 추가 학습했다. 13cm 내리막은 중간 정책 `9200`에서 닫힌·열린 각각 5/6을 확인했다. 19cm·50° 목표 계단에서는 최종 정책도 오르막에서 몸통이 3단과 충돌했다. T3는 목표 계단 왕복 통과를 기다린다. [8판 CPU 대조와 실패 기점](docs/stair-v8-training.md)
-- 50°·19cm 목표 계단에서 바닥 출발부터 상부 플랫폼 179.95° 회전과 두 앞발 8단·두 뒷발 10단 지지까지 450.4초 연속 재생을 통과했다. 발 이동 92회의 착지 하중을 확인했다. 최대 토크는 모델 한계의 56.8%였고 전복·포화·발 이외 접촉은 없었다. [상승·회전·하강 지지 하중](docs/stair-transfer-50deg.md)
+- 50°·19cm 목표 계단에서 바닥 출발부터 상부 플랫폼 179.95° 회전과 두 앞발 8단·두 뒷발 10단 지지까지 450.4초 연속 재생을 통과했다. 발 이동 92회의 착지 하중을 확인했다. 최대 토크는 모델 한계의 56.8%였고 전복·포화·발 이외 접촉은 없었다. 별도 734초 후진 복귀는 바닥 정지를 통과했고, 자기접촉 133.3N과 토크 포화 7스텝으로 전체 왕복은 미통과다. [상승·회전·하강 지지 하중](docs/stair-transfer-50deg.md)
+- 몸통의 좌우 기울기와 착지점을 조정한 별도 42.6초 재생은 오른쪽 뒷발을 9단에 내렸다. 전복·포화·발 이외 접촉 없이 두 앞발 8단·왼쪽 뒷발 10단·오른쪽 뒷발 9단에 하중을 실었다. [하강 구간 측정](docs/stair-transfer-50deg.md)
 - 재현: `python tools/fetch_assets.py`, `python tools/run_matrix.py evidence/<ID>`, `python tools/mount_study.py evidence/<ID>`, `python -m go2_wall.transition --out <dir>`, `python -m go2_wall.lever --plan <plan.json> --out <dir> --pitch 40`, `python tools/run_conditions.py <plan.json> <dir>`, `python -m go2_wall.loads --mission <mission.npz>`, `python tools/render_mission.py <dir> <mp4>`, `python tools/integrator_study.py <dir>`, `python tools/free_rotation_order.py <json>`. 학습 처리량은 `docs/train-throughput.md`, 적분 오차는 `docs/integrator-accuracy.md`
 
 ## 조각 상태

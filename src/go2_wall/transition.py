@@ -173,8 +173,9 @@ def place(
 ) -> bool:
     """Pose the robot: base, arm, and legs by IK. `warm` is a previous qpos to start the IK from."""
     data.qpos[:] = model.qpos0 if warm is None else warm
-    yaw = base[4] if len(base) == 5 else 0.0
-    set_base(model, data, base[3], np.array(base[:3]), yaw=yaw)
+    yaw = base[4] if len(base) >= 5 else 0.0
+    roll = base[5] if len(base) >= 6 else 0.0
+    set_base(model, data, base[3], np.array(base[:3]), yaw=yaw, roll=roll)
     set_arm(model, data, arm)
     if solve_leg_ik(model, data, feet, reset=warm is None) > IK_TOLERANCE_M:
         return False
@@ -286,11 +287,10 @@ def _quick(job) -> list[tuple[float, tuple]]:
 
 def interpolate_base(a, b, s: float) -> tuple:
     w = smooth(s)
-    if len(a) == 4 and len(b) == 5:
-        a = (*a, 0.0)
-    elif len(a) == 5 and len(b) == 4:
-        b = (*b, 0.0)
-    return tuple(float((1 - w) * p + w * q) for p, q in zip(a, b, strict=True))
+    n = max(len(a), len(b))
+    start = tuple(a) + (0.0,) * (n - len(a))
+    end = tuple(b) + (0.0,) * (n - len(b))
+    return tuple(float((1 - w) * p + w * q) for p, q in zip(start, end, strict=True))
 
 
 MOVE_PENALTY = (0.3, 0.1)
