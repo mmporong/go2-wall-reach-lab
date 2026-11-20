@@ -114,12 +114,17 @@ def replay(geometry: dict, entry: dict, sequence: dict) -> dict:
     run_m = platform.pos[0] - platform.size[0]
     on_stair_x = (positions[..., 0] >= 0.0) & (positions[..., 0] < run_m)
     inside_width = not np.any(on_stair_x & (np.abs(positions[..., 1]) > stair["clear_width_m"] / 2))
+    over_platform = positions[positions[..., 0] >= run_m]
+    inside_platform = np.all(
+        np.abs(over_platform[:, :2] - platform.pos[:2]) <= platform.size[:2]
+    )
     floor_beyond_first = np.any(
         (log["extra"][:, :, 0] >= 1.0) & (log["feet"][..., 0] > stair["tread_depth_m"])
     )
     verified = (
         start["all_expected_feet_ge_1n"]
         and inside_width
+        and inside_platform
         and not floor_beyond_first
         and not metrics["fell"]
         and metrics["saturated_steps"] == 0
@@ -146,6 +151,7 @@ def replay(geometry: dict, entry: dict, sequence: dict) -> dict:
         "start_support": start,
         "milestones": milestones,
         "inside_stair_width_on_samples": bool(inside_width),
+        "inside_platform_on_samples": bool(inside_platform),
         "floor_support_beyond_first_tread": bool(floor_beyond_first),
         "final_qpos": log["qpos"][-1].tolist(),
         "controller_metrics": metrics,

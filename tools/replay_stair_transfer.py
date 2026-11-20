@@ -14,7 +14,7 @@ from go2_wall.statics import torque_limits
 
 TIMESTEP_S = 0.005
 LOAD_THRESHOLD_N = 1.0
-SURFACES = ("floor", *(f"tread{k}" for k in range(1, 11)))
+SURFACES = ("floor", *(f"tread{k}" for k in range(1, 11)), "platform")
 
 
 def stance_from(points: dict) -> dict:

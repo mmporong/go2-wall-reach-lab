@@ -85,6 +85,21 @@ Windows의 `spawn` 작업자에서 RBQ-10 선택이 사라지는 것을 재현�
 
 38.6초 진입 경로의 끝에 앞오른발과 앞왼발을 차례로 2단에서 3단에 올리는 동작을 붙였다. 48.4초 연속 재생 끝에 두 앞발 3단과 두 뒷발 1단의 하중은 117.7·81.8·158.3·122.4N이었다. 최대 토크는 모델 한계의 52.3%였으며 전복·토크 포화·발 이외 접촉은 없었다. [3단까지 이어진 경로](../evidence/t1-stair-entry-20261120/both-fronts-third-plan.json), [3단 재생과 하중](../evidence/t1-stair-entry-20261120/both-fronts-third-replay.json), [3단 마지막 장면](../evidence/t1-stair-entry-20261120/both-fronts-third.png)
 
+## 한 단씩 반복해 상부 플랫폼에 앞발 올리기
+
+앞오른발, 앞왼발, 뒷왼발, 뒷오른발 순으로 발판을 한 단씩 높였다. 첫 주기는 앞발 2단·뒷발 1단 자세에서 출발해 앞발 3단·뒷발 2단에 닿았다. 이후 각 주기의 발 목표와 몸통 목표를 앞쪽으로 159.43mm, 위로 190mm 옮겼다. 이전 주기의 마지막 몸통 자세에서 새 주기의 첫 스윙 자세까지는 2.5초에 걸쳐 옮겼다. [첫 주기 경로](../evidence/t1-stair-ascent-20261120/first-cycle-plan.json), [주기 반복 도구](../tools/repeat_stair_cycle.py)
+
+| 종료 지지면 | 바닥 출발부터의 시간 | 실제 최대 토크 / 한계 |
+|---|---:|---:|
+| 앞발 3단·뒷발 2단 | 58.2초 | 0.568 |
+| 앞발 4단·뒷발 3단 | 78.8초 | 0.568 |
+| 앞발 10단·뒷발 9단 | 202.4초 | 0.568 |
+| 앞발 상부 플랫폼·뒷발 10단 | 223.0초 | 0.568 |
+
+10단까지의 40회 발 이동에서 각 착지 후 0.3초 동안 예정한 지지면의 네 발 하중을 확인했다. 마지막 하중은 185.0·178.2·57.3·59.7N이었다. 전복, 토크 포화, 발 이외 접촉은 기록되지 않았다. [첫 주기 재생](../evidence/t1-stair-ascent-20261120/first-cycle-replay.json), [두 번째 주기 재생](../evidence/t1-stair-ascent-20261120/second-cycle-replay.json), [10단 재생과 하중](../evidence/t1-stair-ascent-20261120/tread-ten-replay.json), [10단 마지막 자세](../evidence/t1-stair-ascent-20261120/tread-ten.png)
+
+한 주기를 더 이어 두 앞발을 상부 플랫폼에 올렸다. 마지막 0.3초 동안 두 뒷발은 10단을 지지했다. 마지막 하중은 앞발 185.0·178.2N, 뒷발 57.3·59.7N이었다. 10ms마다 기록한 발 중심과 몸통 원점은 플랫폼 시작점을 넘은 뒤 플랫폼 경계 안에 있었다. 각 착지에서 예정한 지지면의 하중을 유지했고 전복·토크 포화·발 이외 접촉은 기록되지 않았다. 플랫폼의 네 발 지지, 180° 회전, 전체 하강이 다음 검증 구간이다. [앞발 플랫폼 경로](../evidence/t1-stair-ascent-20261120/platform-front-plan.json), [223초 재생과 하중](../evidence/t1-stair-ascent-20261120/platform-front-replay.json), [플랫폼 진입 장면](../evidence/t1-stair-ascent-20261120/platform-front.png)
+
 ## 재현
 
 ```powershell
@@ -106,6 +121,15 @@ $entry = 'evidence/t1-stair-entry-20261120'
     "$entry/low-round-trip-plan.json" "$run/low-round-trip-replay.json"
 & $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" "$prefix/front-pair.json" `
     "$entry/both-fronts-third-plan.json" "$run/both-fronts-third-replay.json"
+$ascent = 'evidence/t1-stair-ascent-20261120'
+& $py tools/repeat_stair_cycle.py "$prefix/poses-continuous.json" "$ascent/first-cycle-plan.json" `
+    "$run/tread-ten-plan.json" --count 7 --wrap-shift 2.5
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" "$prefix/front-pair.json" `
+    "$run/tread-ten-plan.json" "$run/tread-ten-replay.json"
+& $py tools/repeat_stair_cycle.py "$prefix/poses-continuous.json" "$ascent/first-cycle-plan.json" `
+    "$run/platform-front-plan.json" --count 8 --wrap-shift 2.5
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" "$prefix/front-pair.json" `
+    "$run/platform-front-plan.json" "$run/platform-front-replay.json"
 ```
 
 보존된 개별 1→2단 시행을 대조할 때는 `evidence/t1-stair-posture-20261120/poses.json`을 입력으로 사용한다. 보존된 바닥 시작 및 앞발 연속 시행의 입력은 `evidence/t1-stair-posture-20261120/poses-continuous.json`이다.
