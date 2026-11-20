@@ -148,6 +148,8 @@ Windows의 `spawn` 작업자에서 RBQ-10 선택이 사라지는 것을 재현�
 
 9단 착지점을 계단 중심에서 가로 260mm에 두고, 계획 단계에서 같은 쪽 앞·뒷다리 사이에 15mm 이상 간격을 두도록 몸통 경로를 다시 계산했다. 몸통 이동과 발 스윙을 각각 4.0초로 설정한 42.6초 재생에서 마지막 하중은 앞발 161.7·201.2N, 뒷발 19.1·98.1N이었다. 최대 토크는 모델 한계의 75.4%, 몸통 추종 오차는 21.3mm, 지지 미끄러짐 추정치는 최대 5.87mm, 착지 오차는 2.70mm였다. 힘 분배 조건을 완화한 틱은 35회였다. 전복·토크 포화·힘 분배 실패·발 이외 접촉은 없었다. [8·8·10·9단 부분 경로](../evidence/t1-stair-ascent-20261120/rolled-rear-right-nine-plan.json), [42.6초 재생과 하중](../evidence/t1-stair-ascent-20261120/rolled-rear-right-nine-replay.json)
 
+같은 발 이동을 바닥 출발·상승·179.95° 회전이 포함된 경로에 연결해 468.0초간 재생했다. 94회 착지에서 예정한 지지면에 하중이 실렸다. 마지막 앞발 8단 하중은 162.4·201.3N, 왼쪽 뒷발 10단은 18.5N, 오른쪽 뒷발 9단은 98.0N이었다. 최대 토크 75.5%, 몸통 추종 오차 23.8mm, 지지 미끄러짐 추정치 7.56mm, 힘 분배 조건 완화 35틱을 기록했다. 전복·토크 포화·발 이외 접촉은 없었다. [468초 연속 경로](../evidence/t1-stair-ascent-20261120/ascent-turn-rear-nine-roll-plan.json), [물리 재생과 착지별 하중](../evidence/t1-stair-ascent-20261120/ascent-turn-rear-nine-roll-replay.json)
+
 ## 재현
 
 ```powershell
@@ -207,6 +209,8 @@ $ascent = 'evidence/t1-stair-ascent-20261120'
     "$run/floor-return-with-arm-offset-replay.json" --round-trip
 & $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" `
     "$ascent/rolled-rear-right-nine-plan.json" "$run/rolled-rear-right-nine-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" "$prefix/front-pair.json" `
+    "$ascent/ascent-turn-rear-nine-roll-plan.json" "$run/ascent-turn-rear-nine-roll-replay.json"
 ```
 
 보존된 개별 1→2단 시행을 대조할 때는 `evidence/t1-stair-posture-20261120/poses.json`을 입력으로 사용한다. 보존된 바닥 시작 및 앞발 연속 시행의 입력은 `evidence/t1-stair-posture-20261120/poses-continuous.json`이다.
