@@ -71,21 +71,19 @@ def tread_centre(k: int, slope_deg: float, rise: float, depth: float) -> np.ndar
     return np.array([(k - 1) * going + depth / 2, 0.0, k * rise])
 
 
-def build_stairs(
+def add_ship_stair(
+    body: mujoco.MjsBody,
     slope_deg: float,
     rise: float,
-    treads: int = 10,
-    floor_mu: float = 0.6,
-    case: str = "scaled",
-) -> tuple[mujoco.MjModel, mujoco.MjData]:
-    """Robot on a floor with a ship stair rising along +x from x = 0."""
+    treads: int,
+    floor_mu: float,
+) -> None:
+    """Add the T0 treads, stringers and upper landing along +x from x = 0."""
     stair = stair_parameters()
     depth, thick, width = stair["tread_depth_m"], stair["tread_thickness_m"], stair["clear_width_m"]
-    spec = build_robot(case=case, wall_x=None, floor_mu=floor_mu, arm=ARM)
-    world = spec.worldbody
     going = going_of(slope_deg, rise)
     for k in range(1, treads + 1):
-        geom = world.add_geom(
+        geom = body.add_geom(
             name=f"tread{k}",
             type=mujoco.mjtGeom.mjGEOM_BOX,
             size=[depth / 2, width / 2, thick / 2],
@@ -98,7 +96,7 @@ def build_stairs(
     angle = np.arctan2(rise, going)
     centre = np.array([treads * going / 2, 0.0, treads * rise / 2])
     for side in (-1, 1):
-        stringer = world.add_geom(
+        stringer = body.add_geom(
             name=f"stringer{'L' if side > 0 else 'R'}",
             type=mujoco.mjtGeom.mjGEOM_BOX,
             size=[length / 2, 0.01, 0.12],
@@ -107,7 +105,7 @@ def build_stairs(
             rgba=[0.45, 0.47, 0.5, 1],
         )
         stringer.priority = 2
-    platform = world.add_geom(
+    platform = body.add_geom(
         name="platform",
         type=mujoco.mjtGeom.mjGEOM_BOX,
         size=[0.6, 0.6, thick / 2],
@@ -116,6 +114,18 @@ def build_stairs(
     )
     platform.friction = [floor_mu, 0.02, 0.01]
     platform.priority = 2
+
+
+def build_stairs(
+    slope_deg: float,
+    rise: float,
+    treads: int = 10,
+    floor_mu: float = 0.6,
+    case: str = "scaled",
+) -> tuple[mujoco.MjModel, mujoco.MjData]:
+    """Robot on a floor with a ship stair rising along +x from x = 0."""
+    spec = build_robot(case=case, wall_x=None, floor_mu=floor_mu, arm=ARM)
+    add_ship_stair(spec.worldbody, slope_deg, rise, treads, floor_mu)
     model = spec.compile()
     return model, mujoco.MjData(model)
 

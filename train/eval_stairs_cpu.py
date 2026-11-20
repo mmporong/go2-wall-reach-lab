@@ -9,6 +9,7 @@ import hashlib
 import json
 import math
 import sys
+from collections.abc import Callable, Collection, Iterator
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from pathlib import Path
@@ -32,12 +33,34 @@ BAD_DYNAMICS = tuple(
     int(getattr(mujoco.mjtWarning, f"mjWARN_BAD{name}"))
     for name in ("QPOS", "QVEL", "QACC", "CTRL")
 )
+MIN_SUPPORT_FORCE_N = 1.0
+
+
+def supporting_contacts(
+    model: mujoco.MjModel, data: mujoco.MjData, feet: Collection[int]
+) -> Iterator[tuple[int, int, np.ndarray]]:
+    """Yield foot and surface ids for loaded contacts with upward-facing normals."""
+    wrench = np.zeros(6)
+    for contact_id, contact in enumerate(data.contact):
+        if contact.efc_address < 0:
+            continue
+        surface, foot = map(int, contact.geom)
+        upward = contact.frame[2]
+        if surface in feet:
+            surface, foot = foot, surface
+            upward = -upward
+        if foot in feet and surface not in feet and upward > 0.5:
+            mujoco.mj_contactForce(model, data, contact_id, wrench)
+            if wrench[0] * upward >= MIN_SUPPORT_FORCE_N:
+                yield foot, surface, contact.pos
 
 
 class CpuStairs:
-    def __init__(self, bundle: Path):
+    def __init__(self, bundle: Path, *, model: mujoco.MjModel | None = None):
         self.meta = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
-        self.model = model = mujoco.MjModel.from_xml_path(str(bundle / "scene.xml"))
+        if model is None:
+            model = mujoco.MjModel.from_xml_path(str(bundle / "scene.xml"))
+        self.model = model
         if [model.joint(i).name for i in range(model.njnt)] != self.meta["model_joint_order"]:
             raise ValueError("Joint order changed when compiling the exported scene")
         with np.load(bundle / "actor.npz", allow_pickle=False) as actor:
@@ -184,7 +207,7 @@ class CpuStairs:
         period = np.float32(self.meta["period_s"])
         time_s = np.float32(step) * np.float32(self.control_dt)
         angle = (time_s % period) / period * np.float32(2 * math.pi)
-        phase = (np.sin(angle), np.cos(angle)) if np.linalg.norm(command[:2]) > 0.1 else (0.0, 0.0)
+        phase = (np.sin(angle), np.cos(angle)) if np.linalg.norm(command) >= 0.1 else (0.0, 0.0)
         return np.concatenate(
             (
                 data.sensordata[self.gyro],
@@ -245,7 +268,48 @@ class CpuStairs:
             "max_position_target_error_rad": float(np.abs(ctrl - ctrl_ref).max()),
         }
 
-    def rollout(self, start: dict, steps: int, substeps: int) -> dict:
+    def control_step(
+        self,
+        data: mujoco.MjData,
+        command: np.ndarray,
+        previous: np.ndarray,
+        step: int,
+        substeps: int,
+        *,
+        observer: Callable[[int, mujoco.MjData, np.ndarray], None] | None = None,
+        physics_observer: Callable[[mujoco.MjData], None] | None = None,
+    ) -> tuple[np.ndarray, str | None]:
+        action = self.applied_action(self.actor(self.observe(data, command, previous, step)))
+        data.ctrl[self.actuator_ids] = self.position_targets(action)
+        if observer is not None:
+            observer(step, data, command)
+        illegal_contact = False
+        for _ in range(substeps):
+            mujoco.mj_step(self.model, data)
+            if physics_observer is not None:
+                physics_observer(data)
+            forces = data.sensordata[self.contact_force_ids]
+            illegal_contact |= bool(
+                np.any(np.sum(forces * forces, axis=1) > self.contact_threshold_sq)
+            )
+        if any(data.warning[i].number for i in BAD_DYNAMICS):
+            return action, "invalid_dynamics"
+        if data.xmat[self.base, 8] < self.fall_cos:
+            return action, "fell_over"
+        if illegal_contact:
+            return action, "illegal_contact"
+        mujoco.mj_forward(self.model, data)
+        return action, None
+
+    def rollout(
+        self,
+        start: dict,
+        steps: int,
+        substeps: int,
+        *,
+        observer: Callable[[int, mujoco.MjData, np.ndarray], None] | None = None,
+        physics_observer: Callable[[mujoco.MjData], None] | None = None,
+    ) -> dict:
         model = self.model
         data = mujoco.MjData(model)
         data.qpos[:] = start["qpos"]
@@ -257,26 +321,17 @@ class CpuStairs:
         termination = None
         speed_sum = error_sum = 0.0
         for step in range(steps):
-            observation = self.observe(data, command, previous, step)
-            previous = self.applied_action(self.actor(observation))
-            data.ctrl[self.actuator_ids] = self.position_targets(previous)
-            illegal_contact = False
-            for _ in range(substeps):
-                mujoco.mj_step(model, data)
-                forces = data.sensordata[self.contact_force_ids]
-                illegal_contact |= bool(
-                    np.any(np.sum(forces * forces, axis=1) > self.contact_threshold_sq)
-                )
-            if any(data.warning[i].number for i in BAD_DYNAMICS):
-                termination = "invalid_dynamics"
+            previous, termination = self.control_step(
+                data,
+                command,
+                previous,
+                step,
+                substeps,
+                observer=observer,
+                physics_observer=physics_observer,
+            )
+            if termination is not None:
                 break
-            if data.xmat[self.base, 8] < self.fall_cos:
-                termination = "fell_over"
-                break
-            if illegal_contact:
-                termination = "illegal_contact"
-                break
-            mujoco.mj_forward(model, data)
             rotation = data.xmat[self.base].reshape(3, 3)
             velocity = (rotation.T @ data.qvel[:3])[:2]
             speed_sum += np.linalg.norm(velocity)

@@ -4,7 +4,7 @@
 
 - 기준: 2026-11-20, `main`
 - 완료: S0~S9 (M0~M5) 전체, 결정 D1 반영
-- 다음: 2단계(선박형 계단과 밸브 조작, `PLAN.md`). RBQ-10+RB1의 밸브 조작력은 충분(T2). 7판은 닫힌 계단 15cm 오르막·11cm 내리막, 열린 계단 11cm 오르막·내리막까지 됐다(T1). 4.0 CPU 교차 평가에서도 13cm 안팎부터 내리막 정체와 높은 열린 오르막 실패가 재현됐다. 8판 학습과 T3 이후 경사 결정 대기
+- 2단계는 RBQ-10+RB1의 선박형 계단 왕복과 밸브 조작이다. T2 정적 조작력 평가를 통과했다. 8판은 종료 벌점 `−50`으로 500회 추가 학습했다. 13cm 내리막은 중간 정책 `9200`에서 닫힌·열린 각각 5/6을 확인했다. 19cm·50° 목표 계단에서는 최종 정책도 오르막에서 몸통이 3단과 충돌했다. T3는 목표 계단 왕복 통과를 기다린다. [8판 CPU 대조와 실패 기점](docs/stair-v8-training.md)
 - 재현: `python tools/fetch_assets.py`, `python tools/run_matrix.py evidence/<ID>`, `python tools/mount_study.py evidence/<ID>`, `python -m go2_wall.transition --out <dir>`, `python -m go2_wall.lever --plan <plan.json> --out <dir> --pitch 40`, `python tools/run_conditions.py <plan.json> <dir>`, `python -m go2_wall.loads --mission <mission.npz>`, `python tools/render_mission.py <dir> <mp4>`, `python tools/integrator_study.py <dir>`, `python tools/free_rotation_order.py <json>`. 학습 처리량은 `docs/train-throughput.md`, 적분 오차는 `docs/integrator-accuracy.md`
 
 ## 조각 상태
@@ -36,7 +36,7 @@
 | T0 계단 가능 지도 | 완료 | `docs/stairs-feasibility.md`, 15개 조건 모두 준정적 한 주기 없음 |
 | T1 계단 등반 학습 | 진행 | `train/rbq_rb1_stairs.py`(`RBQ10RB1-Stairs`): 레인보우 공식 모델, RB1은 계단용 접는 자세로 고정, 레인보우 rbq10_trot 정책의 PD 게인·기본 자세. 1판(4,000회)은 모든 지형에서 0.06m/s로 서 있기만 함. 같은 로봇이 평지에서는 걸음(0.6m/s 명령에 0.56m/s). 2~5판에서 원인 넷을 고쳐 5판 5,000회 정책이 0.6m/s 직진 명령에서 닫힌 계단 13cm 오르막 82%·1.38m 상승, 열린 계단 11cm 오르막 92%·1.03m 상승, 내리막은 9cm까지(11cm부터 계단 앞에서 멈춤). 6판(열린 계단 아래 바닥)·7판(정체 벌점) 뒤 9,000회 정책은 닫힌 계단 13cm 오르막 98%·1.42m 상승, 15cm 74%·1.41m 상승, 11cm 내리막 두 종류 모두 내려감, 열린 계단 11cm 오르막 96%. 13cm 이상 내리막은 여전히 멈춤. 실패 장면 `evidence/t1-train/failures/`. 평가 `train/eval_stairs.py`, 장면 `train/snapshot_stairs.py`, 근거 `evidence/t1-train/`. 7판 CPU 교차 평가 `docs/stair-policy-sim2sim.md` |
 | T2 밸브 조작력 | 완료 | `docs/valve-capacity.md`. 90° 원호 판정(0.12m, 83.3N): Go2+D1 0/96, Go2+Z1 0/96, **RBQ-10+RB1 50° 74/96·60° 37/96**(최대 201N), 팔 토크를 LIMS-EX 값으로 낮춰도 73/96·46/96 |
-| T3~T5 | 대기 | RBQ-10+RB1 기준으로 진행. 경사(선박형 50°·60° 또는 공식 사양 안의 계단) 결정 필요 |
+| T3~T5 | 대기 | N1 왕복 통과 후 T3 시작. 최종 임무 계단 경사 결정 필요 |
 
 ## 남은 개선
 
@@ -49,6 +49,17 @@
 | 학습 정책 비교 | S5 환경으로 일어서기 정책을 학습해 계획 방식과 하중 비교 | `docs/train-throughput.md` |
 
 ## 작업 기록
+
+### 2026-11-20 8판 학습과 19cm 목표 계단 평가
+
+- 종료 벌점 가중치만 `−200`에서 `−50`으로 바꾸고 7판 `8997`에서 500회 추가 학습해 `9496`을 저장했다. 학습 6개 체크포인트에서 CPU 장면을 남겼다. [학습 기록](evidence/t1-v8-20261120/training-run.json)
+- 13cm 내리막에서 `9200`은 닫힌·열린 각각 5/6, 최종 `9496`은 2/6·0/6이었다. 11cm 열린 내리막은 7판 4/6에서 `9200` 2/6, `9496` 3/6으로 줄었다. 전진 3m 초과, 실제 몸통 하강과 발판 하중 접촉을 함께 판정했다. [일치한 시작점 비교](evidence/t1-v8-20261120/matched-comparison.json)
+- 목표 19cm·50° 계단에서 `9496`은 0.35·0.5·0.6m/s 모두 1단 지지 뒤 3단에 몸통이 닿았다. [결과와 재현](docs/stair-v8-training.md)
+
+### 2026-11-20 7판 내리막 계측과 목표 계단 기준 평가
+
+- 같은 시작점 24개를 재생해 7판의 기존 CPU 평가를 재현했다. 6단계 내리막 12개에서 아래 단에 하중을 실은 발 접촉은 0개였다.
+- T0 형상의 19cm·50° 계단에서 7판은 세 명령 속도 모두 1단에 발을 짚은 뒤 몸통이 3단에 닿았다. 왕복 판정은 0/3이다. [계측과 재현 명령](docs/stair-v8-training.md)
 
 ### 2026-11-20 계단 정책의 MuJoCo 4.0 CPU 검증
 

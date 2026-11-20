@@ -6,7 +6,7 @@ The arm sits on a bracket 150 mm ahead of the stock mount. On the stock mount, b
 
 ## Status
 
-All planned milestones pass in simulation:
+The wall-bracing task has passed all phase 1 milestones in simulation.
 
 - A static wall-braced pose holds in contact physics, checked against the MuJoCo 4.0 tuning-guide settings.
 - A quasi-static contact-sequence plan with a stance force controller climbs into the pose and back in 66 s (base tracking 8.6 mm, no torque saturation).
@@ -22,9 +22,10 @@ Arm torques are judged against a limit derived from the rated payload; against t
 The second task closes a quarter-turn ball valve (10 N m, 83 N on a 0.12 m lever) while standing on a 50 to 60 degree ship stair. Each placement of the valve is judged over the whole 90 degree stroke, re-posing the body at every sample.
 
 - Go2 with D1 or Z1 cannot close it: no placement out of 96. With Z1 the limit is foot friction times body weight (about 83 N).
-- Rainbow Robotics RBQ-10 with its RB1 arm, loaded from the vendor's MuJoCo model, closes it in 74 of 96 placements at 50 degrees and 37 at 60 degrees, up to 201 N. With lower per-joint arm limits taken from the LIMS-EX arm model it still closes 73 and 46.
+- The static force model for Rainbow Robotics RBQ-10 with its RB1 arm reaches the required force throughout the sampled valve stroke in 74 of 96 placements at 50 degrees and 37 at 60 degrees, with a force bound of 201 N. With lower per-joint arm limits from the LIMS-EX arm model it reaches the requirement in 73 and 46 placements.
 - Quasi-static stair climbing is infeasible for Go2, so RBQ-10 learns to climb with RL (mjlab, PPO, 2,048 robots, a 10-level curriculum of closed and open-riser stairs). After 9,000 iterations, under a 0.6 m/s forward command, it climbs 13 cm closed steps (98% of robots, 1.4 m of height) and 15 cm closed steps (74%), climbs and descends 11 cm open-riser steps (96% and 94%), and descends closed steps up to 11 cm. Steeper descents and open-riser steps of 13 cm or more still fail, so the 50 to 60 degree ship stair (19 cm steps) is not reached yet. Failure cases are kept as images and video in `evidence/t1-train/failures/`.
 - The frozen version 7 policy also runs on native MuJoCo 4.0 CPU. Matched evaluations in 3.5 and 4.0 reproduce stalling on descents from level 6. [CPU evaluation and physics probes](docs/stair-policy-sim2sim.md)
+- Version 8 uses a smaller termination penalty. An intermediate checkpoint descends roughly 13 cm steps in 5 of 6 native CPU trials for each of the closed and open-riser stair types. The final checkpoint reaches 2 of 6 on closed stairs and 0 of 6 on open stairs. Both versions stop during ascent on the 50-degree ship stair with 19 cm steps. Dynamic valve operation follows a successful stair round trip. [Matched stair evaluation and failure evidence](docs/stair-v8-training.md)
 
 ## Setup
 
