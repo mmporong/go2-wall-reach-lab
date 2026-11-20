@@ -128,6 +128,12 @@ Windows의 `spawn` 작업자에서 RBQ-10 선택이 사라지는 것을 재현�
 
 하강 순서의 변형으로 뒷오른발 10단·뒷왼발 플랫폼·두 앞발 9단 지지에서 시작해 앞오른발을 8단에 내렸다. 8.6초 재생 끝에 앞오른발이 88.8N을 실었고 최대 토크는 모델 한계의 32.7%였다. 전복·포화·발 이외 접촉은 기록되지 않았다. 이 발 배치에서 반복해서 내려가는 구간을 이어간다. [8단 이동 경로](../evidence/t1-stair-ascent-20261120/front-right-tread-eight-plan.json), [8단 접촉 물리 재생](../evidence/t1-stair-ascent-20261120/front-right-tread-eight-replay.json)
 
+그 움직임에 뒷왼발의 10단 착지를 이어 붙인 시험에서 스윙 시작 2.725초 뒤 앞왼쪽 종아리와 뒷왼발의 접촉력이 53.0N으로 기록됐다. 10ms 기록에서 10N을 처음 넘긴 접촉이었다. 몸통 추종 오차 30mm 초과와 전복이 뒤따랐다. 앞오른발 이동의 계획상 끝 자세에서 시작한 별도 시험도 같은 뒷왼발 경로의 스윙 2.735초 뒤 같은 부위에 16.9N을 기록했다. [실패 경로](../evidence/t1-stair-ascent-20261120/descent-rear-interference-plan.json), [첫 접촉 시각과 하중](../evidence/t1-stair-ascent-20261120/descent-rear-interference-trace.json), [첫 접촉 장면](../evidence/t1-stair-ascent-20261120/descent-rear-first-impact.png)
+
+뒷왼발의 새 착지점을 10단 중앙 X에 맞추고 Y를 바깥쪽으로 60mm 옮겼다. 다시 계산한 몸통 경로를 적용해 앞오른발 8단 이동과 뒷왼발 10단 착지를 한 재생으로 이었다. 16.8초 뒤 앞왼발 9단·앞오른발 8단·두 뒷발 10단의 마지막 하중은 93.6·121.9·133.2·131.6N이었다. 최대 토크는 41.0%, 지지 미끄러짐 추정치는 최대 4.36mm였다. 다리 간 접촉, 전복, 토크 포화는 기록되지 않았다. [착지점을 옮긴 연속 경로](../evidence/t1-stair-ascent-20261120/offset-rear-left-descent-plan.json), [수정 후 하중과 관절 기록](../evidence/t1-stair-ascent-20261120/offset-rear-left-descent-replay.json)
+
+같은 재생에 앞왼발을 8단에 내리는 동작을 더했다. 25.0초 뒤 두 앞발 8단과 두 뒷발 10단의 하중은 84.4·111.3·128.0·156.5N이었다. 최대 토크는 41.0%, 몸통 추종 오차는 최대 8.1mm, 지지 미끄러짐 추정치는 최대 5.34mm였다. 전복·토크 포화·발 이외 접촉은 기록되지 않았다. 이 두 단 간격을 유지한 채 한 단을 더 내려가는 경로를 탐색한다. [두 단 간격 하강 경로](../evidence/t1-stair-ascent-20261120/two-tread-gap-descent-plan.json), [25초 연속 접촉 물리](../evidence/t1-stair-ascent-20261120/two-tread-gap-descent-replay.json)
+
 ## 재현
 
 ```powershell
@@ -176,6 +182,10 @@ $ascent = 'evidence/t1-stair-ascent-20261120'
     "$ascent/ascent-turn-tread-nine-plan.json" "$run/ascent-turn-tread-nine-replay.json"
 & $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" `
     "$ascent/front-right-tread-eight-plan.json" "$run/front-right-tread-eight-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" `
+    "$ascent/offset-rear-left-descent-plan.json" "$run/offset-rear-left-descent-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" `
+    "$ascent/two-tread-gap-descent-plan.json" "$run/two-tread-gap-descent-replay.json"
 ```
 
 보존된 개별 1→2단 시행을 대조할 때는 `evidence/t1-stair-posture-20261120/poses.json`을 입력으로 사용한다. 보존된 바닥 시작 및 앞발 연속 시행의 입력은 `evidence/t1-stair-posture-20261120/poses-continuous.json`이다.
