@@ -1,3 +1,5 @@
+import multiprocessing
+
 import mujoco
 import numpy as np
 
@@ -29,3 +31,26 @@ def test_stair_helpers_switch_body_geometry():
         st.ARM = "d1"
         st.use_stow()
     assert st.GRID["dz"][0] == 0.15
+
+
+def stair_worker_parameters():
+    model, _ = st._STATE["pair"]
+    return (
+        st.ARM,
+        model.body_subtreemass[model.body("base").id],
+        st.GRID["dz"][0],
+        st.tr.tuck_arm(),
+        st._STATE["limits"],
+    )
+
+
+def test_stair_planner_preserves_rbq_configuration_in_spawned_workers():
+    with multiprocessing.get_context("spawn").Pool(
+        1, initializer=st._init, initargs=(50.0, 0.19, "rb1")
+    ) as pool:
+        arm, mass, min_height, stow, limits = pool.apply(stair_worker_parameters)
+    assert arm == "rb1"
+    assert 48.9 < mass < 49.0
+    assert min_height == 0.24
+    assert {name: stow[name] for name in st.STOW_RB1} == st.STOW_RB1
+    np.testing.assert_array_equal(limits, torque_limits("rb1"))

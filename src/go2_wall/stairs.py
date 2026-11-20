@@ -182,10 +182,12 @@ def use_stow() -> None:
     GRID.update(GRID_RBQ if ARM == "rb1" else GRID_GO2)
 
 
-def _init(slope_deg: float, rise: float) -> None:
+def _init(slope_deg: float, rise: float, arm: str) -> None:
+    global ARM
+    ARM = arm
     use_stow()
     _STATE["pair"] = build_stairs(slope_deg, rise)
-    _STATE["limits"] = torque_limits()
+    _STATE["limits"] = torque_limits("derived" if arm == "d1" else arm)
 
 
 def candidates(stance: dict, slope_deg: float, pitch_offset: int) -> list[tuple]:
@@ -232,7 +234,9 @@ def plan_cycle(slope_deg: float, rise: float, gap: int, limit: int = 60, branch:
     start, sequence = cycle(FIRST_REAR_TREAD, gap, slope_deg, rise, stair["tread_depth_m"], radius)
     offsets = list(GRID["pitch_offsets"])
     befores = [start] + [after for _, after in sequence[:-1]]
-    with multiprocessing.Pool(len(offsets), initializer=_init, initargs=(slope_deg, rise)) as pool:
+    with multiprocessing.Pool(
+        len(offsets), initializer=_init, initargs=(slope_deg, rise, ARM)
+    ) as pool:
         stand = sorted(
             item
             for part in pool.map(_quick, [(o, start, start, None, slope_deg) for o in offsets])

@@ -524,7 +524,17 @@ def _arm_addresses(wall_x: float) -> list[int]:
 def sample(saved: dict, arm_up: bool = True) -> dict:
     """Sample the plan every SAMPLE_S: joint targets, static torques, and contact flags."""
     model, data = compile_robot(wall_x=saved["wall_x_m"])
-    limits = torque_limits()
+    return sample_segments(model, data, segments(saved, arm_up), torque_limits(), tuck_arm())
+
+
+class InfeasibleSegment(RuntimeError):
+    """A planned motion could not be converted into a feasible controller sample."""
+
+
+def sample_segments(
+    model, data, plan: list[dict], limits: np.ndarray, stow: dict[str, float]
+) -> dict:
+    """Sample shifts, foot swings and holds with the given robot and torque limits."""
     names = joint_names()
     address = np.array([model.joint(name).qposadr[0] for name in names])
     rows = {
@@ -543,18 +553,20 @@ def sample(saved: dict, arm_up: bool = True) -> dict:
         "tip": [],
     }
     clock = 0.0
-    for index, seg in enumerate(segments(saved, arm_up)):
+    for index, seg in enumerate(plan):
         count = int(round(seg["seconds"] / SAMPLE_S))
         handoff = None
         if seg["kind"] in ("unload", "load"):
             stand = {name: item[0] for name, item in seg["stance"].items()}
             full = evaluate(
-                model, data, seg["base"], stand, contacts_for(seg["stance"]), tuck_arm(), limits
+                model, data, seg["base"], stand, contacts_for(seg["stance"]), stow, limits
             )
+            if full is None:
+                raise InfeasibleSegment(f"segment {index} {seg['kind']} has no full support pose")
             handoff = float(full.forces[seg["leg"]] @ normal_of(seg["stance"][seg["leg"]][1]))
         for k in range(0 if index == 0 else 1, count + 1):
             s = k / count
-            arm = tuck_arm()
+            arm = stow
             cap = None
             if seg["kind"] in ("hold", "unload", "load", "arm"):
                 base, stance = seg["base"], seg["stance"]
@@ -566,7 +578,7 @@ def sample(saved: dict, arm_up: bool = True) -> dict:
                     cap = {seg["leg"]: s * handoff}
                 if seg["kind"] == "arm":
                     arm = {
-                        name: (1 - smooth(s)) * tuck_arm()[name] + smooth(s) * seg["arm"][name]
+                        name: (1 - smooth(s)) * stow[name] + smooth(s) * seg["arm"][name]
                         for name in ARM_JOINTS
                     }
                 elif "arm" in seg:
@@ -593,7 +605,7 @@ def sample(saved: dict, arm_up: bool = True) -> dict:
                 planned_ratio = solution.ratio
                 solution = solve_static(model, data, contacts, limits, max_normal=cap, smooth=True)
             if solution is None:
-                raise RuntimeError(f"segment {index} {seg['kind']} infeasible at s={s:.2f}")
+                raise InfeasibleSegment(f"segment {index} {seg['kind']} infeasible at s={s:.2f}")
             rows["time"].append(clock + s * seg["seconds"])
             rows["qpos"].append(data.qpos.copy())
             rows["target"].append(data.qpos[address].copy())
@@ -734,7 +746,7 @@ def _feedback_wrench(model, data, track, i, planned) -> np.ndarray:
 
 def execute(
     track: dict,
-    wall_x: float,
+    wall_x: float | None,
     floor_mu: float = 0.6,
     wall_mu: float = 0.6,
     physics: dict | None = None,
@@ -742,6 +754,8 @@ def execute(
     builder=None,
     watch=None,
     mode: str = "force",
+    *,
+    limits_nm: np.ndarray | None = None,
 ) -> tuple[dict, dict]:
     """Run the sampled plan in contact physics.
 
@@ -754,7 +768,7 @@ def execute(
     legs. Swing legs follow the planned world foot position by inverse kinematics from the
     measured base, and the arm follows its planned joints, both with PD on top of the QP
     torques. `builder` may supply another model (the lever scene) and `watch(model, data)` may
-    return an extra value to log.
+    return an extra value to log. `limits_nm` sets the limits for a different robot.
     """
     if builder is None:
         model, data = compile_robot(wall_x=wall_x, floor_mu=floor_mu, wall_mu=wall_mu)
@@ -767,7 +781,7 @@ def execute(
     control_every = max(1, round(CONTROL_EVERY * per_model_step))
     log_every = max(1, round(LOG_EVERY * per_model_step))
     scratch = mujoco.MjData(model)
-    limits = torque_limits()
+    limits = torque_limits() if limits_nm is None else limits_nm
     names = joint_names()
     position = np.array([model.joint(name).qposadr[0] for name in names])
     velocity = np.array([model.joint(name).dofadr[0] for name in names])
