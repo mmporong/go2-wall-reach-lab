@@ -122,7 +122,7 @@ Windows의 `spawn` 작업자에서 RBQ-10 선택이 사라지는 것을 재현�
 
 뒷왼발을 들 때는 체중의 10% 수평 외력을 포함한 정적 탐색에서 선택한 범위 안에 출발 자세가 없었다. 기본 하중으로 경로 후보를 계산하고 기존 물리 재생 기준으로 검사했다. 뒷왼발을 10단에 내린 세 재생이 지지 검사를 통과했다. 선택한 8.6초 재생의 최대 토크는 51.4%, 몸통 추종 오차는 4.3mm, 최대 지지 미끄러짐 추정치는 1.88mm였다. 앞발 9단과 뒷발 10단에 실린 마지막 하중은 124.2·107.6·135.4·113.1N이었다. [세 뒷왼발 재생의 비교](../evidence/t1-stair-ascent-20261120/rear-left-tread-ten-comparison.json), [선택한 뒷왼발 경로](../evidence/t1-stair-ascent-20261120/rear-left-tread-ten-plan.json), [실제 접촉과 관절 기록](../evidence/t1-stair-ascent-20261120/rear-left-tread-ten-replay.json)
 
-## 바닥 출발부터 상부 회전과 9·10단 하강까지
+## 바닥 출발부터 상부 회전과 8·10단 하강까지
 
 바닥에서 출발해 상부에 네 발로 올라간 뒤 179.95° 돌고, 두 앞발 9단과 두 뒷발 10단 지지까지 내렸다. 434.0초 연속 재생에서 발 이동 90회의 지지 검사를 통과했다. 마지막 하중은 119.4·105.9·137.5·117.4N이었다. 최대 토크는 모델 한계의 56.8%, 몸통 추종 오차는 최대 23.8mm, 지지 미끄러짐 추정치는 최대 6.72mm였다. 전복·토크 포화·발 이외 접촉은 기록되지 않았다. [연속 경로](../evidence/t1-stair-ascent-20261120/ascent-turn-tread-nine-plan.json), [434초 연속 물리 재생](../evidence/t1-stair-ascent-20261120/ascent-turn-tread-nine-replay.json), [하강 끝 자세](../evidence/t1-stair-ascent-20261120/ascent-turn-tread-nine.png)
 
@@ -133,6 +133,10 @@ Windows의 `spawn` 작업자에서 RBQ-10 선택이 사라지는 것을 재현�
 뒷왼발의 새 착지점을 10단 중앙 X에 맞추고 Y를 바깥쪽으로 60mm 옮겼다. 다시 계산한 몸통 경로를 적용해 앞오른발 8단 이동과 뒷왼발 10단 착지를 한 재생으로 이었다. 16.8초 뒤 앞왼발 9단·앞오른발 8단·두 뒷발 10단의 마지막 하중은 93.6·121.9·133.2·131.6N이었다. 최대 토크는 41.0%, 지지 미끄러짐 추정치는 최대 4.36mm였다. 다리 간 접촉, 전복, 토크 포화는 기록되지 않았다. [착지점을 옮긴 연속 경로](../evidence/t1-stair-ascent-20261120/offset-rear-left-descent-plan.json), [수정 후 하중과 관절 기록](../evidence/t1-stair-ascent-20261120/offset-rear-left-descent-replay.json)
 
 같은 재생에 앞왼발을 8단에 내리는 동작을 더했다. 25.0초 뒤 두 앞발 8단과 두 뒷발 10단의 하중은 84.4·111.3·128.0·156.5N이었다. 최대 토크는 41.0%, 몸통 추종 오차는 최대 8.1mm, 지지 미끄러짐 추정치는 최대 5.34mm였다. 전복·토크 포화·발 이외 접촉은 기록되지 않았다. 이 두 단 간격을 유지한 채 한 단을 더 내려가는 경로를 탐색한다. [두 단 간격 하강 경로](../evidence/t1-stair-ascent-20261120/two-tread-gap-descent-plan.json), [25초 연속 접촉 물리](../evidence/t1-stair-ascent-20261120/two-tread-gap-descent-replay.json)
+
+바닥에서 시작해 상부에 네 발로 올라가 179.95° 돌고, 뒷오른발 10단 도착 뒤 위의 세 발 이동을 이어 재생했다. 450.4초 동안 92회 착지에서 예정한 네 지지면의 하중이 유지됐다. 마지막 두 앞발 8단·두 뒷발 10단의 하중은 84.1·111.3·127.3·157.5N이었다. 최대 토크는 모델 한계의 56.8%, 몸통 추종 오차는 최대 23.8mm, 지지 미끄러짐 추정치는 최대 7.56mm였다. 전복·토크 포화·발 이외 접촉과 힘 분배 제약 완화는 기록되지 않았다. 나머지 하강과 바닥 정지 복귀가 남았다. [450.4초 연속 경로](../evidence/t1-stair-ascent-20261120/ascent-turn-tread-eight-plan.json), [연속 물리 재생과 하중](../evidence/t1-stair-ascent-20261120/ascent-turn-tread-eight-replay.json)
+
+뒷오른발에 10단 하중을 싣기 직전의 몸통과 네 발 위치를 하강 쪽으로 한 단 평행 이동해 정적 자세를 검사했다. 이동 전 자세와 이동 후 자세 모두 세 발의 힘·토크 균형을 계산할 수 있었다. 한 단 아래 자세에서는 뒷왼쪽 정강이가 위쪽 플랫폼과 최대 39.6mm 겹쳤다. 두 단, 세 단 아래에 옮긴 자세에서는 같은 정강이가 위쪽 디딤판과 최대 39.6mm 겹쳤다. 이 값은 기하 검사에서 계산한 침투 깊이다. [평행 이동 정적 자세와 충돌 형상](../evidence/t1-stair-ascent-20261120/translated-downhill-contact-probe.json)
 
 ## 재현
 
@@ -186,6 +190,8 @@ $ascent = 'evidence/t1-stair-ascent-20261120'
     "$ascent/offset-rear-left-descent-plan.json" "$run/offset-rear-left-descent-replay.json"
 & $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" `
     "$ascent/two-tread-gap-descent-plan.json" "$run/two-tread-gap-descent-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" "$prefix/front-pair.json" `
+    "$ascent/ascent-turn-tread-eight-plan.json" "$run/ascent-turn-tread-eight-replay.json"
 ```
 
 보존된 개별 1→2단 시행을 대조할 때는 `evidence/t1-stair-posture-20261120/poses.json`을 입력으로 사용한다. 보존된 바닥 시작 및 앞발 연속 시행의 입력은 `evidence/t1-stair-posture-20261120/poses-continuous.json`이다.
