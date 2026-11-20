@@ -122,6 +122,12 @@ Windows의 `spawn` 작업자에서 RBQ-10 선택이 사라지는 것을 재현�
 
 뒷왼발을 들 때는 체중의 10% 수평 외력을 포함한 정적 탐색에서 선택한 범위 안에 출발 자세가 없었다. 기본 하중으로 경로 후보를 계산하고 기존 물리 재생 기준으로 검사했다. 뒷왼발을 10단에 내린 세 재생이 지지 검사를 통과했다. 선택한 8.6초 재생의 최대 토크는 51.4%, 몸통 추종 오차는 4.3mm, 최대 지지 미끄러짐 추정치는 1.88mm였다. 앞발 9단과 뒷발 10단에 실린 마지막 하중은 124.2·107.6·135.4·113.1N이었다. [세 뒷왼발 재생의 비교](../evidence/t1-stair-ascent-20261120/rear-left-tread-ten-comparison.json), [선택한 뒷왼발 경로](../evidence/t1-stair-ascent-20261120/rear-left-tread-ten-plan.json), [실제 접촉과 관절 기록](../evidence/t1-stair-ascent-20261120/rear-left-tread-ten-replay.json)
 
+## 바닥 출발부터 상부 회전과 9·10단 하강까지
+
+바닥에서 출발해 상부에 네 발로 올라간 뒤 179.95° 돌고, 두 앞발 9단과 두 뒷발 10단 지지까지 내렸다. 434.0초 연속 재생에서 발 이동 90회의 지지 검사를 통과했다. 마지막 하중은 119.4·105.9·137.5·117.4N이었다. 최대 토크는 모델 한계의 56.8%, 몸통 추종 오차는 최대 23.8mm, 지지 미끄러짐 추정치는 최대 6.72mm였다. 전복·토크 포화·발 이외 접촉은 기록되지 않았다. [연속 경로](../evidence/t1-stair-ascent-20261120/ascent-turn-tread-nine-plan.json), [434초 연속 물리 재생](../evidence/t1-stair-ascent-20261120/ascent-turn-tread-nine-replay.json), [하강 끝 자세](../evidence/t1-stair-ascent-20261120/ascent-turn-tread-nine.png)
+
+하강 순서의 변형으로 뒷오른발 10단·뒷왼발 플랫폼·두 앞발 9단 지지에서 시작해 앞오른발을 8단에 내렸다. 8.6초 재생 끝에 앞오른발이 88.8N을 실었고 최대 토크는 모델 한계의 32.7%였다. 전복·포화·발 이외 접촉은 기록되지 않았다. 이 발 배치에서 반복해서 내려가는 구간을 이어간다. [8단 이동 경로](../evidence/t1-stair-ascent-20261120/front-right-tread-eight-plan.json), [8단 접촉 물리 재생](../evidence/t1-stair-ascent-20261120/front-right-tread-eight-replay.json)
+
 ## 재현
 
 ```powershell
@@ -166,6 +172,10 @@ $ascent = 'evidence/t1-stair-ascent-20261120'
     "$ascent/rear-right-tread-ten-plan.json" "$run/rear-right-tread-ten-replay.json"
 & $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" `
     "$ascent/rear-left-tread-ten-plan.json" "$run/rear-left-tread-ten-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" "$prefix/front-pair.json" `
+    "$ascent/ascent-turn-tread-nine-plan.json" "$run/ascent-turn-tread-nine-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" `
+    "$ascent/front-right-tread-eight-plan.json" "$run/front-right-tread-eight-replay.json"
 ```
 
 보존된 개별 1→2단 시행을 대조할 때는 `evidence/t1-stair-posture-20261120/poses.json`을 입력으로 사용한다. 보존된 바닥 시작 및 앞발 연속 시행의 입력은 `evidence/t1-stair-posture-20261120/poses-continuous.json`이다.
