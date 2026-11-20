@@ -26,9 +26,17 @@ REAR_OFFSETS = (-0.05, 0.05, 0.15)
 TIP_PITCHES = (0.0, 20.0, 40.0, 60.0, 80.0)
 
 
-def set_base(model, data, pitch: float, position: np.ndarray) -> None:
+def set_base(model, data, pitch: float, position: np.ndarray, *, yaw: float = 0.0) -> None:
+    """Set the free base with pitch in the robot frame and yaw about world up."""
+    pitch_cos, pitch_sin = np.cos(pitch / 2), np.sin(-pitch / 2)
+    yaw_cos, yaw_sin = np.cos(yaw / 2), np.sin(yaw / 2)
     data.qpos[:3] = position
-    data.qpos[3:7] = [np.cos(pitch / 2), 0.0, np.sin(-pitch / 2), 0.0]
+    data.qpos[3:7] = [
+        yaw_cos * pitch_cos,
+        -yaw_sin * pitch_sin,
+        yaw_cos * pitch_sin,
+        yaw_sin * pitch_cos,
+    ]
 
 
 def set_legs(model, data, values: tuple[float, float, float] = (0.0, 0.9, -1.8)) -> None:

@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from go2_wall import stairs, transition
+from go2_wall.pose_search import set_base
 
 
 @pytest.mark.parametrize("ascending", [True, False])
@@ -26,6 +27,19 @@ def test_swing_clears_the_second_tread_nose(ascending):
 
     assert np.any(bottom_near_nose(transition.swing_point) < second_tread_z)
     assert np.all(bottom_near_nose(stairs.swing_over_tread) >= second_tread_z + 0.049)
+
+
+def test_base_shift_preserves_pitch_while_turning_the_heading():
+    model = mujoco.MjModel.from_xml_string(
+        '<mujoco><worldbody><body><freejoint/><geom size=".1"/></body></worldbody></mujoco>'
+    )
+    data = mujoco.MjData(model)
+    start = (2.0, 0.0, 2.6, np.pi / 6)
+    midpoint = transition.interpolate_base(start, (*start, np.pi), 0.5)
+    set_base(model, data, midpoint[3], np.array(midpoint[:3]), yaw=midpoint[4])
+    rot = np.empty(9)
+    mujoco.mju_quat2Mat(rot, data.qpos[3:7])
+    np.testing.assert_allclose(rot.reshape(3, 3)[:, 0], [0, np.sqrt(3) / 2, 0.5], atol=1e-12)
 
 
 @pytest.fixture

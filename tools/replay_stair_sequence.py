@@ -1,13 +1,14 @@
-"""Replay a saved extension of the first-tread contact plan without a state reset."""
+"""Replay a saved contact sequence from the floor or a specified starting stance."""
 
 import argparse
 import json
 from pathlib import Path
 
+import mujoco
 import numpy as np
-from probe_stair_transfer import transfer_segments
+from probe_stair_transfer import START_HOLD_S, transfer_segments
 from replay_stair_entry import contact_window, entry_stances
-from replay_stair_transfer import TIMESTEP_S, expected_surfaces, support_loads
+from replay_stair_transfer import TIMESTEP_S, expected_surfaces, stance_from, support_loads
 
 from go2_wall import stairs, transition
 from go2_wall.robot import LEGS
@@ -19,17 +20,25 @@ NONFOOT_CONTACT_LIMIT_N = 10.0
 SWING_CURVES = {"standard": transition.swing_point, "over_tread": stairs.swing_over_tread}
 
 
-def segments_and_milestones(geometry: dict, entry: dict, moves: list) -> tuple[list, list]:
-    before, left, stance = entry_stances(geometry)
-    left_path = geometry["moves"]["floor_front_left_to_1"]["sampled_connection"]
-    pair = next(replay for replay in entry["replays"] if replay["verified_pair"])
-    right_path = pair["connection"]
-    plan = transfer_segments(before, left, "FL", left_path)
-    milestones = [(sum(segment["seconds"] for segment in plan), left, "FL")]
-    plan.extend(transfer_segments(left, stance, "FR", right_path)[1:])
-    milestones.append((sum(segment["seconds"] for segment in plan), stance, "FR"))
+def segments_and_milestones(
+    geometry: dict, entry: dict | None, moves: list, *, initial: dict | None = None
+) -> tuple[list, list]:
+    if initial is None:
+        before, left, stance = entry_stances(geometry)
+        left_path = geometry["moves"]["floor_front_left_to_1"]["sampled_connection"]
+        pair = next(replay for replay in entry["replays"] if replay["verified_pair"])
+        plan = transfer_segments(before, left, "FL", left_path)
+        milestones = [(sum(segment["seconds"] for segment in plan), left, "FL")]
+        plan.extend(transfer_segments(left, stance, "FR", pair["connection"])[1:])
+        milestones.append((sum(segment["seconds"] for segment in plan), stance, "FR"))
+    else:
+        stance = stance_from(initial["feet_xyz_m"])
+        plan = [
+            {"kind": "hold", "base": initial["base"], "stance": stance, "seconds": START_HOLD_S}
+        ]
+        milestones = []
 
-    origin = tuple(right_path["swing_base"])
+    origin = tuple(plan[-1]["base"])
     for move in moves:
         leg = move["leg"]
         path = move["path"]
@@ -72,6 +81,8 @@ def measure_milestone(log: dict, geometry: dict, end_s: float, stance: dict, leg
     last = frames[-1]
     foot = log["feet"][last][LEGS.index(leg)]
     error = float(np.linalg.norm(foot[:2] - stance[leg][0][:2]))
+    rotation = np.empty(9)
+    mujoco.mju_quat2Mat(rotation, log["qpos"][last, 3:7])
     return {
         "motion_end_s": end_s,
         "moved_leg": leg,
@@ -79,16 +90,19 @@ def measure_milestone(log: dict, geometry: dict, end_s: float, stance: dict, leg
         "actual_foot_xyz_m": foot.tolist(),
         "terminal_foot_xy_error_m": error,
         "base_xyz_m": log["base"][last, :3].tolist(),
+        "base_heading_deg": float(np.degrees(np.arctan2(rotation[3], rotation[0]))),
         "support": dwell,
     }
 
 
-def replay(geometry: dict, entry: dict, sequence: dict) -> dict:
+def replay(geometry: dict, entry: dict | None, sequence: dict) -> dict:
     arm, slope, rise = geometry["arm"], geometry["slope_deg"], geometry["rise_m"]
     stairs.ARM = arm
     stairs.use_stow()
     limits = torque_limits(arm)
-    plan, ends = segments_and_milestones(geometry, entry, sequence["moves"])
+    plan, ends = segments_and_milestones(
+        geometry, entry, sequence["moves"], initial=sequence.get("initial")
+    )
 
     def builder():
         return stairs.build_stairs(slope, rise)
@@ -106,7 +120,8 @@ def replay(geometry: dict, entry: dict, sequence: dict) -> dict:
         gains_scale=sequence["gain_scale"],
         swing_from_plan=sequence["swing_from_plan"],
     )
-    start = contact_window(log, 0.2, 0.4, (0, 0, 0, 0))
+    first_surfaces = expected_surfaces(plan[0]["stance"], rise, geometry["foot_radius_m"])
+    start = contact_window(log, 0.2, START_HOLD_S, tuple(first_surfaces))
     milestones = [measure_milestone(log, geometry, *end) for end in ends]
     stair = geometry["stair_geometry"]
     positions = np.concatenate((log["feet"], log["base"][:, None, :3]), axis=1)
@@ -115,9 +130,7 @@ def replay(geometry: dict, entry: dict, sequence: dict) -> dict:
     on_stair_x = (positions[..., 0] >= 0.0) & (positions[..., 0] < run_m)
     inside_width = not np.any(on_stair_x & (np.abs(positions[..., 1]) > stair["clear_width_m"] / 2))
     over_platform = positions[positions[..., 0] >= run_m]
-    inside_platform = np.all(
-        np.abs(over_platform[:, :2] - platform.pos[:2]) <= platform.size[:2]
-    )
+    inside_platform = np.all(np.abs(over_platform[:, :2] - platform.pos[:2]) <= platform.size[:2])
     floor_beyond_first = np.any(
         (log["extra"][:, :, 0] >= 1.0) & (log["feet"][..., 0] > stair["tread_depth_m"])
     )
@@ -160,16 +173,21 @@ def replay(geometry: dict, entry: dict, sequence: dict) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("poses", "front_pair", "sequence", "out"):
+    parser.add_argument("poses", type=Path)
+    parser.add_argument("front_pair", type=Path, nargs="?")
+    for name in ("sequence", "out"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
     if args.out.exists():
         parser.error(f"Output already exists: {args.out}")
-    inputs = [
-        json.loads(path.read_text(encoding="utf-8"))
-        for path in (args.poses, args.front_pair, args.sequence)
-    ]
-    result = replay(*inputs)
+    geometry = json.loads(args.poses.read_text(encoding="utf-8"))
+    sequence = json.loads(args.sequence.read_text(encoding="utf-8"))
+    entry = (
+        None if args.front_pair is None else json.loads(args.front_pair.read_text(encoding="utf-8"))
+    )
+    if (entry is None) == (sequence.get("initial") is None):
+        parser.error("Provide either front_pair or an initial pose in sequence")
+    result = replay(geometry, entry, sequence)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("x", encoding="utf-8") as out:
         json.dump(result, out, indent=2, allow_nan=False)

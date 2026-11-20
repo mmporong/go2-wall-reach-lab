@@ -98,7 +98,19 @@ Windows의 `spawn` 작업자에서 RBQ-10 선택이 사라지는 것을 재현�
 
 10단까지의 40회 발 이동에서 각 착지 후 0.3초 동안 예정한 지지면의 네 발 하중을 확인했다. 마지막 하중은 185.0·178.2·57.3·59.7N이었다. 전복, 토크 포화, 발 이외 접촉은 기록되지 않았다. [첫 주기 재생](../evidence/t1-stair-ascent-20261120/first-cycle-replay.json), [두 번째 주기 재생](../evidence/t1-stair-ascent-20261120/second-cycle-replay.json), [10단 재생과 하중](../evidence/t1-stair-ascent-20261120/tread-ten-replay.json), [10단 마지막 자세](../evidence/t1-stair-ascent-20261120/tread-ten.png)
 
-한 주기를 더 이어 두 앞발을 상부 플랫폼에 올렸다. 마지막 0.3초 동안 두 뒷발은 10단을 지지했다. 마지막 하중은 앞발 185.0·178.2N, 뒷발 57.3·59.7N이었다. 10ms마다 기록한 발 중심과 몸통 원점은 플랫폼 시작점을 넘은 뒤 플랫폼 경계 안에 있었다. 각 착지에서 예정한 지지면의 하중을 유지했고 전복·토크 포화·발 이외 접촉은 기록되지 않았다. 플랫폼의 네 발 지지, 180° 회전, 전체 하강이 다음 검증 구간이다. [앞발 플랫폼 경로](../evidence/t1-stair-ascent-20261120/platform-front-plan.json), [223초 재생과 하중](../evidence/t1-stair-ascent-20261120/platform-front-replay.json), [플랫폼 진입 장면](../evidence/t1-stair-ascent-20261120/platform-front.png)
+한 주기를 더 이어 두 앞발을 상부 플랫폼에 올렸다. 마지막 0.3초 동안 두 뒷발은 10단을 지지했다. 마지막 하중은 앞발 185.0·178.2N, 뒷발 57.3·59.7N이었다. 10ms마다 기록한 발 중심과 몸통 원점은 플랫폼 시작점을 넘은 뒤 플랫폼 경계 안에 있었다. 각 착지에서 예정한 지지면의 하중을 유지했고 전복·토크 포화·발 이외 접촉은 기록되지 않았다. [앞발 플랫폼 경로](../evidence/t1-stair-ascent-20261120/platform-front-plan.json), [223초 재생과 하중](../evidence/t1-stair-ascent-20261120/platform-front-replay.json), [플랫폼 진입 장면](../evidence/t1-stair-ascent-20261120/platform-front.png)
+
+## 상부 플랫폼 네 발 지지와 회전
+
+두 앞발을 플랫폼 안쪽으로 300mm씩 옮겨 10단에 있던 두 뒷발이 올라갈 자리를 마련했다. 바닥부터 244.2초 연속 재생 끝에 네 발의 플랫폼 하중은 121.7·163.5·81.2·113.8N이었다. 최대 토크는 모델 한계의 56.8%였으며 전복·토크 포화·발 이외 접촉은 없었다. [네 발 도착 경로](../evidence/t1-stair-ascent-20261120/platform-all-four-plan.json), [연속 재생과 하중](../evidence/t1-stair-ascent-20261120/platform-all-four-replay.json), [네 발 플랫폼 지지 장면](../evidence/t1-stair-ascent-20261120/platform-all-four.png)
+
+플랫폼 중앙 네 발 자세에서 시작한 회전 시험은 발 위치를 30°씩 여섯 번 옮겼다. 98.8초에 발 이동 24회를 마쳐 실제 몸통 방향 179.96°를 기록했다. 각 착지에서 네 발이 플랫폼을 지지했고, 최대 토크는 한계의 35.2%였으며 전복·포화·발 이외 접촉은 없었다. 몸통 자세 계획에 월드 수직축 회전을 추가해 기존 좌표·피치 지정과 함께 썼다. [플랫폼 시작 회전 경로](../evidence/t1-stair-ascent-20261120/isolated-platform-turn-plan.json), [회전 실측](../evidence/t1-stair-ascent-20261120/isolated-platform-turn-replay.json)
+
+244.2초 상승 경로에 플랫폼 중앙으로 옮기는 발 이동 6회와 회전 24회를 이었다. 바닥에서 시작한 367.2초 연속 재생은 발 이동 78회 모두에서 예정한 지지면의 하중을 유지했다. 마지막 몸통 방향은 179.95°였으며 네 발의 플랫폼 하중은 132.3·167.7·76.4·103.8N이었다. 최대 토크는 모델 한계의 56.8%였다. 전복·토크 포화·발 이외 접촉은 기록되지 않았다. [상승·회전 경로](../evidence/t1-stair-ascent-20261120/ascent-and-turn-plan.json), [367.2초 재생과 하중](../evidence/t1-stair-ascent-20261120/ascent-and-turn-replay.json), [회전 종료 자세](../evidence/t1-stair-ascent-20261120/ascent-and-turn.png)
+
+두 앞발이 플랫폼과 두 뒷발이 10단인 상태에서 몸통 방향을 유지해 후진으로 내려온 시험은 445.6초에 바닥 네 발 지지까지 이어졌다. 발 이동 88회의 지지 검사를 통과했고 전복과 토크 포화는 없었다. 접은 팔목과 뒷오른쪽 넓적다리 사이에 30.3N의 접촉을 기록해 10N 한계를 넘겼다. [후진 복귀 경로](../evidence/t1-stair-ascent-20261120/backward-return-plan.json), [후진 재생 결과](../evidence/t1-stair-ascent-20261120/backward-return-replay.json)
+
+하강 방향으로 돌아선 플랫폼 중앙 자세에서 계단 가장자리로 이동한 뒤 두 앞발을 10단에 내렸다. 28.2초 재생에서 마지막 몸통 방향의 절댓값은 179.90°였다. 두 앞발은 10단, 두 뒷발은 플랫폼에 하중을 실었고, 최대 토크는 모델 한계의 46.9%였다. [하강 진입 경로와 물리 재생](../evidence/t1-stair-ascent-20261120/platform-descent-entry.json)
 
 ## 재현
 
@@ -130,6 +142,14 @@ $ascent = 'evidence/t1-stair-ascent-20261120'
     "$run/platform-front-plan.json" --count 8 --wrap-shift 2.5
 & $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" "$prefix/front-pair.json" `
     "$run/platform-front-plan.json" "$run/platform-front-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" "$prefix/front-pair.json" `
+    "$ascent/platform-all-four-plan.json" "$run/platform-all-four-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" `
+    "$ascent/isolated-platform-turn-plan.json" "$run/isolated-platform-turn-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" "$prefix/front-pair.json" `
+    "$ascent/ascent-and-turn-plan.json" "$run/ascent-and-turn-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" `
+    "$ascent/platform-descent-entry.json" "$run/platform-descent-entry-replay.json"
 ```
 
 보존된 개별 1→2단 시행을 대조할 때는 `evidence/t1-stair-posture-20261120/poses.json`을 입력으로 사용한다. 보존된 바닥 시작 및 앞발 연속 시행의 입력은 `evidence/t1-stair-posture-20261120/poses-continuous.json`이다.
