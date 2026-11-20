@@ -112,6 +112,8 @@ Windows의 `spawn` 작업자에서 RBQ-10 선택이 사라지는 것을 재현�
 
 하강 방향으로 돌아선 플랫폼 중앙 자세에서 계단 가장자리로 이동한 뒤 두 앞발을 10단에 내렸다. 28.2초 재생에서 마지막 몸통 방향의 절댓값은 179.90°였다. 두 앞발은 10단, 두 뒷발은 플랫폼에 하중을 실었고, 최대 토크는 모델 한계의 46.9%였다. [하강 진입 경로와 물리 재생](../evidence/t1-stair-ascent-20261120/platform-descent-entry.json)
 
+두 앞발 10단 지지에서 시작해 두 뒷발을 플랫폼 가장자리 쪽으로 270mm씩 옮겼다. 이어 두 앞발을 9단에 내렸다. 24초 재생의 마지막 하중은 앞발 51.9·37.1N, 뒷발 202.7·188.5N이었다. 최대 토크는 모델 한계의 53.0%였으며 전복·토크 포화·발 이외 접촉은 없었다. 뒷발을 10단에 내리는 구간부터 이어간다. [9단 하강 경로](../evidence/t1-stair-ascent-20261120/tread-nine-descent-plan.json), [9단 하강 재생과 하중](../evidence/t1-stair-ascent-20261120/tread-nine-descent-replay.json)
+
 ## 재현
 
 ```powershell
@@ -150,6 +152,8 @@ $ascent = 'evidence/t1-stair-ascent-20261120'
     "$ascent/ascent-and-turn-plan.json" "$run/ascent-and-turn-replay.json"
 & $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" `
     "$ascent/platform-descent-entry.json" "$run/platform-descent-entry-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" `
+    "$ascent/tread-nine-descent-plan.json" "$run/tread-nine-descent-replay.json"
 ```
 
 보존된 개별 1→2단 시행을 대조할 때는 `evidence/t1-stair-posture-20261120/poses.json`을 입력으로 사용한다. 보존된 바닥 시작 및 앞발 연속 시행의 입력은 `evidence/t1-stair-posture-20261120/poses-continuous.json`이다.
