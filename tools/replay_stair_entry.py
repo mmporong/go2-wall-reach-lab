@@ -44,19 +44,29 @@ def contact_window(log: dict, low: float, high: float, treads: tuple[int, ...]) 
     }
 
 
+def entry_stances(geometry: dict) -> tuple[dict, dict, dict]:
+    """Floor and two successive first-tread stances of the entrance plan."""
+    before = stance_from(geometry["stances"]["floor"]["foot_centres_xyz_m"])
+    move = geometry["moves"]["floor_front_left_to_1"]
+    left = stance_from(move["target_foot_centres_xyz_m"])
+    right = stairs.stance_on(
+        0,
+        1,
+        geometry["slope_deg"],
+        geometry["rise_m"],
+        geometry["stair_geometry"]["tread_depth_m"],
+        geometry["foot_radius_m"],
+    )["FR"]
+    return before, left, {**left, "FR": right}
+
+
 def replay_pair(geometry: dict, workers: int) -> dict:
     arm, slope, rise = geometry["arm"], geometry["slope_deg"], geometry["rise_m"]
     stairs.ARM = arm
     stairs.use_stow()
     limits = torque_limits(arm)
-    before = stance_from(geometry["stances"]["floor"]["foot_centres_xyz_m"])
-    move = geometry["moves"]["floor_front_left_to_1"]
-    left = stance_from(move["target_foot_centres_xyz_m"])
-    left_path = move["sampled_connection"]
-    right = stairs.stance_on(
-        0, 1, slope, rise, geometry["stair_geometry"]["tread_depth_m"], geometry["foot_radius_m"]
-    )["FR"]
-    both = {**left, "FR": right}
+    before, left, both = entry_stances(geometry)
+    left_path = geometry["moves"]["floor_front_left_to_1"]["sampled_connection"]
 
     def builder():
         return stairs.build_stairs(slope, rise)

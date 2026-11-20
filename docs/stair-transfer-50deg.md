@@ -36,7 +36,54 @@ Windows의 `spawn` 작업자에서 RBQ-10 선택이 사라지는 것을 재현�
 
 네 발 바닥에서 시작해 앞왼발만 1단에 지지한 다음 두 앞발 모두 1단을 지지했다. 마지막 하중은 앞왼발 52.0N, 앞오른발 66.9N이었다. 마지막 몸통 원점은 계단 시작보다 0.442m 뒤에 있었다. 최대 토크는 한계의 30.7%, 지지 미끄러짐 추정치는 최대 2.23mm였다. 두 앞발의 순간 최대 마찰 사용률은 1.0이었다. 전복, 토크 포화, 예상 밖 접촉이 기록되지 않았다. [연속 재생 마지막 장면](../evidence/t1-stair-posture-20261120/front-pair-tread1.png)
 
-앞발이 1단에 있을 때 뒷왼발을 바닥에서 1단으로 옮기는 자세는 중간 지지 조건에서 1,369개였고, 이 탐색의 시작 3개·스윙 후보 12개 범위에서는 이어지는 경로를 찾지 못했다. 계단 중간에서 뒷발 2단과 앞발 4단을 기준으로 네 다리를 모두 한 단씩 올리는 시험도 `RL, RR, FL, FR` 순서의 연결을 찾지 못했다. 시작 자세 2,869개와 스윙 자세 614·30·11·891개에서 기존 후보 제한 60개와 분기 3개를 사용했다. T1의 다음 구간은 두 앞발 지지에서 뒷발을 올리고, 계단의 반복 보행으로 연결하는 것이다. [입구 후보](../evidence/t1-stair-posture-20261120/poses-continuous.json), [계단 중간 한 주기](../evidence/t1-stair-posture-20261120/cycle-gap2.json)
+계단 중간에서 뒷발 2단과 앞발 4단을 기준으로 네 다리를 모두 한 단씩 올리는 시험은 `RL, RR, FL, FR` 순서의 연결을 찾지 못했다. 시작 자세 2,869개와 스윙 자세 614·30·11·891개에서 후보 제한 60개와 분기 3개를 사용했다. [계단 중간 한 주기](../evidence/t1-stair-posture-20261120/cycle-gap2.json)
+
+## 바닥에서 뒷발을 당겨 들어가는 연속 재생
+
+두 앞발을 1단에 고정하고 뒷왼발과 뒷오른발을 바닥에서 각각 22cm 앞으로 옮겼다. 두 발의 최종 바닥 목표 X는 −0.38m였다. 바닥 출발부터 17.2초 동안 한 번의 물리 재생으로 이어졌다. 아래 표의 하중은 각 이동 끝 0.3초 동안 예정한 표면마다 1N 이상 유지한 발의 마지막 값이다. [17.2초 재생 경로](../evidence/t1-stair-entry-20261120/both-rear-deck-plan.json), [지지 하중과 관절 기록](../evidence/t1-stair-entry-20261120/both-rear-deck-replay.json), [마지막 물리 재생 자세](../evidence/t1-stair-entry-20261120/both-rear-deck.png)
+
+| 경과 | 발 이동 | 네 발 하중 FL·FR·RL·RR | 몸통 X |
+|---:|---|---|---:|
+| 8.6초 | 두 앞발 1단 | 52.1 · 67.2 · 152.4 · 208.5N | −441.9mm |
+| 12.7초 | 뒷왼발 바닥 전진 | 67.7 · 120.2 · 68.0 · 224.3N | −299.5mm |
+| 17.2초 | 뒷오른발 바닥 전진 | 157.1 · 100.9 · 142.7 · 79.6N | −124.3mm |
+
+제어 이득 1.5배와 1.2초 스윙에서 뒷왼발의 역기구학에 계획된 몸통 자세를 쓰면 착지 오차가 56.2mm였다. 측정한 몸통 자세를 쓰면 3.4mm였다. 이득과 스윙 시간을 달리한 네 쌍에서 같은 방향의 변화가 있었다. 본 재생은 측정된 몸통을 사용했고, 뒷오른발의 착지 오차는 1.2mm였다. 최대 토크는 모델 한계의 34.9%, 최대 지지 미끄러짐 추정치는 2.74mm였다. 토크 포화와 전복, 발 이외 접촉은 0건이었다. [스윙 제어 대조](../evidence/t1-stair-entry-20261120/rear-left-deck-control-comparison.json)
+
+두 앞발을 1단 중앙에 둔 채 뒷왼발을 1단 중앙에 놓으려던 초기 탐색은 앞왼발과 목표가 겹쳤다. 해당 탐색은 다른 발 위치에서의 뒷발 진입 가능성을 평가하지 못했다. 연속 재생기는 다른 발과 구형 발의 지름보다 가까운 착지점을 입력에서 거부한다. 앞발을 먼저 2단으로 옮기는 경로에서 같은 쪽 1단 자리를 비웠다. [초기 탐색의 발 목표](../evidence/t1-stair-posture-20261120/poses-continuous.json), [연속 재생 코드](../tools/replay_stair_sequence.py)
+
+## 발을 들어 올린 뒤 2단 모서리 넘기기
+
+기존 스윙은 양 끝에서 발을 50mm씩 들어 그 사이를 대각선으로 잇는다. 1단에서 2단으로 넘어갈 때 발 중심 X가 2단 모서리와 같아지는 지점에서 계획된 발바닥은 2단보다 25.7mm 낮았다. 새 스윙은 두 표면 중 높은 곳을 기준으로 50mm 여유를 확보한 뒤 수평 이동을 시작한다. [궤적 코드](../src/go2_wall/stairs.py), [상·하행 모서리 검사](../tests/test_stair_route.py)
+
+뒷발을 바닥에서 전진시킨 다음 앞왼발을 2단에 올리는 22.1초 동작에서 몸통 계획, 착지 목표, 측정 몸통을 쓰는 역기구학과 이득을 고정했다. 마지막 스윙 궤적만 바꿨다. [대각선 이동 경로](../evidence/t1-stair-entry-20261120/front-second-standard-plan.json), [높이 확보 후 수평 이동 경로](../evidence/t1-stair-entry-20261120/front-second-plan.json)
+
+| 앞왼발 경로 | 2단 하중 | 착지 XY 오차 | 최대 토크 / 한계 | 토크 포화 | 전복 |
+|---|---:|---:|---:|---:|---|
+| 대각선 이동 | 0N | 388.0mm | 1.000 | 104스텝 | 발생 |
+| 높이 확보 후 수평 이동 | 73.6N | 1.2mm | 0.349 | 0 | 없음 |
+
+실패한 재생에서는 앞왼쪽 종아리, 앞오른쪽 넓적다리와 몸통이 환경에 닿았다. 마지막 표본에서 앞왼발은 목표 발판 바깥 바닥에 있었다. 높이 확보 후 수평 이동을 사용한 재생은 끝 0.3초 동안 네 발의 예정 지지면에 하중을 실었다. [실패 재생](../evidence/t1-stair-entry-20261120/front-second-standard.json), [실패 종료 자세](../evidence/t1-stair-entry-20261120/standard-landing-miss.png), [성공 재생](../evidence/t1-stair-entry-20261120/front-second-lift-first.json)
+
+## 두 앞발 2단, 두 뒷발 1단
+
+뒷발을 바닥에서 전진시킨 뒤 앞오른발과 앞왼발을 차례로 2단에 올렸다. 이어 뒷오른발과 뒷왼발을 1단에 올렸다. 같은 쪽 앞발과 뒷발을 먼저 올리는 두 순서에서는 다음 앞발을 2단에 올릴 연결을 찾지 못했다. [좌우 쌍 우선 탐색](../evidence/t1-stair-entry-20261120/paired-side-search.json), [네 발 재생 순서와 목표](../evidence/t1-stair-entry-20261120/four-feet-plan.json)
+
+마지막 뒷왼발을 들기 전 몸통 이동에 1.5초를 쓰면 네 발이 목표에 닿았으나, 이동 중 몸통 접촉력이 1,265.8N에 이르렀다. 몸통 경로와 나머지 제어에는 같은 값을 쓰고 이 구간의 시간만 늘렸다. 2.5·3.5·4.5초 재생 모두 발 이외 접촉과 전복, 토크 포화가 기록되지 않았다. 가장 짧게 통과한 2.5초를 선택했다. [1.5초 경로](../evidence/t1-stair-entry-20261120/fast-body-shift-plan.json), [1.5초 재생 결과](../evidence/t1-stair-entry-20261120/fast-body-shift-replay.json), [몸통 이동 시간 대조](../evidence/t1-stair-entry-20261120/body-shift-comparison.json)
+
+바닥에서 시작한 38.6초 재생 끝에 몸통 원점은 첫 계단 시작점에서 앞쪽 211.7mm였다. 끝 0.3초 동안 두 앞발은 2단, 두 뒷발은 1단에 하중을 실었다. 마지막 하중은 발 순서 FL·FR·RL·RR에서 130.1·202.2·45.9·102.1N이었다. 전체 최대 토크는 모델 한계의 45.9%, 지지 미끄러짐 추정치는 최대 5.12mm였다. [38.6초 재생과 하중](../evidence/t1-stair-entry-20261120/four-feet-replay.json), [네 발 지지 장면](../evidence/t1-stair-entry-20261120/four-feet.png)
+
+`verified_sequence`는 저장한 부분 경로에서 각 착지의 0.3초 지지, 35mm 이내 착지 XY 오차, 폭과 지지 경로, 전복, 토크 한계와 포화, 10N 초과 발 이외 접촉을 검사한다. N1은 상부 도달과 회전, 하강 후 바닥 복귀까지 이어져야 한다. [재생 판정 코드](../tools/replay_stair_sequence.py), [N1 완료 기준](../PLAN.md)
+
+## 1·2단에서 바닥까지 역순 복귀
+
+두 앞발이 2단과 두 뒷발이 1단에 도달한 뒤 같은 몸통 목표와 지지 발을 역순으로 써서 내려왔다. 기존 대각선 궤적으로 1단에서 바닥으로 내딛을 때 앞오른발의 착지 오차가 260.8mm까지 커졌고, 전복과 토크 포화 10스텝이 기록됐다. 마지막 두 앞발의 스윙 궤적만 바꿔 높은 표면 위로 발을 먼저 들어 올린 뒤 바닥 쪽으로 옮겼다. [대각선 하강 경로](../evidence/t1-stair-entry-20261120/low-round-trip-standard-plan.json), [대각선 하강 결과](../evidence/t1-stair-entry-20261120/low-round-trip-standard-replay.json)
+
+수정한 76.8초 재생은 바닥에서 출발해 1·2단을 밟고 바닥에 네 발로 돌아왔다. 끝 0.3초 동안 네 발에 바닥 하중이 유지됐다. 마지막 하중은 68.6·99.2·134.8·177.6N이었다. 최대 토크는 모델 한계의 48.3%이고, 최대 지지 미끄러짐 추정치는 7.09mm였다. 전복·토크 포화·발 이외 접촉은 기록되지 않았다. [낮은 구간 왕복 경로](../evidence/t1-stair-entry-20261120/low-round-trip-plan.json), [왕복 재생과 하중](../evidence/t1-stair-entry-20261120/low-round-trip-replay.json)
+
+## 두 앞발 3단 지지
+
+38.6초 진입 경로의 끝에 앞오른발과 앞왼발을 차례로 2단에서 3단에 올리는 동작을 붙였다. 48.4초 연속 재생 끝에 두 앞발 3단과 두 뒷발 1단의 하중은 117.7·81.8·158.3·122.4N이었다. 최대 토크는 모델 한계의 52.3%였으며 전복·토크 포화·발 이외 접촉은 없었다. [3단까지 이어진 경로](../evidence/t1-stair-entry-20261120/both-fronts-third-plan.json), [3단 재생과 하중](../evidence/t1-stair-entry-20261120/both-fronts-third-replay.json), [3단 마지막 장면](../evidence/t1-stair-entry-20261120/both-fronts-third.png)
 
 ## 재현
 
@@ -51,6 +98,14 @@ $run = 'evidence/t1-stair-posture-repeat'
 & $py tools/replay_stair_transfer.py "$run/poses.json" "$run/front-second.json" --move front_left_1_to_2
 & $py tools/replay_stair_transfer.py "$run/poses.json" "$run/rear-next.json" --move rear_left_1_to_2
 & $py tools/replay_stair_entry.py "$run/poses.json" "$run/front-pair.json" --workers 8
+$prefix = 'evidence/t1-stair-posture-20261120'
+$entry = 'evidence/t1-stair-entry-20261120'
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" "$prefix/front-pair.json" `
+    "$entry/four-feet-plan.json" "$run/four-feet-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" "$prefix/front-pair.json" `
+    "$entry/low-round-trip-plan.json" "$run/low-round-trip-replay.json"
+& $py tools/replay_stair_sequence.py "$prefix/poses-continuous.json" "$prefix/front-pair.json" `
+    "$entry/both-fronts-third-plan.json" "$run/both-fronts-third-replay.json"
 ```
 
 보존된 개별 1→2단 시행을 대조할 때는 `evidence/t1-stair-posture-20261120/poses.json`을 입력으로 사용한다. 보존된 바닥 시작 및 앞발 연속 시행의 입력은 `evidence/t1-stair-posture-20261120/poses-continuous.json`이다.

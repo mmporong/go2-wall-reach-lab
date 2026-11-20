@@ -4,6 +4,29 @@ import mujoco
 import numpy as np
 import pytest
 
+from go2_wall import stairs, transition
+
+
+@pytest.mark.parametrize("ascending", [True, False])
+def test_swing_clears_the_second_tread_nose(ascending):
+    slope, rise, radius = 50.0, 0.19, 0.03
+    depth = stairs.stair_parameters()["tread_depth_m"]
+    lower = (stairs.tread_centre(1, slope, rise, depth) + [0, 0, radius], "floor")
+    upper = (stairs.tread_centre(2, slope, rise, depth) + [0, 0, radius], "floor")
+    start, end = (lower, upper) if ascending else (upper, lower)
+    nose_x = stairs.going_of(slope, rise)
+    second_tread_z = 2 * rise
+
+    def bottom_near_nose(curve):
+        points = np.array([curve(start, end, u) for u in np.linspace(0, 1, 101)])
+        np.testing.assert_array_equal(points[[0, -1]], [start[0], end[0]])
+        near = np.abs(points[:, 0] - nose_x) <= radius
+        assert np.any(near)
+        return points[near, 2] - radius
+
+    assert np.any(bottom_near_nose(transition.swing_point) < second_tread_z)
+    assert np.all(bottom_near_nose(stairs.swing_over_tread) >= second_tread_z + 0.049)
+
 
 @pytest.fixture
 def route_evaluator(monkeypatch):

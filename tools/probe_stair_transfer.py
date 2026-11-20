@@ -3,6 +3,7 @@
 import argparse
 import json
 import multiprocessing
+from functools import partial
 from pathlib import Path
 
 import mujoco
@@ -51,12 +52,17 @@ def pose_cases(radius: float) -> tuple[dict, list]:
     return stances, moves
 
 
-def scored_poses(pool, before: dict, after: dict, leg: str | None) -> list:
+def scored_poses(
+    pool, before: dict, after: dict, leg: str | None, *, swing_curve=transition.swing_point
+) -> list:
     jobs = [(pitch, before, after, leg, SLOPE_DEG) for pitch in PITCH_OFFSETS_DEG]
-    return sorted(row for group in pool.map(stairs._quick, jobs) for row in group)
+    score = partial(stairs._quick, swing_curve=swing_curve)
+    return sorted(row for group in pool.map(score, jobs) for row in group)
 
 
-def transfer_segments(before: dict, after: dict, leg: str, path: dict) -> list[dict]:
+def transfer_segments(
+    before: dict, after: dict, leg: str, path: dict, *, swing_curve=transition.swing_point
+) -> list[dict]:
     start = tuple(path["start_base"])
     swing = tuple(path["swing_base"])
     return [
@@ -81,6 +87,7 @@ def transfer_segments(before: dict, after: dict, leg: str, path: dict) -> list[d
             "before": before,
             "after": after,
             "leg": leg,
+            "swing_curve": swing_curve,
             "seconds": transition.SWING_S,
         },
         {
@@ -94,9 +101,9 @@ def transfer_segments(before: dict, after: dict, leg: str, path: dict) -> list[d
     ]
 
 
-def continuous_path(job) -> dict | None:
+def continuous_path(job, *, swing_curve=transition.swing_point) -> dict | None:
     start, swing, before, after, leg = job
-    cost = stairs._path_job(job)
+    cost = stairs._path_job(job, swing_curve=swing_curve)
     if cost is None:
         return None
     path = {"start_base": start, "swing_base": swing, "path_cost": cost}
@@ -105,7 +112,7 @@ def continuous_path(job) -> dict | None:
         transition.sample_segments(
             model,
             data,
-            transfer_segments(before, after, leg, path),
+            transfer_segments(before, after, leg, path, swing_curve=swing_curve),
             stairs._STATE["limits"],
             transition.tuck_arm(),
         )

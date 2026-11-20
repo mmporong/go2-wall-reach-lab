@@ -150,6 +150,17 @@ def stance_on(rear: int, front: int, slope_deg: float, rise: float, depth: float
     return out
 
 
+def swing_over_tread(start: tuple, end: tuple, u: float) -> np.ndarray:
+    """Raise the foot above both tread heights before crossing the riser."""
+    first, last = start[0].copy(), end[0].copy()
+    first[2] = last[2] = max(first[2], last[2]) + tr.LIFT_M
+    if u < 0.25:
+        return start[0] + tr.smooth(u / 0.25) * (first - start[0])
+    if u < 0.75:
+        return first + tr.smooth((u - 0.25) / 0.5) * (last - first)
+    return last + tr.smooth((u - 0.75) / 0.25) * (end[0] - last)
+
+
 def cycle(rear: int, gap: int, slope_deg, rise, depth, radius, order=("RL", "RR", "FL", "FR")):
     """Start stance and the stance after each swing, every foot up one tread."""
     start = stance_on(rear, rear + gap, slope_deg, rise, depth, radius)
@@ -199,7 +210,7 @@ def candidates(stance: dict, slope_deg: float, pitch_offset: int) -> list[tuple]
     ]
 
 
-def _quick(job) -> list[tuple[float, tuple]]:
+def _quick(job, *, swing_curve=tr.swing_point) -> list[tuple[float, tuple]]:
     """Score bases for one pitch by the static ratio at the top of the swing (or a stance)."""
     offset, before, after, leg, slope_deg = job
     model, data = _STATE["pair"]
@@ -207,7 +218,7 @@ def _quick(job) -> list[tuple[float, tuple]]:
     if leg is None:
         contacts = tr.contacts_for(before)
     else:
-        feet[leg] = tr.swing_point(before[leg], after[leg], 0.5)
+        feet[leg] = swing_curve(before[leg], after[leg], 0.5)
         contacts = tr.contacts_for(before, skip=leg)
     scored = []
     for base in candidates(before, slope_deg, offset):
@@ -219,10 +230,12 @@ def _quick(job) -> list[tuple[float, tuple]]:
     return scored
 
 
-def _path_job(job) -> float | None:
+def _path_job(job, *, swing_curve=tr.swing_point) -> float | None:
     previous, base, before, after, leg = job
     model, data = _STATE["pair"]
-    return tr.path_cost(model, data, previous, base, before, after, leg, _STATE["limits"])
+    return tr.path_cost(
+        model, data, previous, base, before, after, leg, _STATE["limits"], swing_curve=swing_curve
+    )
 
 
 def plan_cycle(slope_deg: float, rise: float, gap: int, limit: int = 60, branch: int = 3) -> dict:

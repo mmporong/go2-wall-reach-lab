@@ -292,7 +292,9 @@ MOVE_PENALTY = (0.3, 0.1)
 """Cost per metre of base travel and per radian of pitch change, to prefer short shifts."""
 
 
-def path_cost(model, data, previous, base, before, after, leg, limits, final=None):
+def path_cost(
+    model, data, previous, base, before, after, leg, limits, final=None, *, swing_curve=swing_point
+):
     """Return the cost of the shift into `base` and the swing, or None if any sample fails.
 
     Every sample at the sample() resolution must be reachable, clear by CLEARANCE_M, and
@@ -334,7 +336,7 @@ def path_cost(model, data, previous, base, before, after, leg, limits, final=Non
     swing = np.linspace(0, 1, int(round(SWING_S / SAMPLE_S)) + 1)
     for index, u in enumerate(swing):
         feet = {name: item[0] for name, item in after.items()}
-        feet[leg] = swing_point(before[leg], after[leg], u)
+        feet[leg] = swing_curve(before[leg], after[leg], u)
         contacts = contacts_for(before if u < 1 else after, skip=leg if u < 1 else None)
         if not check(base, feet, contacts, 0 if index == len(swing) - 1 else index):
             return None
@@ -592,7 +594,8 @@ def sample_segments(
             else:
                 base, leg = seg["base"], seg["leg"]
                 feet = {name: item[0] for name, item in seg["after"].items()}
-                feet[leg] = swing_point(seg["before"][leg], seg["after"][leg], s)
+                curve = seg.get("swing_curve", swing_point)
+                feet[leg] = curve(seg["before"][leg], seg["after"][leg], s)
                 stance = seg["before"] if s < 1 else seg["after"]
                 contacts = contacts_for(stance, skip=leg if s < 1 else None)
                 cap = None if s < 1 else {leg: 0.0}
@@ -756,6 +759,7 @@ def execute(
     mode: str = "force",
     *,
     limits_nm: np.ndarray | None = None,
+    swing_from_plan: bool | None = None,
 ) -> tuple[dict, dict]:
     """Run the sampled plan in contact physics.
 
@@ -769,6 +773,7 @@ def execute(
     measured base, and the arm follows its planned joints, both with PD on top of the QP
     torques. `builder` may supply another model (the lever scene) and `watch(model, data)` may
     return an extra value to log. `limits_nm` sets the limits for a different robot.
+    Set `swing_from_plan=False` to solve swing targets from the measured base pose.
     """
     if builder is None:
         model, data = compile_robot(wall_x=wall_x, floor_mu=floor_mu, wall_mu=wall_mu)
@@ -782,6 +787,7 @@ def execute(
     log_every = max(1, round(LOG_EVERY * per_model_step))
     scratch = mujoco.MjData(model)
     limits = torque_limits() if limits_nm is None else limits_nm
+    follow_plan = SWING_FROM_PLAN if swing_from_plan is None else swing_from_plan
     names = joint_names()
     position = np.array([model.joint(name).qposadr[0] for name in names])
     velocity = np.array([model.joint(name).dofadr[0] for name in names])
@@ -902,7 +908,7 @@ def execute(
             was_stance = stance.copy()
             previous = swing_target.copy()
             for k, leg in enumerate(LEGS):
-                if not stance[k] and SWING_FROM_PLAN:
+                if not stance[k] and follow_plan:
                     cols = columns[leg]
                     fade = 1.0 - smooth((t - lift_time[k]) / LIFT_FADE_S)
                     swing_target[cols] = track["target"][ahead][cols] + fade * offset[cols]
