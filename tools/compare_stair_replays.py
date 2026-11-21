@@ -20,6 +20,7 @@ SCENE_FIELDS = (
     "joint_limits_nm",
     "anchor_time_s",
     "motion",
+    "planner_source_sha256",
 )
 ADDED_SENSOR = "pad_closing_tangent_force_n"
 
@@ -27,6 +28,15 @@ ADDED_SENSOR = "pad_closing_tangent_force_n"
 def compare(first, second):
     scenes = [json.loads((path / "scene.json").read_bytes()) for path in (first, second)]
     mismatches = [k for k in SCENE_FIELDS if scenes[0].get(k) != scenes[1].get(k)]
+    servo_periods = [s.get("actuation_period_s", s["timestep_s"]) for s in scenes]
+    if servo_periods[0] != servo_periods[1]:
+        mismatches.append("actuation_period_s")
+    for field in ("jaw_load_bias_m", "stance_spring_gain_n_per_m"):
+        if scenes[0].get(field, 0.0) != scenes[1].get(field, 0.0):
+            mismatches.append(field)
+    if any(s.get("stance_spring_gain_n_per_m", 0.0) for s in scenes):
+        if scenes[0].get("stance_spring_active_s") != scenes[1].get("stance_spring_active_s"):
+            mismatches.append("stance_spring_active_s")
     sources = [s["source_sha256"] for s in scenes]
     changed_sources = sorted(
         k for k in sources[0].keys() | sources[1].keys() if sources[0].get(k) != sources[1].get(k)
@@ -52,16 +62,20 @@ def compare(first, second):
                     "dtypes": [str(x.dtype), str(y.dtype)],
                 }
                 continue
-            if not np.array_equal(x, y):
+            x_bytes = np.ascontiguousarray(x).view(np.uint8).reshape(len(x), -1)
+            y_bytes = np.ascontiguousarray(y).view(np.uint8).reshape(len(y), -1)
+            if not np.array_equal(x_bytes, y_bytes):
                 differences[key] = {
                     "first_sample": int(
-                        np.flatnonzero(np.any((x != y).reshape(len(x), -1), axis=1))[0]
+                        np.flatnonzero(np.any(x_bytes != y_bytes, axis=1))[0]
                     )
                 }
         counts = [len(a["time_s"]), len(b["time_s"])]
     return {
         "raw_sha256": fingerprints,
         "physics_steps": counts,
+        "actuation_period_s": servo_periods,
+        "exact_raw_file_match": fingerprints[0] == fingerprints[1],
         "scene_field_differences": mismatches,
         "source_files_changed": changed_sources,
         "checked_raw_fields": sorted(fields),

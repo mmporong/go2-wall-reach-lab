@@ -17,9 +17,11 @@ The wall-bracing task has passed all phase 1 milestones in simulation.
 
 Arm torques are judged against a limit derived from the rated payload; against the public URDF limit the arm shoulder would be overloaded. RL training runs in WSL with `unitree_rl_mjlab` at about 50k steps/s on an RTX 3060; it is not used for the Go2 wall climb.
 
-## Phase 2: ship stair and valve (in progress)
+## Phase 2 ship stair and valve results
 
 The second task closes a quarter-turn ball valve (10 N m, 83 N on a 0.12 m lever) while standing on a 50 to 60 degree ship stair. The initial static sweep evaluates every placement over the whole 90 degree stroke and searches for a body pose at each sample.
+
+In the two 768 s continuous baseline runs, the RBQ-10 approached from the floor, turned the valve and lost lower-pad contact at 97.625 s. It met the support criterion at 27 of 156 scheduled landings and fell at 201.290 s before reaching the upper platform. Both independent runs produced identical 153,600-step recordings. The stair round trip and the rated two-pad manipulation each passed when evaluated separately. [Full video](evidence/stair-mission-20261121/full/first/full-trip.mp4) · [Contact-loss clip](evidence/stair-mission-20261121/full/first/pad-loss.mp4) · [Load heatmap](evidence/stair-mission-20261121/full/first/full-trip.heatmap.html) · [Independent audit](evidence/stair-mission-20261121/audit/final-review.json)
 
 - Go2 with D1 or Z1 cannot close it: no placement out of 96. With Z1 the limit is foot friction times body weight (about 83 N).
 - The static force model for Rainbow Robotics RBQ-10 with its RB1 arm reaches the required force throughout the sampled valve stroke in 74 of 96 placements at 50 degrees and 37 at 60 degrees, with a force bound of 201 N. With lower per-joint arm limits from the LIMS-EX arm model it reaches the requirement in 73 and 46 placements.

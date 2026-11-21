@@ -2,6 +2,7 @@
 
 ## 지금 위치
 
+- 50°·19cm 기준 전체 임무를 768.000초씩 두 번 재생했다. 97.625초에 아래 패드가 접촉 유지 기준을 벗어났고, 예정 착지 156회 중 27회에서 네 발 지지를 충족했다. 201.290초 전복으로 상부 회전·바닥 복귀는 미달했다. 두 원시 파일 153,600스텝·40개 배열이 바이트 단위로 일치했다. [전체 결과와 하중](docs/stair-contact-mission.md) · [독립 검수](evidence/stair-mission-20261121/audit/final-review.json)
 - 기준: 2026-11-21, `main`
 - 완료: S0~S9 (M0~M5) 전체, 결정 D1 반영
 - 2단계는 RBQ-10+RB1의 선박형 계단 왕복과 밸브 조작이다. T2 정적 조작력 평가를 통과했다. 8판은 종료 벌점 `−50`으로 500회 추가 학습했다. 13cm 내리막은 중간 정책 `9200`에서 닫힌·열린 각각 5/6을 확인했다. 19cm·50° 목표 계단에서는 최종 정책도 오르막에서 몸통이 3단과 충돌했다. [8판 CPU 대조와 실패 기점](docs/stair-v8-training.md)
@@ -46,7 +47,7 @@
 | T2 밸브 조작력 | 완료 | `docs/valve-capacity.md`. 90° 원호 판정(0.12m, 83.3N): Go2+D1 0/96, Go2+Z1 0/96, **RBQ-10+RB1 50° 74/96·60° 37/96**(최대 201N), 팔 토크를 LIMS-EX 값으로 낮춰도 73/96·46/96 |
 | T3 밸브 조작 | 작업 자세에서 정격 통과 | 50°·19cm 계단에서 두 패드로 10N·m 밸브를 잠갔다. 1ms에서 독립 2회, 5초 유지 90.066~90.068°, 발 이동 4.981mm, 해제 후 90.001°. 같은 명령의 5ms 시험은 실패했다. [두 패드 기록](evidence/stair-mission-20261121/grip-refinement/RESULTS.md) · [이상화한 핀 기준 시험](docs/stair-valve-50deg.md) |
 | T4 조건 평가 | 고정 제어기 17조건 평가 완료 | 60°·190mm를 포함한 세 형상이 보행 계획 단계에서 실패했다. 나머지 14조건은 바닥 출발 물리 재생에서 필수 조건을 위반했다. 미측정 0건. [변수별 수치와 재현 명령](docs/stair-contact-mission.md) · [첫 실패 장면 17개](evidence/stair-mission-20261121/conditions/physical-b/condition-results.json) |
-| T5 | 접근 구간 검증 | 바닥에서 작업 자세까지 89.6초 동안 17,920스텝을 기록했다. 왼쪽 뒷발 바닥 반력은 35.205초에 559.29N, 같은 다리 종아리 토크 비율은 86.835초에 54.30%였다. 영상 280프레임의 시각 오차는 최대 5ms였다. [원시 대조](evidence/stair-mission-20261121/floor-approach/approach-sync.verify.json) · [영상](evidence/stair-mission-20261121/floor-approach/approach-sync.mp4) |
+| T5 하중·영상 | 기준 임무 768초 검증 완료 | 관절 토크 최댓값 150.0N·m, 패드 전달 토크 10.753N·m, 전복 후 뒷발–바닥 반력 1,400.25N. 전체 영상 800프레임·첫 실패 확대 175프레임의 최대 시각 오차는 5ms였다. [하중표](evidence/stair-mission-20261121/full/first/full-trip.loads.csv) · [히트맵](evidence/stair-mission-20261121/full/first/full-trip.heatmap.html) · [영상 검증](evidence/stair-mission-20261121/full/first/full-trip.verify.json) |
 
 ## 남은 개선
 

@@ -1,6 +1,24 @@
 # RBQ-10 계단에서 두 패드로 밸브 잠그기
 
-50°·단 높이 190mm 계단에서 RBQ-10과 RB1이 바닥에서 출발해 패드 두 개로 10N·m 밸브를 돌렸다. 기준 시행의 최고 각도는 90.063°였다. 97.625초에 아래 패드가 접촉 유지 기준을 처음 벗어났고, 유지와 해제 뒤에도 각도 기준을 벗어났다. 아래 결과는 MuJoCo 4.0 CPU 접촉 시뮬레이션에서 측정했다. [기준 시행](../evidence/stair-mission-20261121/conditions/physical-b/nominal/through-task/result.json) · [첫 실패 확대 영상](../evidence/stair-mission-20261121/conditions/physical-b/nominal/through-task/pad-loss.mp4)
+50°·단 높이 190mm 계단에서 RBQ-10과 RB1의 계단 왕복과 10N·m 두 패드 밸브 조작은 각각 통과했다. 바닥부터 두 작업을 이어 실행한 기준 임무는 두 번 모두 실패했다. 97.625초에 아래 패드 접촉이 끊겼고, 이후 예정 착지 156회 중 27회만 지지 하중을 충족했다. 두 시행 모두 201.290초에 전복됐으며 상부 회전과 바닥 복귀에 도달하지 못했다. 측정 환경은 로컬 MuJoCo 4.0 CPU 시뮬레이션이다. [전체 재생 영상](../evidence/stair-mission-20261121/full/first/full-trip.mp4) · [첫 실패 확대 영상](../evidence/stair-mission-20261121/full/first/pad-loss.mp4) · [독립 재판정](../evidence/stair-mission-20261121/audit/final-review.json)
+
+## 768초 기준 임무와 하중
+
+서로 다른 두 프로세스가 각자 바닥에서 출발해 하나의 물리 상태로 768.000초를 계산했다. 시행당 153,600스텝, 예정 착지 156개를 마지막 관측까지 전부 검사했다. 두 원시 파일은 각각 336,161,212바이트이며 40개 배열과 파일 SHA-256이 일치했다. 초기화와 외력은 0이었다. [첫 시행 재판정](../evidence/stair-mission-20261121/full/first/raw-check.json) · [반복 시행 재판정](../evidence/stair-mission-20261121/full/repeat/raw-check.json) · [두 파일 대조](../evidence/stair-mission-20261121/full/two-process-comparison.json)
+
+| 물리 시각 | 관측 |
+|---:|---|
+| 97.625초 | 위·아래 패드 하중 90.41N·0N. 아래 패드가 1N 미만인 상태가 25ms 지속돼 허용치 20ms를 처음 넘었다. |
+| 111.500초 | 지지발 누적 미끄러짐이 10mm를 처음 넘었다. |
+| 132.710초 | 손을 놓고 보행을 재개한 뒤 패드 이외 부위와 레버 사이에 270.46N의 접촉력이 기록됐다. |
+| 149.915초 | 오른쪽 뒷다리 엉덩관절이 구동 토크 한계에 도달했다. |
+| 172.305초 | 28번째 착지 검사에서 예정된 지지면 하중이 0N이었다. 해당 착지 종료 시 오른쪽 뒷발의 수평 오차는 545.0mm였다. |
+| 201.290초 | 전복이 처음 기록됐다. 상부에서 네 발이 모두 지지된 표본과 회전 완료 표본은 없었다. |
+| 마지막 0.5초 | 시작점으로부터 최대 수평 오차 463.2mm, 최대 기울기 57.13°, 네 발 중 최소 바닥 하중 0N으로 복귀 기준을 벗어났다. |
+
+5°씩 나눈 회전 16구간 안에서 두 패드가 전달한 부하와 임무 전체의 순간 피크를 구분했다. 유지 중인 111.360초에 패드의 닫힘 토크가 최대 10.753N·m였다. 다리·팔 18축 중 실제 토크 절댓값은 170.345초의 오른쪽 뒷다리 종아리 관절이 가장 컸고 부호를 보존한 값은 −150.0N·m였다. 발–지지면 반력은 전복 뒤 443.125초의 오른쪽 뒷발–바닥에서 1,400.25N이었다. 장착부 합력 8,046.14N과 합모멘트 1,173.06N·m도 전복 뒤 각각 360.850초, 442.145초에 나왔다. [축·지지면별 하중표](../evidence/stair-mission-20261121/full/first/full-trip.loads.csv) · [시간별 하중 히트맵](../evidence/stair-mission-20261121/full/first/full-trip.heatmap.html) · [원시 피크](../evidence/stair-mission-20261121/full/first/full-trip.peaks.json)
+
+전체 영상은 24배속 800프레임, 첫 접촉 이탈을 확대한 영상은 0.5배속 175프레임이다. 각 영상의 모든 자막 시각을 원시 표본과 대조했다. 최대 시각 오차는 모두 5ms였다. [전체 영상 대조](../evidence/stair-mission-20261121/full/first/full-trip.verify.json) · [확대 영상 대조](../evidence/stair-mission-20261121/full/first/pad-loss.verify.json)
 
 ## 파지와 회전
 
@@ -96,3 +114,18 @@ foreach ($run in 'first','repeat') {
 }
 & $python tools/compare_stair_replays.py "$trial/first" "$trial/repeat" "$trial/comparison.json"
 ```
+
+시뮬레이션을 다시 돌리지 않고 판정을 확인할 때는 공개 기록 7조각에서 원시 파일을 복원한다. 각 조각과 합친 파일의 SHA-256을 복원 중에 검사한다. 독립 재판정기는 두 원본 파일을 별개로 생성한 위의 재생 결과를 비교할 때도 쓸 수 있다. [실행 인자와 두 프로세스의 입력·출력 해시](../evidence/stair-mission-20261121/full/inputs.json) · [원시 조각별 해시](../evidence/stair-mission-20261121/full/raw-parts/parts.json)
+
+```powershell
+cd "$HOME/go2-wall-reach-lab"
+$suite = 'evidence/stair-mission-20261121'
+$restored = Join-Path $env:TEMP ('rbq-record-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $restored | Out-Null
+Copy-Item -LiteralPath "$suite/full/first/scene.json","$suite/full/first/result.json" -Destination $restored
+.venv/Scripts/python tools/stair_trace_parts.py restore "$suite/full/raw-parts" "$restored/mission.npz"
+.venv/Scripts/python tools/verify_stair_replay.py $restored "$restored/verdict.json" --require-full-endpoint
+.venv/Scripts/python tools/verify_stair_artifacts.py $restored "$suite/full/first/full-trip.mp4" "$restored/video-check.json" --speed 24
+```
+
+닫힌 밸브 보행 진단 두 묶음은 커밋 `e1c37833738ee8bf1ee34da2b19f7016ff3bd305`에 소스와 입력이 함께 있다. 바닥 출발 우회 시험은 BLAS·OpenMP 스레드 환경변수를 비워 두고, 뒷발 순서 변경 시험은 두 값을 모두 1로 고정했다. 각 묶음의 매니페스트에 기록한 환경에서 원시 결과를 비교한다. [바닥 우회 실행법](../evidence/stair-mission-20261121/bypass/floor-route/README.md) · [뒷발 순서 변경 실행법](../evidence/stair-mission-20261121/bypass/swing-order/inputs.json)

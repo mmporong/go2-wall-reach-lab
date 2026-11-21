@@ -413,6 +413,8 @@ def _subtitles(
     ]
     extent = {"approach": "접근 구간", "through-task": "조작 구간 포함", "full": "전체 재생"}
     title = extent.get(manifest.get("extent"), "물리 재생")
+    if start > times[0] or end < times[-1]:
+        title = "구간 발췌"
     for frame, index in enumerate(video_samples(times, start, end, speed)):
         torque = np.abs(mission["torque_nm"][index]).max()
         bending = mission["joint_off_axis_bending_nm"][index].max()

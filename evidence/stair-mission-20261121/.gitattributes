@@ -3,4 +3,5 @@
 *.html -text whitespace=trailing-space,cr-at-eol
 *.csv -text whitespace=trailing-space,cr-at-eol
 *.patch -text -whitespace
+audit/rejudge.py text eol=lf
 mission.npz.[0-9]* -text -diff

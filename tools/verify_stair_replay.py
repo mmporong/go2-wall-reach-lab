@@ -17,6 +17,15 @@ from go2_wall import grasp_motion, mission_verdict, stair_valve
 from go2_wall.statics import torque_limits
 
 
+def recorded_task_duration(motion):
+    if "track_duration_s" in motion:
+        return float(motion["track_duration_s"])
+    # Older reference trajectories rounded the declared end to the 20 ms planning grid.
+    reference_step_s = 0.02
+    declared = float(motion["boundaries_s"]["duration"])
+    return round(declared / reference_step_s) * reference_step_s
+
+
 def file_sha(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -113,7 +122,7 @@ def verify(folder):
         if extent != "approach":
             boundaries = manifest["motion"]["boundaries_s"]
             local_start = start + SHIFT_SECONDS
-            duration = float(boundaries["duration"])
+            duration = recorded_task_duration(manifest["motion"])
 
             def phase(t):
                 if t < start:
