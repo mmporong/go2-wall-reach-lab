@@ -236,7 +236,7 @@ def run(args):
         physics["impratio"] = args.impratio
     load_arrays = {}
     load_observer = StairLoads(model) if args.capture_loads else None
-    step_count = int(track["time"][-1] / args.timestep)
+    step_count = transition.physics_step_count(track["time"][-1], args.timestep)
     observed = 0
 
     def observer(m, d):

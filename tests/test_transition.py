@@ -5,6 +5,12 @@ from go2_wall.robot import LEGS, compile_robot
 from go2_wall.statics import solve_static, torque_limits
 
 
+def test_physics_steps_include_rounded_end_but_never_run_a_partial_step():
+    assert tr.physics_step_count(767.9999999999973, 0.005) == 153600
+    assert tr.physics_step_count(767.999, 0.005) == 153599
+    assert tr.physics_step_count(768, 0.0025) == 307200
+
+
 def start_pose():
     model, data = compile_robot(wall_x=0.75)
     start, sequence = tr.stances(0.75, model.geom_size[model.geom("FL").id][0])
