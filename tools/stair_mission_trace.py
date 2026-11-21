@@ -109,6 +109,81 @@ def measured_walk(geometry, model, ends, log, loads, trace, limits, *, full=Fals
     time = trace["time_s"]
     stages = trace["stage"]
     faults = []
+    n = np.size(time)
+    shapes = {
+        "time_s": (n,),
+        "time": (n,),
+        "base": (n, 7),
+        "feet": (n, 4, 3),
+        "tread_load_n": (n, 4, len(SURFACES)),
+        "robot_torque_requested_nm": (n, 18),
+        "torque_limit_nm": (18,),
+        "pad_normal_force_n": (n, 2),
+    }
+
+    for name, values in {
+        "time_s": time,
+        "tread_load_n": loads,
+        "torque_limit_nm": limits,
+        **{key: log[key] for key in ("base", "feet", "qpos", "qvel", "time")},
+        **{
+            key: trace[key]
+            for key in (
+                "base_track_m",
+                "stance_slip_m",
+                "fell",
+                "qp_attempt",
+                "robot_torque_requested_nm",
+                "unexpected_contact_force_n",
+                "pad_normal_force_n",
+            )
+        },
+    }.items():
+        values = np.asarray(values)
+        if name in ("qpos", "qvel"):
+            valid_shape = (
+                values.ndim == 2
+                and values.shape[0] == n
+                and values.shape[1] >= (7 if name == "qpos" else 6)
+            )
+        else:
+            valid_shape = values.shape == shapes.get(name, (n,))
+        if not n or not valid_shape:
+            faults.append(
+                dict(
+                    stage="input",
+                    time_s=None,
+                    metric="shape_" + name,
+                    measured=list(values.shape),
+                    limit="per-sample array with expected dimensions",
+                )
+            )
+            continue
+        invalid = np.argwhere(~np.isfinite(values))
+        if invalid.size:
+            i = int(invalid[0, 0]) if name != "torque_limit_nm" else 0
+            stamp = (
+                float(time[i])
+                if np.ndim(time) == 1 and i < len(time) and np.isfinite(time[i])
+                else None
+            )
+            faults.append(
+                dict(
+                    stage="input",
+                    time_s=stamp,
+                    metric="nonfinite_" + name,
+                    measured=str(values[tuple(invalid[0])]),
+                    limit="finite",
+                )
+            )
+    if faults:
+        faults.sort(key=lambda f: (f["time_s"] is None, f["time_s"] or 0.0))
+        return {
+            "landings_evaluated": 0,
+            "verified": False,
+            "first_failure": faults[0],
+            "failures": faults,
+        }
 
     def first(metric, values, mask, limit):
         indices = np.flatnonzero(mask)

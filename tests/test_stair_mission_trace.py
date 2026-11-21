@@ -28,7 +28,7 @@ def test_walk_uses_first_failed_expected_support_with_physical_time(monkeypatch)
         "qpos": qpos,
         "qvel": np.zeros((n, 26)),
         "feet": np.zeros((n, 4, 3)),
-        "base": qpos[:, :7],
+        "base": qpos[:, :7].copy(),
     }
     loads = np.zeros((n, 4, 12))
     loads[:, :, 0] = 20
@@ -58,3 +58,14 @@ def test_walk_uses_first_failed_expected_support_with_physical_time(monkeypatch)
         "landing_count",
         "return_floor_support_n",
     }
+    for key, values in (
+        ("qpos", qpos),
+        ("qvel", log["qvel"]),
+        ("robot_torque_requested_nm", trace["robot_torque_requested_nm"]),
+    ):
+        saved = values[4, 3]
+        values[4, 3] = np.nan
+        bad = measured_walk(*args, full=True)
+        assert not bad["verified"] and bad["first_failure"]["metric"] == "nonfinite_" + key
+        assert bad["first_failure"]["time_s"] == time[4]
+        values[4, 3] = saved

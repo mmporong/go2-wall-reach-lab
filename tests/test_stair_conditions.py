@@ -228,3 +228,16 @@ def test_discovery_ignores_unrecognized_json(tmp_path):
     assert conditions.discover_artifacts([tmp_path]) == sorted(
         [result.resolve(), failure.resolve()]
     )
+
+
+def test_planning_failure_cannot_be_assigned_to_a_grip_sensitivity(tmp_path):
+    failed = _write(
+        tmp_path / "geometry.failure.json", {"outcome": "planning_failed", "slope_deg": 50}
+    )
+    with pytest.raises(ValueError, match="geometry planning failure"):
+        conditions.aggregate(
+            _protocol(),
+            [failed],
+            relative_to=tmp_path,
+            assigned_ids={failed: "sensitivity_lever_m_0_1"},
+        )

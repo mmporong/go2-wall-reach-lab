@@ -163,6 +163,8 @@ def observed_settings(protocol, row, path, payload):
     for key, value in row["changes"].items():
         target[aliases.get(key, key)] = "lims-ex" if key == "arm_limits" else value
     if path.name.endswith(".failure.json"):
+        if set(row["changes"]) - {"slope_deg", "rise_m"}:
+            raise ValueError(f"A geometry planning failure cannot certify {row['id']}")
         target = {k: v for k, v in target.items() if k in ("slope_deg", "rise_m")}
         settings = payload
         hashes = {}
@@ -349,7 +351,6 @@ def _write_png_rgb(path: Path, pixels: Any) -> None:
 
 def render_planning_snapshot(failure_path: Path, output: Path) -> None:
     """Render the saved planning pose in its RBQ stair geometry, without simulation."""
-    import mujoco
     import numpy as np
 
     from go2_wall import stairs
@@ -365,6 +366,29 @@ def render_planning_snapshot(failure_path: Path, output: Path) -> None:
     if qpos.size != model.nq:
         raise ValueError(f"planning_qpos has {qpos.size} values; RBQ scene requires {model.nq}")
     data.qpos[:] = qpos
+    _render_pose(model, data, output)
+
+
+def render_physical_snapshot(result_path, failure_time, output):
+    import numpy as np
+    from render_stair_mission import build_model
+
+    scene = json.loads(result_path.with_name("scene.json").read_bytes())
+    model, data = build_model(scene)
+    with np.load(result_path.with_name("mission.npz"), allow_pickle=False) as arrays:
+        times = arrays["time_s"]
+        index = max(0, min(len(times) - 1, int(np.searchsorted(times, failure_time)) - 1))
+        data.qpos[:] = arrays["qpos"][index]
+        data.qvel[:] = arrays["qvel"][index]
+        recorded_time = float(times[index])
+    _render_pose(model, data, output)
+    return {"raw_index": index, "time_s": recorded_time}
+
+
+def _render_pose(model, data, output):
+    import mujoco
+    import numpy as np
+
     mujoco.mj_forward(model, data)
 
     width, height = 1280, 720
@@ -375,7 +399,7 @@ def render_planning_snapshot(failure_path: Path, output: Path) -> None:
     model.vis.global_.offwidth, model.vis.global_.offheight = width, height
     model.vis.headlight.ambient[:] = [0.55, 0.55, 0.55]
     camera = mujoco.MjvCamera()
-    camera.lookat[:] = qpos[:3] + np.array([0.12, 0.0, 0.0])
+    camera.lookat[:] = data.qpos[:3] + np.array([0.12, 0.0, 0.0])
     camera.distance, camera.azimuth, camera.elevation = 2.1, 125, -18
     with mujoco.Renderer(model, height, width) as renderer:
         renderer.update_scene(data, camera)
@@ -396,7 +420,9 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--relative-to", type=Path, default=Path.cwd())
     parser.add_argument(
-        "--snapshot-dir", type=Path, help="render planning failures from saved planning_qpos"
+        "--snapshot-dir",
+        type=Path,
+        help="render failed planned poses or the last physical sample before failure",
     )
     args = parser.parse_args()
     assignments = [run_assignment(value) for value in args.run]
@@ -413,9 +439,6 @@ def main() -> None:
         assigned_ids=assigned_ids,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
-        json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8"
-    )
     if args.snapshot_dir:
         by_path = {
             path.resolve(): payload
@@ -424,12 +447,32 @@ def main() -> None:
             )
         }
         for row in report["conditions"]:
-            if row["outcome"] != "planning_failed" or not row["evidence_path"]:
+            if (
+                row["outcome"] not in ("planning_failed", "physical_failed")
+                or not row["evidence_path"]
+            ):
                 continue
             source = (args.relative_to / row["evidence_path"]).resolve()
-            if "planning_qpos" not in by_path[source].get("first_failure", {}):
-                continue
-            render_planning_snapshot(source, args.snapshot_dir / f"{row['id']}.png")
+            png = args.snapshot_dir / f"{row['id']}.png"
+            if row["outcome"] == "planning_failed" and "planning_qpos" in by_path[source].get(
+                "first_failure", {}
+            ):
+                render_planning_snapshot(source, png)
+                row["snapshot"] = {"type": "planned pose", "time_s": row["first_failure"]["time_s"]}
+            elif (
+                row["outcome"] == "physical_failed"
+                and (row.get("first_failure") or {}).get("time_s") is not None
+            ):
+                row["snapshot"] = render_physical_snapshot(
+                    source, row["first_failure"]["time_s"], png
+                )
+            if "snapshot" in row:
+                row["snapshot"]["path"] = (
+                    png.resolve().relative_to(args.relative_to.resolve()).as_posix()
+                )
+    args.output.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8"
+    )
     print(json.dumps(report["counts"], ensure_ascii=False))
 
 
