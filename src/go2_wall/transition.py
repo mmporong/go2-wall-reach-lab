@@ -792,6 +792,13 @@ def _feedback_wrench(model, data, track, i, planned) -> np.ndarray:
     return wrench
 
 
+def physics_step_count(duration_s: float, timestep_s: float) -> int:
+    """Count whole steps, including an endpoint rounded down by trajectory summation."""
+    ratio = duration_s / timestep_s
+    nearest = round(ratio)
+    return nearest if abs(ratio - nearest) <= 1e-8 else int(ratio)
+
+
 def execute(
     track: dict,
     wall_x: float | None,
@@ -878,7 +885,7 @@ def execute(
     allowed = set(feet_ids)
     world = set(world_geoms(model))
     times = track["time"]
-    steps = int(times[-1] / model.opt.timestep)
+    steps = physics_step_count(times[-1], model.opt.timestep)
     feed = track["torque"][0].copy()
     swing_target = track["target"][0].copy()
     swing_speed = np.zeros(18)
