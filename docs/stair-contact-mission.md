@@ -20,6 +20,8 @@
 
 추적 오차가 컸던 상승·하강 구간에서 몸통과 관절의 경로를 고친 뒤 모터 명령을 다시 감속했다. 최신 입력에는 53,020개 자세가 있다. 바뀐 44,324개 표본에서 정적 지지력을 다시 풀었고, 물리 재생에 쓰는 5ms 보간까지 포함해 192,594개 시각의 자세를 검사했다. 닫힌 레버까지의 최소 거리는 6.956mm, 발 위치의 최대 오차는 1.958mm, 비허용 표면의 관통은 0mm였다. 바닥에서 작업 자세에 이르는 89.6초와 156회 착지 일정의 발·발판 조합은 보존했다. [보행 입력과 속도](../evidence/stair-corridor-20261121/tracked/inputs.json) · [정역학](../evidence/stair-corridor-20261121/tracked/geometry.json) · [5ms 보간 검사](../evidence/stair-corridor-20261121/tracked/motor-geometry.json)
 
+같은 경로에서 닫힌 밸브 옆 상승과 하강을 해당 구간의 첫 자세에서 각각 시작했다. 208.895초 상승에서는 19개 중 6개 착지에서 예정한 지지 하중을 충족했고 도중에 넘어졌다. 225.170초 하강에서는 21개 착지 모두 지지했고 밸브는 90°를 유지했다. 비허용 접촉과 구동기 포화는 없었지만, 왼쪽 뒷발 미끄러짐이 18.303mm에 이르렀고 지지력 계산도 9회 실패했다. 두 시험 모두 1ms로 물리를 계산하고 10ms마다 자세·발판별 하중을 저장했다. [상승과 하강의 구간별 판정](../evidence/stair-corridor-20261121/tracked/segments/summary.json) · [구간 재생 코드](../evidence/stair-corridor-20261121/tracked/segments/replay.py)
+
 아래 명령은 50°의 최신 입력에서 발 목표와 참조 시각을 재구성하고, 원래 계단 제어기의 마찰 여유와 토크 한계로 하중을 다시 계산한다. 마지막 명령은 60°의 원래 경로와 수정 경로에서 각각 처음 한계를 넘긴 표본을 재현한다.
 
 ```powershell
@@ -28,6 +30,10 @@ $report = Join-Path $env:TEMP ("stair-corridor-" + [guid]::NewGuid() + ".json")
 .venv/Scripts/python tools/check_stair_corridor.py evidence/stair-corridor-20261121/tracked/walk50.npz $report --motor-ticks --check-statics
 .venv/Scripts/python evidence/stair-corridor-20261121/ship60/replay.py
 ```
+
+현재 제어기의 1N·m 대조는 1ms 물리 간격으로 각각 24.250초를 재생했다. 손을 닫은 시행은 양패드 접촉을 0.395초 유지하고 부하 구간에서 21.922° 회전했다. 축 방향 미끄러짐은 0.015mm였다. 손을 연 시행에서는 양패드 파지 시간이 0초이고 부하 구간 최대 각도는 7.199°였다. 두 원시 기록과 해당 제어 소스 해시는 함께 보관했다. [저부하와 열린 손 대조](../evidence/stair-corridor-20261121/tracked/low-control/results.json)
+
+10N·m에서 팔의 접근·회수와 몸통 전환을 합쳐 2.5초 줄이면 왼쪽 뒷발의 누적 미끄러짐은 13.312mm에서 12.736mm로 줄었다. 같은 시행은 유지 시작각이 89.7492°로 하한을 벗어났다. 시간을 5초 줄인 시행에서는 미끄러짐이 12.068mm였고, 왼쪽 앞다리 허벅지가 발판에 닿아 217.97N이 걸렸다. 원래 접근 시간, 변경한 시간표, 뒷발을 다시 디딘 시험을 각각의 실제 결과와 함께 보관했다. [시간표와 지지 조건별 재생 결과](../evidence/stair-corridor-20261121/tracked/approach-comparison.json)
 
 ## 768초 기준 임무와 하중
 

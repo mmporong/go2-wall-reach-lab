@@ -2,6 +2,8 @@
 
 ## 지금 위치
 
+- 닫힌 밸브 옆 하강 구간은 225.170초 동안 21회 착지가 모두 지지됐고 밸브각은 90°였다. 왼쪽 뒷발 누적 미끄러짐 18.303mm와 지지력 계산 실패 9회로 보행은 미달했다. 같은 초기 자세에서 두 번 재생한 하강 원시 파일이 일치했다. 상승 구간에서는 6/19회 착지와 전복이 관측됐다. [구간별 근거와 재생 코드](evidence/stair-corridor-20261121/tracked/segments/summary.json)
+
 - 측면 보행 경로 53,020개 자세를 고정했다. 44,324개 변경 자세의 정역학과 5ms 모터 시각 192,594곳을 검사했다. 닫힌 레버 최소 거리 6.956mm, 발 위치 최대 오차 1.958mm였다. 첫 측면 경로를 적용한 대조에서는 22/156회 착지 지지와 162.093초 전복을 확인했다. [새 경로와 속도](evidence/stair-corridor-20261121/tracked/inputs.json) · [대조군 원시 재판정](evidence/stair-corridor-20261121/ablations/lateral-only/raw-check.json)
 
 - 50° 계단 바닥에서 시작한 129.750초 시험에서 10N·m 밸브의 양패드 회전, 5초 유지, 해제가 모두 통과했다. 유지 중 89.757~90.068°, 최대 발 이동 4.937mm, 몸통 이동 4.901mm였다. 같은 기록에서 왼쪽 뒷발의 누적 미끄러짐은 111.768초에 10mm를 넘어 보행은 미달했다. [조작과 보행 재판정](evidence/stair-corridor-20261121/floor-valve/raw-check.json) · [원시 34개 배열 대조](evidence/stair-corridor-20261121/floor-valve/same-source.json)

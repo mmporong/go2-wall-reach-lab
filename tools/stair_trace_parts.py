@@ -8,8 +8,37 @@ import zipfile
 from pathlib import Path
 
 import numpy as np
+from compare_stair_replays import LOAD_CHANNELS
 
 PART_SIZE = 48 * 1024 * 1024
+
+
+def copy_npy_member(source, destination):
+    """Copy one NPY stream using NumPy's header and 16 MiB array write boundaries."""
+    version = np.lib.format.read_magic(source)
+    if version == (1, 0):
+        shape, _, dtype = np.lib.format.read_array_header_1_0(source)
+    elif version == (2, 0):
+        shape, _, dtype = np.lib.format.read_array_header_2_0(source)
+    else:
+        raise ValueError(f"Unsupported NPY format version {version}")
+    if dtype.hasobject:
+        raise ValueError("Object dtypes cannot be restored without loading")
+    header_bytes = source.tell()
+    source.seek(0)
+    destination.write(source.read(header_bytes))
+    expected = int(np.prod(shape, dtype=np.int64)) * dtype.itemsize
+    chunk_items = max(16 * 1024**2 // max(dtype.itemsize, 1), 1)
+    chunk_bytes = chunk_items * dtype.itemsize
+    copied = 0
+    while copied < expected:
+        data = source.read(min(chunk_bytes, expected - copied))
+        if not data:
+            raise ValueError("Truncated NPY member in source recording")
+        destination.write(data)
+        copied += len(data)
+    if source.read(1):
+        raise ValueError("NPY member contains trailing data")
 
 
 def pack(source, directory, part_size=PART_SIZE):
@@ -102,6 +131,63 @@ def restore_prefix(source, destination, samples, expected_sha256):
                 raise
 
 
+def restore_without_loads(source, destination, expected_sha256):
+    """Remove the complete structural-load sensor group and verify the original lean recording."""
+    try:
+        bytes.fromhex(expected_sha256)
+    except ValueError as error:
+        raise ValueError("Expected SHA-256 must be hexadecimal") from error
+    if len(expected_sha256) != 64:
+        raise ValueError("Expected SHA-256 must contain 64 hexadecimal characters")
+    if destination.exists():
+        raise FileExistsError(f"Output already exists at {destination}")
+
+    with zipfile.ZipFile(source, "r") as recorded:
+        members = recorded.infolist()
+        names = [member.filename for member in members]
+        if len(set(names)) != len(names) or any(not name.endswith(".npy") for name in names):
+            raise ValueError("Source is not a canonical NPZ recording")
+        channels = {name.removesuffix(".npy") for name in names}
+        missing = LOAD_CHANNELS - channels
+        if missing:
+            raise ValueError(f"Source is missing load channels: {sorted(missing)}")
+        retained = [
+            member
+            for member in members
+            if member.filename.removesuffix(".npy") not in LOAD_CHANNELS
+        ]
+        if not retained:
+            raise ValueError("Removing load channels would leave an empty recording")
+
+        with destination.open("x+b") as output:
+            try:
+                with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as lean:
+                    for member in retained:
+                        info = copy.copy(member)
+                        with (
+                            recorded.open(member, "r") as source_member,
+                            lean.open(info, "w", force_zip64=True) as destination_member,
+                        ):
+                            copy_npy_member(source_member, destination_member)
+                output.seek(0)
+                actual = hashlib.file_digest(output, "sha256").hexdigest()
+                if actual != expected_sha256.lower():
+                    raise ValueError(
+                        "Recording without load channels differs from its independent original"
+                    )
+            except BaseException:
+                output.close()
+                destination.unlink()
+                raise
+    return {
+        "source": source,
+        "destination": destination,
+        "removed_channels": sorted(LOAD_CHANNELS),
+        "sha256": actual,
+        "verified_against_independent_original": True,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
@@ -116,10 +202,25 @@ def main():
     prefix.add_argument("destination", type=Path)
     prefix.add_argument("--samples", type=int, required=True)
     prefix.add_argument("--sha256", required=True, help="digest of the original short recording")
+    lean = sub.add_parser("restore-without-loads")
+    lean.add_argument(
+        "source", type=Path, help="recording that contains all structural load channels"
+    )
+    lean.add_argument("destination", type=Path)
+    lean.add_argument(
+        "--sha256", required=True, help="digest of the independently recorded lean NPZ"
+    )
     args = parser.parse_args()
     if args.action == "restore-prefix":
         restore_prefix(args.source, args.destination, args.samples, args.sha256)
         print(f"{args.samples} samples, SHA-256 {args.sha256}")
+        return
+    if args.action == "restore-without-loads":
+        result = restore_without_loads(args.source, args.destination, args.sha256)
+        print(
+            f"removed {len(result['removed_channels'])} load channels, "
+            f"matches independently recorded SHA-256 {result['sha256']}"
+        )
         return
     if args.action == "pack":
         result = pack(args.source, args.directory)
