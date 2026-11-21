@@ -71,6 +71,7 @@ def run(
     slide_loss_n: float,
     open_hand_control: bool = False,
 ) -> dict:
+    version_at_start = source_sha256_lf()
     saved = {**study["candidates"][candidate], "resistance_nm": resistance_nm}
     model, data = stair_valve.build_grasp_scene(
         study["slope_deg"],
@@ -169,7 +170,9 @@ def run(
         "open_hand_falsification" if open_hand_control else "closed_loop_two_pad_grasp"
     )
     metadata["actuation_period_s"] = TIMESTEP_S
-    metadata["source_sha256_lf"] = source_sha256_lf()
+    if source_sha256_lf() != version_at_start:
+        raise ValueError("Replay sources changed during the trial")
+    metadata["source_sha256_lf"] = version_at_start
     return {
         "candidate": candidate,
         "target_deg": target_deg,

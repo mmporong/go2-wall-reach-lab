@@ -192,6 +192,14 @@ def verify(folder):
             if fingerprints:
                 comparisons["valve_failures"] = valve["failures"] == official["valve"]["failures"]
         if extent == "full":
+            planned_end = float(extended[-1][0])
+            report["last_landing_coverage"] = {
+                "planned_end_s": planned_end,
+                "last_physical_sample_s": float(time[-1]),
+                "scheduled_landings": len(extended),
+                "evaluated_landings": report.get("walking", {}).get("landings_evaluated"),
+                "endpoint_recorded": bool(abs(time[-1] - planned_end) <= 1e-7),
+            }
             n1 = evaluate_sequence(
                 geo, segments, extended, model, official["metrics"], log, round_trip=True
             )
@@ -229,12 +237,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--require-full-endpoint", action="store_true")
     args = parser.parse_args()
     summary = verify(args.folder)
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(summary, stream, indent=2, allow_nan=False)
         stream.write("\n")
     print(f"{summary['physics_steps']} raw steps, verdict comparison: {summary['reproduced']}")
+    if args.require_full_endpoint:
+        coverage = summary.get("last_landing_coverage", {})
+        if not coverage.get("endpoint_recorded") or (
+            coverage["evaluated_landings"] != coverage["scheduled_landings"]
+        ):
+            raise SystemExit("The replay does not cover the last scheduled landing")
     if summary["reproduced"] is False:
         raise SystemExit(1)
 

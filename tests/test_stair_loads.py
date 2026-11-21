@@ -98,7 +98,7 @@ def test_render_summary_uses_exact_peak_samples_and_window(monkeypatch):
         "pad_closing_torque_nm": np.zeros(count),
         "pad_normal_force_n": np.zeros((count, 2)),
     }
-    mission["torque_nm"][1, 2] = 20.0
+    mission["torque_nm"][1, 2] = -20.0
     mission["joint_off_axis_bending_nm"][2, 3] = 7.0
     mission["rb1_mount_wrench_world"][1, 0] = 9.0
     mission["foot_surface_force_world_n"][2, 1, 4, 2] = 11.0
@@ -107,6 +107,7 @@ def test_render_summary_uses_exact_peak_samples_and_window(monkeypatch):
     summary = render.peak_summary(manifest, mission)
 
     assert summary["mount_reference"].startswith("RB1_Base origin")
+    assert summary["metrics"]["joint_torque_nm"]["value"] == 20.0
     assert summary["metrics"]["joint_torque_ratio"]["sample_index"] == 1
     assert summary["metrics"]["joint_torque_ratio"]["item"] == JOINT_NAMES[2]
     assert summary["metrics"]["foot_surface_force_n"]["item"] == (

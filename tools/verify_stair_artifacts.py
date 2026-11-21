@@ -1,4 +1,4 @@
-"""Cross-check three displayed peaks and every video subtitle against raw physics samples."""
+"""Cross-check measured load peaks and every video timestamp against raw physics samples."""
 
 import argparse
 import csv
@@ -65,14 +65,17 @@ def verify(run_dir, video, speed, start=None):
             raise ValueError(f"Caption differs from frame time by {np.max(frame_error)} s")
         limits = np.asarray(manifest.get("joint_limits_nm", torque_limits("rb1")))
         forces = np.linalg.norm(data["foot_surface_force_world_n"][mask], axis=-1)
+        torque = np.abs(data["torque_nm"][mask])
         arrays = {
-            "joint_torque_ratio": (np.abs(data["torque_nm"][mask]) / limits, JOINT_NAMES),
+            "joint_torque_ratio": (torque / limits, JOINT_NAMES),
             "foot_surface_force_n": (
                 forces.reshape(len(indices), -1),
                 [f"{foot}/{surface}" for foot in FOOT_NAMES for surface in SURFACE_NAMES],
             ),
             "pad_closing_torque_nm": (np.abs(data["pad_closing_torque_nm"][mask, None]), None),
         }
+        if "joint_torque_nm" in peaks["metrics"]:
+            arrays["joint_torque_nm"] = (torque, JOINT_NAMES)
         checks = {}
         for name, (values, items) in arrays.items():
             sample, column = np.unravel_index(np.argmax(values), values.shape)
@@ -103,6 +106,10 @@ def verify(run_dir, video, speed, start=None):
             ),
             "pad_closing_torque_nm": ("pad_closing_torque", "pads"),
         }
+        if "joint_torque_nm" in checks:
+            sensors["joint_torque_nm"] = (
+                "joint_torque", peaks["metrics"]["joint_torque_nm"]["item"]
+            )
         for name, sensor in sensors.items():
             row = rows[sensor]
             if (
@@ -140,7 +147,7 @@ def main():
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(result, stream, indent=2, allow_nan=False)
         stream.write("\n")
-    print(f"{result['frame_count']} frames and three independent raw peaks verified")
+    print(f"{result['frame_count']} frames and {len(result['peaks'])} raw peaks verified")
 
 
 if __name__ == "__main__":

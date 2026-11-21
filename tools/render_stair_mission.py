@@ -156,6 +156,7 @@ def peak_summary(manifest: dict, mission: dict[str, np.ndarray]) -> dict:
     ]
     mount = mission["rb1_mount_wrench_world"]
     metrics = {
+        "joint_torque_nm": _peak(times, stages, np.abs(mission["torque_nm"]), JOINT_NAMES),
         "joint_torque_ratio": _peak(times, stages, ratio, JOINT_NAMES),
         "joint_off_axis_bending_nm": _peak(
             times, stages, mission["joint_off_axis_bending_nm"], JOINT_NAMES
@@ -281,6 +282,7 @@ def heatmap_page(manifest: dict, mission: dict[str, np.ndarray]) -> str:
         pad_labels.append("접선 합력 절댓값")
     stages = stage_labels(mission["stage"], manifest)
     sections = [
+        _heat_table("관절 토크 절댓값", times, np.abs(mission["torque_nm"]), JOINT_NAMES, " N·m"),
         _heat_table("관절 토크 비율", times, ratio, JOINT_NAMES, ""),
         _heat_table("관절 반력", times, mission["joint_reaction_n"], JOINT_NAMES, " N"),
         _heat_table(
@@ -412,6 +414,7 @@ def _subtitles(
     extent = {"approach": "접근 구간", "through-task": "조작 구간 포함", "full": "전체 재생"}
     title = extent.get(manifest.get("extent"), "물리 재생")
     for frame, index in enumerate(video_samples(times, start, end, speed)):
+        torque = np.abs(mission["torque_nm"][index]).max()
         bending = mission["joint_off_axis_bending_nm"][index].max()
         hinge = mission["hinge_friction_torque_nm"][index]
         pad = mission["pad_closing_torque_nm"][index]
@@ -420,7 +423,8 @@ def _subtitles(
         text = (
             f"{title} {end - start:.1f}초 · {speed:g}× 재생 · {stage} "
             f"· 원시각 {times[index]:.3f}s\\N"
-            f"관절 {ratio[index].max() * 100:.1f}%  비축 굽힘 {bending:.1f}N·m\\N"
+            f"최대 축 토크 {torque:.1f}N·m  최대 한계 사용률 {ratio[index].max() * 100:.1f}%\\N"
+            f"최대 비축 굽힘 {bending:.1f}N·m\\N"
             f"발판 반력 {foot[index]:.1f}N  밸브 {mission['valve_angle_deg'][index]:.2f}°\\N"
             f"힌지 {hinge:.2f}N·m  패드 {pad:.2f}N·m\\N"
             f"패드 법선력  위 {upper:.1f}N  아래 {lower:.1f}N"
