@@ -42,7 +42,7 @@
 | T1 계단 등반 학습 | 진행 | `train/rbq_rb1_stairs.py`(`RBQ10RB1-Stairs`): 레인보우 공식 모델, RB1은 계단용 접는 자세로 고정, 레인보우 rbq10_trot 정책의 PD 게인·기본 자세. 1판(4,000회)은 모든 지형에서 0.06m/s로 서 있기만 함. 같은 로봇이 평지에서는 걸음(0.6m/s 명령에 0.56m/s). 2~5판에서 원인 넷을 고쳐 5판 5,000회 정책이 0.6m/s 직진 명령에서 닫힌 계단 13cm 오르막 82%·1.38m 상승, 열린 계단 11cm 오르막 92%·1.03m 상승, 내리막은 9cm까지(11cm부터 계단 앞에서 멈춤). 6판(열린 계단 아래 바닥)·7판(정체 벌점) 뒤 9,000회 정책은 닫힌 계단 13cm 오르막 98%·1.42m 상승, 15cm 74%·1.41m 상승, 11cm 내리막 두 종류 모두 내려감, 열린 계단 11cm 오르막 96%. 13cm 이상 내리막은 여전히 멈춤. 실패 장면 `evidence/t1-train/failures/`. 평가 `train/eval_stairs.py`, 장면 `train/snapshot_stairs.py`, 근거 `evidence/t1-train/`. 7판 CPU 교차 평가 `docs/stair-policy-sim2sim.md` |
 | T2 밸브 조작력 | 완료 | `docs/valve-capacity.md`. 90° 원호 판정(0.12m, 83.3N): Go2+D1 0/96, Go2+Z1 0/96, **RBQ-10+RB1 50° 74/96·60° 37/96**(최대 201N), 팔 토크를 LIMS-EX 값으로 낮춰도 73/96·46/96 |
 | T3 밸브 조작 | 완료 | 50°·19cm 목표 형상에서 물리 90° 조작과 M1 검증. [밸브 실측](docs/stair-valve-50deg.md) |
-| T4 | 진행 | 60°·190mm는 13.60초에 몸통과 3단이 0.684mm 겹쳤다. 50°·165mm와 200mm에서는 발 역기구학 오차가 각각 2.21mm와 6.97mm로 허용치 2mm를 넘었다. 세 결과는 경로 생성 단계에서 측정했다. [조건별 수치와 계획 자세](evidence/stair-mission-20261121/conditions/v2/planner-results.json) |
+| T4 조건 평가 | 고정 제어기 17조건 평가 완료 | 60°·190mm를 포함한 세 형상이 보행 계획 단계에서 실패했다. 나머지 14조건은 바닥 출발 물리 재생에서 필수 조건을 위반했다. 미측정 0건. [변수별 수치와 재현 명령](docs/stair-contact-mission.md) · [첫 실패 장면 17개](evidence/stair-mission-20261121/conditions/physical-b/condition-results.json) |
 | T5 | 접근 구간 검증 | 바닥에서 작업 자세까지 89.6초 동안 17,920스텝을 기록했다. 왼쪽 뒷발 바닥 반력은 35.205초에 559.29N, 같은 다리 종아리 토크 비율은 86.835초에 54.30%였다. 영상 280프레임의 시각 오차는 최대 5ms였다. [원시 대조](evidence/stair-mission-20261121/floor-approach/approach-sync.verify.json) · [영상](evidence/stair-mission-20261121/floor-approach/approach-sync.mp4) |
 
 ## 남은 개선

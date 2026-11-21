@@ -1,6 +1,7 @@
 """Cross-check three displayed peaks and every video subtitle against raw physics samples."""
 
 import argparse
+import csv
 import hashlib
 import json
 import re
@@ -87,6 +88,32 @@ def verify(run_dir, video, speed, start=None):
                 raise ValueError(f"Raw sensor name does not match {name}")
             checks[name] = {"value": value, "time_s": time_s, "raw_index": int(indices[sample])}
     files = [raw, video, video.with_suffix(".ass"), video.with_suffix(".peaks.json")]
+    load_table = video.with_suffix(".loads.csv")
+    if load_table.exists():
+        with load_table.open(encoding="utf-8", newline="") as stream:
+            rows = {(r["quantity"], r["component"]): r for r in csv.DictReader(stream)}
+        sensors = {
+            "joint_torque_ratio": (
+                "joint_torque_ratio",
+                peaks["metrics"]["joint_torque_ratio"]["item"],
+            ),
+            "foot_surface_force_n": (
+                "foot_surface_reaction",
+                peaks["metrics"]["foot_surface_force_n"]["item"],
+            ),
+            "pad_closing_torque_nm": ("pad_closing_torque", "pads"),
+        }
+        for name, sensor in sensors.items():
+            row = rows[sensor]
+            if (
+                abs(float(row["value_at_absolute_peak"])) != checks[name]["value"]
+                or float(row["time_s"]) != checks[name]["time_s"]
+            ):
+                raise ValueError(f"Load table disagrees with raw peak for {sensor}")
+        files.append(load_table)
+    heatmap = video.with_suffix(".heatmap.html")
+    if heatmap.exists():
+        files.append(heatmap)
     return {
         "scope": manifest["extent"],
         "verified": True,

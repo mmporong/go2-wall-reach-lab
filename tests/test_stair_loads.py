@@ -118,6 +118,19 @@ def test_render_summary_uses_exact_peak_samples_and_window(monkeypatch):
     page = render.heatmap_page(manifest, mission)
     assert "RB1_Base" in page
     assert "관절 토크 비율" in page
+    mission["rb1_mount_wrench_world"][2, 4] = -11.0
+    peaks = {
+        (metric, name): (value, t, stage)
+        for metric, name, unit, value, t, stage in render.load_rows(manifest, mission)
+    }
+    assert peaks["mount_moment", "moment_y_nm"] == (-11.0, 1.0, "operate")
+    assert peaks["foot_surface_reaction", f"{FOOT_NAMES[1]}/{SURFACE_NAMES[4]}"] == (
+        11.0,
+        1.0,
+        "operate",
+    )
+    _, binned = render._binned(mission["time_s"], mission["joint_off_axis_bending_nm"])
+    assert binned[3, -1] == 7.0
 
 
 def test_render_numeric_stage_requires_manifest_names(monkeypatch):
