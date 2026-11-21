@@ -2,6 +2,25 @@ import numpy as np
 import pytest
 
 
+def test_corridor_requires_the_prescribed_tip_force_at_interpolated_times(monkeypatch):
+    monkeypatch.syspath_prepend("tools")
+    from check_stair_corridor import check_tip_forces
+
+    forces = np.array([[0.0, 0.0, 0.0], [1.0, 2.0, -4.0]])
+    left, right = np.array([0, 0, 1]), np.array([1, 1, 1])
+    weight = np.array([0.0, 0.25, 0.0])
+    prescribed = np.array([[0.0, 0.0, 0.0], [0.25, 0.5, -1.0], [1.0, 2.0, -4.0]])
+    check_tip_forces(prescribed, forces, left, right, weight)
+
+    no_load = np.zeros_like(forces)
+    site_position_in_force_field = np.zeros_like(prescribed)
+    site_position_in_force_field[1] = [0.63, 0.11, 1.36]
+    with pytest.raises(ValueError, match="prescribed tip force"):
+        check_tip_forces(site_position_in_force_field, no_load, left, right, weight)
+    with pytest.raises(ValueError, match="prescribed tip force"):
+        check_tip_forces(prescribed[:, :1], forces, left, right, weight)
+
+
 def test_scheduled_landings_use_forward_plan_and_verify_archive(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend("tools")
     from stair_mission_reference import (

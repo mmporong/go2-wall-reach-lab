@@ -21,11 +21,18 @@ from go2_wall.statics import joint_names, solve_static, torque_limits
 BASELINE = ROOT / "evidence/stair-mission-20261121/full/walk50.npz"
 
 
+def check_tip_forces(recorded, nominal, left, right, weight):
+    """Keep the controller's assumed tip force tied to the prescribed walking route."""
+    expected = nominal[left] + weight[:, None] * (nominal[right] - nominal[left])
+    if recorded.shape != expected.shape or not np.allclose(recorded, expected, atol=1e-12, rtol=0):
+        raise ValueError("Walking reference changes the prescribed tip force")
+
+
 def check_statics(path: Path, nominal_path: Path) -> dict:
     """Re-solve the stored support phases with the stair planner's friction reserve."""
     with np.load(path, allow_pickle=False) as candidate, np.load(nominal_path) as nominal:
         poses = candidate["qpos"]
-        flags, caps = candidate["stance"], candidate["cap"]
+        flags, caps, tip = candidate["stance"], candidate["cap"], candidate["tip"]
         left, _, _, knot = reference_samples(candidate["reference_time"], nominal["time"])
         changed = np.flatnonzero(~knot | np.any(poses != nominal["qpos"][left], axis=1))
     previous_arm = stairs.ARM
@@ -46,7 +53,9 @@ def check_statics(path: Path, nominal_path: Path) -> dict:
             for leg, value in zip(LEGS, caps[i], strict=True)
             if np.isfinite(value)
         }
-        solution = solve_static(model, data, contacts, limits, max_normal=cap, smooth=True)
+        solution = solve_static(
+            model, data, contacts, limits, tip_force=tip[i], max_normal=cap, smooth=True
+        )
         if solution is None:
             failures.append(int(i))
         else:
@@ -105,6 +114,7 @@ def check(walk_path: Path, nominal_path: Path = BASELINE, *, motor_ticks: bool =
             raise ValueError("Walking plan does not contain the complete nominal route")
         grid = nominal["time"]
         left, right, weight, knot = reference_samples(parent_times, grid)
+        check_tip_forces(saved["tip"], nominal["tip"], left, right, weight)
         if poses.shape != (len(times), parent_poses.shape[1]) or not np.all(np.isfinite(poses)):
             raise ValueError("Walking pose shape or values differ from the robot contract")
         if not np.array_equal(saved["target"], poses[:, motor_positions]):

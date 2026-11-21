@@ -2,6 +2,10 @@
 
 ## 지금 위치
 
+- 50° 경로 두 곳에 모터 자세 122개를 추가했다. 손끝 가정 하중을 전 구간 0N으로 고정하고 5ms 명령 188,199개를 검사한 결과, 닫힌 레버와의 최소 간격은 0.125mm, 최대 발 위치 오차는 1.980mm였다. 변경 자세 42,254개의 정적 지지가 가능했다. [입력과 수정 내역](evidence/stair-corridor-20261121/local-repair/inputs.json) · [모터 시각별 검사](evidence/stair-corridor-20261121/local-repair/motor-geometry.json)
+
+- 보행 참조 53,020개 자세와 같은 제어 코드를 고정해 17개 조건을 비교했다. 기준 10N·m를 포함해 6개 물리 조건에서 밸브 잠금·5초 유지·해제가 통과했다. 14개 물리 조건 모두 작업 직후까지 보행 기준을 위반했고, 3개 형상은 경로 생성 단계에서 멈췄다. [조건별 첫 위반과 원시 기록 재현](evidence/stair-corridor-20261121/conditions-tracked/RESULTS.md)
+
 - 닫힌 밸브 옆 하강 구간은 225.170초 동안 21회 착지가 모두 지지됐고 밸브각은 90°였다. 왼쪽 뒷발 누적 미끄러짐 18.303mm와 지지력 계산 실패 9회로 보행은 미달했다. 같은 초기 자세에서 두 번 재생한 하강 원시 파일이 일치했다. 상승 구간에서는 6/19회 착지와 전복이 관측됐다. [구간별 근거와 재생 코드](evidence/stair-corridor-20261121/tracked/segments/summary.json)
 
 - 측면 보행 경로 53,020개 자세를 고정했다. 44,324개 변경 자세의 정역학과 5ms 모터 시각 192,594곳을 검사했다. 닫힌 레버 최소 거리 6.956mm, 발 위치 최대 오차 1.958mm였다. 첫 측면 경로를 적용한 대조에서는 22/156회 착지 지지와 162.093초 전복을 확인했다. [새 경로와 속도](evidence/stair-corridor-20261121/tracked/inputs.json) · [대조군 원시 재판정](evidence/stair-corridor-20261121/ablations/lateral-only/raw-check.json)
