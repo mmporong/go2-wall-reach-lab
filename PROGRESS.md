@@ -2,6 +2,8 @@
 
 ## 지금 위치
 
+- 재디딤 제어를 단일 스레드 CPU에서 비교한 17조건 중 14개는 작업 뒤 첫 착지까지 물리를 재생했고, 3개는 계단 경로 생성에서 멈췄다. 물리 14건의 엄격한 조작·보행 판정은 각각 0/14였다. 접촉 솔버의 마찰 임피던스 비가 10인 시행에서 원시 기록의 첫 위반은 4.197초 미끄러짐이었다. 51.747초 접촉력 초과와 81.600초 재착지 실패의 순서까지 원래 기록과 대조했다. [조건별 측정과 실패 장면](evidence/stair-corridor-20261121/conditions-replant/RESULTS.md) · [스레드 설정 대조](evidence/stair-corridor-20261121/conditions-replant/COMPARISON.md)
+
 - 976.240초 왕복 두 건의 공통 물리 배열 34개가 전부 일치했다. 구조 하중을 포함한 첫 기록 1,960,454,163바이트를 Git에 저장한 39조각에서 복원했고, 반복 시행의 원본도 SHA-256까지 재현했다. 최대 비허용 접촉은 198.941초에 왼쪽 앞 종아리와 계단 왼쪽 측면 지지대 사이에서 발생했다. 기체를 따라가는 영상에는 977프레임 각각의 지지발 미끄러짐과 비허용 접촉력을 표시했다. [976초 영상](evidence/stair-corridor-20261121/local-repair/full/first/route-follow.mp4) · [자막과 원시 시각 대조](evidence/stair-corridor-20261121/local-repair/full/first/route-follow.verify.json) · [원시 기록 복원과 재계산](docs/stair-contact-mission.md#976240초-연속-재생과-원시-기록-복원)
 
 - 왼쪽 뒷발을 같은 단에 다시 디디고 유지 종료 뒤 해당 다리에 토크 보정을 가한 시험에서, 원래 50° 경로의 바닥 출발부터 밸브 작업 직후까지 조작과 보행 판정을 함께 통과했다. 뒷발이 51.47mm 올라갔고 2.016초간 하중이 1N 미만이었다. 최대 지지 미끄러짐 9.968mm, 조작 중 발 이동 4.945mm였다. 동일 조건 두 시행의 원시 SHA-256이 일치했다. 수정 경로에 같은 제어를 적용하면 계단 옆 보행 보정을 끈 경우 129.694초, 켠 경우 127.831초에 왼쪽 뒷발이 10mm를 넘었다. [원래 경로의 단기 재생](evidence/stair-corridor-20261121/replant/short-control/README.md) · [입력·보정별 물리 기록 대조](evidence/stair-corridor-20261121/replant/transfer-comparison.json)
