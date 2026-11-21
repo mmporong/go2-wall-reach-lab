@@ -43,3 +43,22 @@ def test_scheduled_landings_use_forward_plan_and_verify_archive(tmp_path, monkey
     with pytest.raises(ValueError, match="before the fixed"):
         scheduled_landings({**cache, "time": nominal * 2}, ends, anchor, 50.0, 0.19)
     assert scheduled_landings({"time": nominal}, ends, anchor, 50.0, 0.19)[0] is ends
+
+
+def test_refined_clock_preserves_every_original_knot_and_landing(monkeypatch):
+    monkeypatch.syspath_prepend("tools")
+    from stair_mission_reference import CORRIDOR_PROFILE, scheduled_landings
+    from stair_mission_route import route
+
+    _, _, _, _, ends, anchor = route(50.0, 0.19)
+    grid = np.arange(round(ends[-1][0] / 0.02) + 1) * 0.02
+    row = np.searchsorted(grid, ends[anchor + 1][0]) + 3
+    phase = np.insert(grid, row, grid[row] - 0.01)
+    cache = {"footprint_profile": CORRIDOR_PROFILE, "reference_time": phase, "time": phase}
+    mapped, _ = scheduled_landings(cache, ends, anchor, 50.0, 0.19)
+    np.testing.assert_allclose([m[0] for m in mapped], [e[0] for e in ends], atol=1e-8, rtol=0)
+    missing = np.delete(phase, row + 1)
+    with pytest.raises(ValueError, match="original route knot"):
+        scheduled_landings(
+            {**cache, "reference_time": missing, "time": missing}, ends, anchor, 50.0, 0.19
+        )

@@ -547,21 +547,25 @@ def _infeasible_pose(model, data, feet, clock, index, kind, progress):
     mujoco.mj_forward(model, data)
     foot_geoms = {model.geom(leg).id for leg in LEGS}
     world = set(world_geoms(model))
-    errors = {
-        leg: float(np.linalg.norm(data.geom(leg).xpos - feet[leg])) for leg in LEGS
-    }
+    errors = {leg: float(np.linalg.norm(data.geom(leg).xpos - feet[leg])) for leg in LEGS}
     overlaps = []
-    for c in data.contact[:data.ncon]:
+    for c in data.contact[: data.ncon]:
         pair = set(map(int, c.geom))
         if c.dist >= -1e-4 or (pair & foot_geoms and pair & world):
             continue
         names = [model.geom(i).name or model.body(model.geom_bodyid[i]).name for i in c.geom]
         overlaps.append({"geoms": names, "penetration_m": float(-c.dist)})
     return {
-        "segment": index, "kind": kind, "progress": progress, "planned_time_s": clock,
-        "foot_ik_error_m": errors, "foot_ik_limit_m": IK_TOLERANCE_M,
-        "collision_tolerance_m": 1e-4, "unexpected_overlaps": overlaps,
-        "static_reference_available": False, "planning_qpos": data.qpos.tolist(),
+        "segment": index,
+        "kind": kind,
+        "progress": progress,
+        "planned_time_s": clock,
+        "foot_ik_error_m": errors,
+        "foot_ik_limit_m": IK_TOLERANCE_M,
+        "collision_tolerance_m": 1e-4,
+        "unexpected_overlaps": overlaps,
+        "static_reference_available": False,
+        "planning_qpos": data.qpos.tolist(),
     }
 
 
@@ -871,6 +875,7 @@ def execute(
     task_contact_pairs: tuple[tuple[str, str], ...] = (),
     stance_xy_spring_n_per_m: float = 0.0,
     stance_xy_spring_active_s: tuple[float, float] | None = None,
+    walking_control=None,
 ) -> tuple[dict, dict]:
     """Run the sampled plan in contact physics.
 
@@ -897,6 +902,8 @@ def execute(
     A positive `stance_xy_spring_n_per_m` adds ``-J_xy.T K e_xy`` to grounded leg
     motor commands only during `stance_xy_spring_active_s`. The default zero gain
     leaves the prior controller path unchanged.
+    A walking controller may replace the eighteen requested motor torques on a servo tick.
+    Its distribution status contributes to the same per-step and cumulative solver audit.
     """
     if builder is None:
         model, data = compile_robot(wall_x=wall_x, floor_mu=floor_mu, wall_mu=wall_mu)
@@ -908,9 +915,7 @@ def execute(
     if stance_xy_spring_n_per_m != 0.0:
         if stance_xy_spring_active_s is None:
             raise ValueError("A stance XY spring interval is required for a positive gain")
-        stance_xy_spring = StanceXYSpring(
-            stance_xy_spring_n_per_m, *stance_xy_spring_active_s
-        )
+        stance_xy_spring = StanceXYSpring(stance_xy_spring_n_per_m, *stance_xy_spring_active_s)
     actuator_stride = 1
     if actuation_period_s is not None:
         ratio = actuation_period_s / model.opt.timestep
@@ -942,7 +947,8 @@ def execute(
     )
     task_pairs = {
         (model.geom(x).id, model.geom(y).id)
-        for a, b in task_contact_pairs for x, y in ((a, b), (b, a))
+        for a, b in task_contact_pairs
+        for x, y in ((a, b), (b, a))
     }
     feet_ids = [model.geom(leg).id for leg in LEGS]
     allowed = set(feet_ids)
@@ -976,7 +982,7 @@ def execute(
         "attempt": [],
         "commanded": [],
     }
-    chosen = 0
+    chosen = walking_attempt = 0
     commanded = np.zeros((4, 3))
     if finger:
         log["physics_time_s"] = []
@@ -1112,6 +1118,17 @@ def execute(
             # Compensate passive joint damping and dry friction missing from the static solution.
             command += COMPENSATION[0] * passive_damping * qd
             command += COMPENSATION[1] * passive_friction * np.tanh(qd / FRICTION_SPEED)
+            if walking_control is not None:
+                before = finger.snapshot(data) if finger else None
+                command, walking_attempt = walking_control.command(
+                    model, data, track, i, w, stance, commanded, t, command
+                )
+                if finger:
+                    finger.compare(data, before)
+                if command.shape != limits.shape or not np.isfinite(command).all():
+                    raise ValueError("Walking feedback must return eighteen finite motor torques")
+                fallback += int(walking_attempt < 0)
+                relaxed += int(walking_attempt > 0)
             data.ctrl[:18] = np.clip(command, -limits, limits)
         saturated += int(np.any(np.abs(command) > limits))
         if finger:
@@ -1169,7 +1186,9 @@ def execute(
             log["qpos"].append(data.qpos.copy())
             log["qvel"].append(data.qvel.copy())
             log["ctrl"].append(data.ctrl.copy())
-            log["attempt"].append(chosen)
+            log["attempt"].append(
+                -1 if min(chosen, walking_attempt) < 0 else max(chosen, walking_attempt)
+            )
             log["commanded"].append(commanded.copy())
             if arm_target_command is not None:
                 log["nominal_arm_target_rad"].append(nominal_arm)
@@ -1214,6 +1233,8 @@ def execute(
     }
     if finger:
         summary["gripper_audit"] = finger.audit()
+    if walking_control is not None:
+        summary["walking_control"] = walking_control.describe()
     if stance_xy_spring is not None:
         summary["stance_xy_spring"] = stance_xy_spring.details()
     return summary, {key: np.array(value) for key, value in log.items()}

@@ -10,7 +10,7 @@ import numpy as np
 from replay_stair_sequence import evaluate_sequence
 from replay_stair_transfer import TIMESTEP_S
 from stair_mission_limits import configure_mission_torque_limits
-from stair_mission_reference import describe_reference, scheduled_landings
+from stair_mission_reference import CORRIDOR_PROFILE, describe_reference, scheduled_landings
 from stair_mission_route import load, planner_source_hashes, route, sample_walk, source_hashes
 from stair_mission_trace import (
     PAD_PAIRS,
@@ -24,6 +24,7 @@ from stair_mission_trace import (
 from go2_wall import grasp_motion, mission_verdict, stair_valve, stairs, transition
 from go2_wall.robot import ROOT
 from go2_wall.stair_loads import StairLoads
+from go2_wall.stair_walking_control import StairWalkingControl
 from go2_wall.statics import torque_limits
 
 PROTOCOL = ROOT / "evidence/stair-mission-20261121/protocol.json"
@@ -115,8 +116,7 @@ def make_mission(geometry, sequence, study, segments, ends, anchor, walk, args, 
         resistance_nm=10.0,
         jaw_load_bias_m=args.jaw_load_bias_m,
         durations_s={
-            "settle": grasp_motion.DEFAULT_DURATIONS_S["settle"]
-            + args.extra_settle_seconds
+            "settle": grasp_motion.DEFAULT_DURATIONS_S["settle"] + args.extra_settle_seconds
         },
     )
     boundaries = details["boundaries_s"]
@@ -168,7 +168,11 @@ def make_mission(geometry, sequence, study, segments, ends, anchor, walk, args, 
 
 
 def run(args):
-    versions = source_hashes(SOURCE_PATHS)
+    use_feedback = getattr(args, "corridor_feedback", False)
+    files = (
+        (*SOURCE_PATHS, "src/go2_wall/stair_walking_control.py") if use_feedback else SOURCE_PATHS
+    )
+    versions = source_hashes(files)
     protocol = load(PROTOCOL)
     settings = dict(
         slope_deg=50.0,
@@ -187,6 +191,7 @@ def run(args):
             settings[key] = override
     geometry, seq, study, segments, ends, anchor = route(settings["slope_deg"], settings["rise_m"])
     walking_reference = None
+    windows = None
     if args.walk:
         with np.load(args.walk, allow_pickle=False) as cache:
             dimensions = (float(cache["slope_deg"]), float(cache["rise_m"]))
@@ -195,14 +200,24 @@ def run(args):
             ends, profile = scheduled_landings(cache, ends, anchor, *dimensions)
             walking_reference = describe_reference(args.walk, profile)
             walk = {key: cache[key] for key in ("time", *TRACK_FIELDS)}
+            if use_feedback and profile == CORRIDOR_PROFILE:
+                windows = np.interp(
+                    [89.6, 189.6, 544.6, 651.7], cache["reference_time"], walk["time"]
+                )
             planner_version = (
                 json.loads(str(cache["planner_source_sha256"]))
                 if "planner_source_sha256" in cache
                 else None
             )
     else:
+        if use_feedback:
+            raise ValueError("Corridor feedback requires a fingerprinted lateral walking reference")
         planner_version = planner_source_hashes()
         walk = sample_walk(geometry, segments)
+    if use_feedback and (windows is None or args.extent == "approach"):
+        raise ValueError(
+            "Corridor feedback requires the post-manipulation portion of the lateral walk"
+        )
     track, phase, command, saved, new_ends, details, arm_command, feedback = make_mission(
         geometry, seq, study, segments, ends, anchor, walk, args, settings
     )
@@ -228,6 +243,13 @@ def run(args):
         slide_loss_n=settings["slide_loss_n"],
     )
     limits = configure_mission_torque_limits(model, args.arm_limits)
+    walking_control = None
+    if use_feedback:
+        up_start, up_end, down_start, down_end = windows + new_ends[-1][0] - ends[-1][0]
+        active = [(up_start, up_end, 0.016), (down_start, down_end, 0.0)]
+        walking_control = StairWalkingControl(
+            model, track, active, TIMESTEP_S, settings["floor_mu"]
+        )
     for name in SLIDES:
         track["qpos"][0, model.joint(name).qposadr[0]] = grasp_motion.OPEN_FINGER_M
     args.out.mkdir(parents=True, exist_ok=False)
@@ -255,6 +277,8 @@ def run(args):
     }
     if walking_reference is not None:
         manifest["walking_reference"] = walking_reference
+    if walking_control:
+        manifest["walking_control"] = walking_control.describe()
     write_json(args.out / "scene.json", manifest)
     manifest_hash = hashlib.sha256((args.out / "scene.json").read_bytes()).hexdigest()
     physics = {"timestep": args.timestep}
@@ -264,6 +288,7 @@ def run(args):
     load_observer = StairLoads(model) if args.capture_loads else None
     step_count = transition.physics_step_count(track["time"][-1], args.timestep)
     observed = 0
+    progress_every = max(1, round(120.0 / args.timestep))
 
     def observer(m, d):
         nonlocal observed
@@ -273,6 +298,8 @@ def run(args):
                     load_arrays[name] = np.empty((step_count, *values.shape), dtype=values.dtype)
                 load_arrays[name][observed] = values
         observed += 1
+        if args.extent == "full" and observed % progress_every == 0:
+            print(f"{observed}/{step_count} physics steps, {d.time:.1f} s", flush=True)
         return observe(m, d)
 
     metrics, log = transition.execute(
@@ -292,6 +319,7 @@ def run(args):
         task_contact_pairs=PAD_PAIRS,
         stance_xy_spring_n_per_m=args.stance_spring_gain_n_per_m,
         stance_xy_spring_active_s=stance_spring_active_s,
+        walking_control=walking_control,
     )
     stages = [phase(t) for t in log["time"]]
     trace, loads = trace_arrays(model, log, stages, settings["floor_mu"])
@@ -384,6 +412,11 @@ def main():
     parser.add_argument("--impratio", type=float)
     parser.add_argument("--arm-limits", choices=("rb1", "lims-ex"), default="rb1")
     parser.add_argument("--capture-loads", action="store_true")
+    parser.add_argument(
+        "--corridor-feedback",
+        action="store_true",
+        help="Use measured whole-body motor feedback alongside the closed valve",
+    )
     parser.add_argument("--jaw-load-bias-m", type=float, default=0.0)
     parser.add_argument("--stance-spring-gain-n-per-m", type=float, default=0.0)
     parser.add_argument("--extra-settle-seconds", type=float, default=0.0)
@@ -403,10 +436,7 @@ def main():
         parser.error(f"Output exists: {args.out}")
     if not np.isfinite(args.jaw_load_bias_m):
         parser.error("Jaw load bias must be finite")
-    if (
-        not np.isfinite(args.stance_spring_gain_n_per_m)
-        or args.stance_spring_gain_n_per_m < 0
-    ):
+    if not np.isfinite(args.stance_spring_gain_n_per_m) or args.stance_spring_gain_n_per_m < 0:
         parser.error("Stance spring gain must be finite and non-negative")
     if args.extent == "approach" and args.stance_spring_gain_n_per_m > 0:
         parser.error("Stance spring requires a task extent")

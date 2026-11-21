@@ -10,12 +10,14 @@
 
 50°에서 레버 옆으로 지나려는 첫 후보는 작업 자세 이후 발 디딜 곳을 옆으로 옮기고, 상부와 승강장에서는 보행 전체를 72mm 옮긴다. 36,801개 참조 자세에서 닫힌 레버와의 최소 거리는 11.065mm였다. 바뀐 28,104개 자세를 마찰 여유를 포함한 계수 0.42로 다시 계산해 얻은 최대 관절 토크 비율은 0.612였다. 이 수치의 범위는 저장한 계획 표본이다. 표본 사이에서는 별도 보간과 물리 재생이 필요하다. [보행 참조](../evidence/stair-corridor-20261121/lateral/walk50.npz) · [기하 검사](../evidence/stair-corridor-20261121/lateral/geometry.json) · [정역학 검사](../evidence/stair-corridor-20261121/lateral/static.json)
 
+감속 구간에 14,027개 중간 자세를 추가하고 각 자세에서 네 발 위치를 다시 풀었다. 보행 시간이 906.645초인 새 경로는 원래 20ms 격자와 156회 착지 목표를 보존한다. 50,828개 표본에서 발 구와 계단 사이를 제외한 최대 겹침은 0mm, 닫힌 레버와의 최소 거리는 10.302mm, 최대 발 위치 오차는 1.942mm였다. 바뀐 42,132개 자세를 마찰계수 0.42의 지지력 제약으로 다시 풀었을 때 최대 관절 토크 비율은 0.623이었다. [보행 입력](../evidence/stair-corridor-20261121/refined/walk50.npz) · [기하와 정역학 재검사](../evidence/stair-corridor-20261121/refined/geometry.json)
+
 아래 명령은 50° 파일에서 발 목표와 참조 시각을 재구성하고, 원래 계단 제어기가 사용하는 마찰 여유와 토크 한계로 하중을 다시 계산한다. 두 번째 명령은 60°의 원래 경로와 수정 경로에서 각각 처음 한계를 넘긴 표본을 재현한다.
 
 ```powershell
 cd "$HOME/go2-wall-reach-lab"
 $report = Join-Path $env:TEMP ("stair-corridor-" + [guid]::NewGuid() + ".json")
-.venv/Scripts/python tools/check_stair_corridor.py evidence/stair-corridor-20261121/lateral/walk50.npz $report --check-statics
+.venv/Scripts/python tools/check_stair_corridor.py evidence/stair-corridor-20261121/refined/walk50.npz $report --check-statics
 .venv/Scripts/python evidence/stair-corridor-20261121/ship60/replay.py
 ```
 

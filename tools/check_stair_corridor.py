@@ -6,7 +6,12 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
-from stair_mission_reference import corridor_lateral_offsets, file_sha256, scheduled_landings
+from stair_mission_reference import (
+    corridor_lateral_offsets,
+    file_sha256,
+    reference_samples,
+    scheduled_landings,
+)
 from stair_mission_route import route
 
 from go2_wall import grasp_motion, stair_valve, stairs, transition
@@ -21,7 +26,8 @@ def check_statics(path: Path, nominal_path: Path) -> dict:
     with np.load(path, allow_pickle=False) as candidate, np.load(nominal_path) as nominal:
         poses = candidate["qpos"]
         flags, caps = candidate["stance"], candidate["cap"]
-        changed = np.flatnonzero(np.any(poses != nominal["qpos"], axis=1))
+        left, _, _, knot = reference_samples(candidate["reference_time"], nominal["time"])
+        changed = np.flatnonzero(~knot | np.any(poses != nominal["qpos"][left], axis=1))
     previous_arm = stairs.ARM
     try:
         stairs.ARM = "rb1"
@@ -95,21 +101,50 @@ def check(walk_path: Path, nominal_path: Path = BASELINE) -> dict:
         ends_new, profile = scheduled_landings(
             saved, ends, anchor, geometry["slope_deg"], geometry["rise_m"]
         )
-        if profile is None or not np.array_equal(parent_times, nominal["time"]):
+        if profile is None:
             raise ValueError("Walking plan does not contain the complete nominal route")
-        if poses.shape != parent_poses.shape or not np.all(np.isfinite(poses)):
+        grid = nominal["time"]
+        left, right, weight, knot = reference_samples(parent_times, grid)
+        if poses.shape != (len(times), parent_poses.shape[1]) or not np.all(np.isfinite(poses)):
             raise ValueError("Walking pose shape or values differ from the robot contract")
         if not np.array_equal(saved["target"], poses[:, motor_positions]):
             raise ValueError("Recorded motor targets differ from the prescribed robot poses")
-        for key in ("stance", "wall", "cap"):
-            if not np.array_equal(nominal[key], saved[key]):
-                raise ValueError(f"Reference changes the support schedule field {key}")
+        expected_stance = nominal["stance"][left]
+        expected_stance[~knot] &= nominal["stance"][right[~knot]]
+        if not np.array_equal(expected_stance, saved["stance"]):
+            raise ValueError("Reference changes the scheduled support legs")
+        if not np.array_equal(nominal["wall"][left], saved["wall"]):
+            raise ValueError("Reference changes the scheduled support surfaces")
+        cap_lo, cap_hi = nominal["cap"][left], nominal["cap"][right]
+        finite = np.isfinite(cap_lo) & np.isfinite(cap_hi)
+        cap = cap_lo.copy()
+        row, leg = np.nonzero(finite)
+        cap[row, leg] += weight[row] * (cap_hi[row, leg] - cap_lo[row, leg])
+        if not np.allclose(cap, saved["cap"], atol=1e-8, rtol=0):
+            raise ValueError("Reference changes the support load transfer")
         prefix = parent_times <= ends[anchor][0] + 1e-8
-        planned_feet = source_feet.copy()
-        planned_feet[~prefix, :, 1] += corridor_lateral_offsets(planned_feet[~prefix, :, 0])
+        moving = grid > ends[anchor][0] + 1e-8
+        source_feet[moving, :, 1] += corridor_lateral_offsets(source_feet[moving, :, 0])
+        planned_feet = source_feet[left] + weight[:, None, None] * (
+            source_feet[right] - source_feet[left]
+        )
+        swing_peak = 0.0
+        if "swing_offset_m" in saved:
+            offset = saved["swing_offset_m"]
+            if (
+                offset.shape != planned_feet.shape
+                or not np.all(np.isfinite(offset))
+                or np.any(offset[expected_stance] != 0)
+                or np.any(offset[prefix] != 0)
+            ):
+                raise ValueError(
+                    "A swing offset changes a supporting foot or the original approach"
+                )
+            planned_feet += offset
+            swing_peak = float(np.linalg.norm(offset, axis=2).max())
         if not np.allclose(planned_feet, foot_targets, atol=1e-9, rtol=0):
             raise ValueError("Recorded foot targets differ from the fixed lateral placement rule")
-        if not np.array_equal(poses[prefix], parent_poses[prefix]):
+        if not np.array_equal(poses[prefix], parent_poses[left[prefix]]):
             raise ValueError("The pre-manipulation walking poses changed")
         n = len(poses)
         errors = np.empty(n)
@@ -127,13 +162,15 @@ def check(walk_path: Path, nominal_path: Path = BASELINE) -> dict:
                 if (a in toe_set and b in terrain) or (b in toe_set and a in terrain):
                     continue
                 obstacles[i] = max(obstacles[i], -float(c.dist))
-        checked = np.any(poses != parent_poses, axis=1)
+        checked = ~knot | np.any(poses != parent_poses[left], axis=1)
         return {
             "scope": "kinematic walking samples before and after manipulation",
             "walking_sha256": file_sha256(walk_path),
             "parent_walk_sha256": file_sha256(nominal_path),
             "footprint_profile": profile,
             "samples": n,
+            "inserted_samples": int(np.count_nonzero(~knot)),
+            "max_swing_offset_m": swing_peak,
             "changed_pose_samples": int(checked.sum()),
             "scheduled_landings": len(ends_new),
             "walking_duration_s": float(times[-1]),

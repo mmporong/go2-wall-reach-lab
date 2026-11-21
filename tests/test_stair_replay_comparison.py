@@ -1,6 +1,7 @@
 import json
 
 import numpy as np
+import pytest
 
 
 def test_rejudge_uses_the_recorded_track_end_for_off_grid_durations(monkeypatch):
@@ -47,3 +48,31 @@ def test_compare_preserves_signed_zero_and_effective_servo_period(tmp_path, monk
         "stance_spring_active_s",
         "extra_settle_s",
     }
+
+
+def test_compare_requires_complete_optional_load_capture_and_equal_walking_input(
+    tmp_path, monkeypatch
+):
+    monkeypatch.syspath_prepend("tools")
+    from compare_stair_replays import LOAD_CHANNELS, compare
+
+    a, b = tmp_path / "a", tmp_path / "b"
+    scene = {"timestep_s": 0.001, "source_sha256": {}, "walking_reference": {"sha256": "abc"}}
+    for directory in (a, b):
+        directory.mkdir()
+        (directory / "scene.json").write_text(json.dumps(scene), encoding="utf-8")
+        np.savez(directory / "mission.npz", time_s=[0.001])
+    channels = {k: [2.0] for k in LOAD_CHANNELS}
+    np.savez(a / "mission.npz", time_s=[0.001], **channels)
+    assert compare(a, b, allow_load_observer=True)["same_scene_and_common_samples"]
+    with pytest.raises(ValueError, match="Unmatched raw"):
+        compare(a, b)
+    scene["walking_reference"]["sha256"] = "different"
+    (b / "scene.json").write_text(json.dumps(scene), encoding="utf-8")
+    assert compare(a, b, allow_load_observer=True)["scene_field_differences"] == [
+        "walking_reference"
+    ]
+    channels.pop("joint_moment_world_nm")
+    np.savez(a / "mission.npz", time_s=[0.001], **channels)
+    with pytest.raises(ValueError, match="incomplete"):
+        compare(a, b, allow_load_observer=True)

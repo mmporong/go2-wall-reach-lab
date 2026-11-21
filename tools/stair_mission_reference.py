@@ -29,6 +29,28 @@ def corridor_lateral_offsets(x):
     return entered * ((1.0 - upper) * lower_shift + upper * 0.072)
 
 
+def reference_samples(phase, grid):
+    """Locate refined phase samples on the original walking grid, retaining every original knot."""
+    phase = np.asarray(phase, dtype=float)
+    if (
+        phase.ndim != 1
+        or len(phase) < len(grid)
+        or not np.all(np.isfinite(phase))
+        or np.any(np.diff(phase) <= 0)
+        or abs(phase[0] - grid[0]) > 1e-8
+        or abs(phase[-1] - grid[-1]) > 1e-8
+    ):
+        raise ValueError("Invalid walking phase or missing original route knot")
+    left = np.searchsorted(grid, phase + 1e-8, side="right") - 1
+    knot = np.isclose(phase, grid[left], atol=1e-8, rtol=0)
+    if not np.array_equal(left[knot], np.arange(len(grid))):
+        raise ValueError("Missing or duplicated original route knot")
+    right = np.minimum(left + 1, len(grid) - 1)
+    fraction = np.zeros_like(phase)
+    fraction[~knot] = (phase[~knot] - grid[left[~knot]]) / (grid[right[~knot]] - grid[left[~knot]])
+    return left, right, fraction, knot
+
+
 def scheduled_landings(cache, ends, anchor, slope, rise):
     """Read a monotone physical clock and apply the declared foothold rule to the nominal goals."""
     if "footprint_profile" not in cache:
@@ -46,14 +68,17 @@ def scheduled_landings(cache, ends, anchor, slope, rise):
         or not np.all(np.isfinite(clock))
         or nominal[0] != 0.0
         or clock[0] != 0.0
-        or not np.allclose(np.diff(nominal), 0.02, atol=1e-8, rtol=0)
         or np.any(np.diff(clock) <= 0)
         or not np.allclose(clock / 0.005, np.rint(clock / 0.005), atol=1e-6, rtol=0)
         or abs(nominal[-1] - ends[-1][0]) > 1e-7
     ):
         raise ValueError("Invalid walking reference clock or route endpoint")
+    grid = np.arange(round(ends[-1][0] / 0.02) + 1) * 0.02
+    _, _, _, knot = reference_samples(nominal, grid)
     before_task = nominal <= ends[anchor][0] + 1e-8
-    if not np.allclose(nominal[before_task], clock[before_task], atol=1e-8, rtol=0):
+    if not knot[before_task].all() or not np.allclose(
+        nominal[before_task], clock[before_task], atol=1e-8, rtol=0
+    ):
         raise ValueError("Walking clock changes before the fixed manipulation stance")
     mapped = []
     for number, (t, stance, leg) in enumerate(ends):

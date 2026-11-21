@@ -21,13 +21,25 @@ SCENE_FIELDS = (
     "anchor_time_s",
     "motion",
     "planner_source_sha256",
+    "walking_control",
 )
 ADDED_SENSOR = "pad_closing_tangent_force_n"
+LOAD_CHANNELS = {
+    "joint_force_world_n",
+    "joint_moment_world_nm",
+    "joint_off_axis_bending_nm",
+    "joint_reaction_n",
+    "rb1_mount_wrench_world",
+    "foot_surface_force_world_n",
+}
 
 
-def compare(first, second):
+def compare(first, second, *, allow_load_observer=False):
     scenes = [json.loads((path / "scene.json").read_bytes()) for path in (first, second)]
     mismatches = [k for k in SCENE_FIELDS if scenes[0].get(k) != scenes[1].get(k)]
+    references = [s.get("walking_reference") or {} for s in scenes]
+    if any(references[0].get(k) != references[1].get(k) for k in ("sha256", "footprint_profile")):
+        mismatches.append("walking_reference")
     servo_periods = [s.get("actuation_period_s", s["timestep_s"]) for s in scenes]
     if servo_periods[0] != servo_periods[1]:
         mismatches.append("actuation_period_s")
@@ -51,7 +63,13 @@ def compare(first, second):
     ):
         fields = set(a.files) & set(b.files)
         extra = sorted(set(a.files) ^ set(b.files))
-        if set(extra) - {ADDED_SENSOR}:
+        allowed = {ADDED_SENSOR}
+        if allow_load_observer and set(extra) & LOAD_CHANNELS:
+            recorded_groups = [LOAD_CHANNELS.intersection(x.files) for x in (a, b)]
+            if not (LOAD_CHANNELS in recorded_groups and set() in recorded_groups):
+                raise ValueError("Unmatched raw fields contain an incomplete load recording")
+            allowed |= LOAD_CHANNELS
+        if set(extra) - allowed:
             raise ValueError(f"Unmatched raw fields: {extra}")
         differences = {}
         for key in sorted(fields):
@@ -66,9 +84,7 @@ def compare(first, second):
             y_bytes = np.ascontiguousarray(y).view(np.uint8).reshape(len(y), -1)
             if not np.array_equal(x_bytes, y_bytes):
                 differences[key] = {
-                    "first_sample": int(
-                        np.flatnonzero(np.any(x_bytes != y_bytes, axis=1))[0]
-                    )
+                    "first_sample": int(np.flatnonzero(np.any(x_bytes != y_bytes, axis=1))[0])
                 }
         counts = [len(a["time_s"]), len(b["time_s"])]
     return {
@@ -90,8 +106,13 @@ def main():
     parser.add_argument("first", type=Path)
     parser.add_argument("second", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument(
+        "--allow-load-observer",
+        action="store_true",
+        help="Compare common samples when one run also recorded all six structural load channels",
+    )
     args = parser.parse_args()
-    result = compare(args.first, args.second)
+    result = compare(args.first, args.second, allow_load_observer=args.allow_load_observer)
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(result, stream, indent=2)
         stream.write("\n")
