@@ -1,0 +1,120 @@
+"""Cross-check three displayed peaks and every video subtitle against raw physics samples."""
+
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+
+from go2_wall.stair_loads import FOOT_NAMES, JOINT_NAMES, SURFACE_NAMES
+from go2_wall.statics import torque_limits
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def movie_info(video):
+    executable = shutil.which("ffprobe")
+    options = [
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=nb_frames,avg_frame_rate,duration",
+        "-of",
+        "json",
+    ]
+    if executable:
+        args = [executable, *options, str(video.resolve())]
+    else:
+        args = ["wsl.exe", "--exec", "ffprobe", *options, video.name]
+    output = subprocess.check_output(args, cwd=video.parent, encoding="utf-8")
+    return json.loads(output)["streams"][0]
+
+
+def verify(run_dir, video, speed, start=None):
+    manifest = json.loads((run_dir / "scene.json").read_text(encoding="utf-8"))
+    peaks = json.loads(video.with_suffix(".peaks.json").read_text(encoding="utf-8"))
+    info = movie_info(video)
+    num, denom = (int(part) for part in info["avg_frame_rate"].split("/"))
+    fps = num / denom
+    subtitle = video.with_suffix(".ass").read_text(encoding="utf-8")
+    labels = np.asarray([float(t) for t in re.findall(r"원시각 ([0-9.]+)s", subtitle)])
+    if len(labels) != int(info["nb_frames"]) or not len(labels):
+        raise ValueError("Video frame count and raw-time subtitle count do not match")
+    raw = run_dir / "mission.npz"
+    with np.load(raw, allow_pickle=False) as data:
+        times = data["time_s"]
+        left, right = peaks["time_range_s"]
+        mask = (times >= left) & (times <= right)
+        indices = np.flatnonzero(mask)
+        origin = left if start is None else start
+        frame_times = origin + np.arange(len(labels)) * speed / fps
+        frame_error = np.abs(labels - frame_times)
+        # Captions print milliseconds. The selected physical sample may follow the frame time.
+        limit = min(speed / fps, manifest["timestep_s"] + 0.00051)
+        if np.max(frame_error) > limit:
+            raise ValueError(f"Caption differs from frame time by {np.max(frame_error)} s")
+        limits = np.asarray(manifest.get("joint_limits_nm", torque_limits("rb1")))
+        forces = np.linalg.norm(data["foot_surface_force_world_n"][mask], axis=-1)
+        arrays = {
+            "joint_torque_ratio": (np.abs(data["torque_nm"][mask]) / limits, JOINT_NAMES),
+            "foot_surface_force_n": (
+                forces.reshape(len(indices), -1),
+                [f"{foot}/{surface}" for foot in FOOT_NAMES for surface in SURFACE_NAMES],
+            ),
+            "pad_closing_torque_nm": (np.abs(data["pad_closing_torque_nm"][mask, None]), None),
+        }
+        checks = {}
+        for name, (values, items) in arrays.items():
+            sample, column = np.unravel_index(np.argmax(values), values.shape)
+            entry = peaks["metrics"][name]
+            value, time_s = float(values[sample, column]), float(times[indices[sample]])
+            if (
+                entry["value"] != value
+                or entry["time_s"] != time_s
+                or entry["sample_index"] != sample
+            ):
+                raise ValueError(f"Raw peak/time does not match {name}")
+            if items is not None and entry["item"] != items[column]:
+                raise ValueError(f"Raw sensor name does not match {name}")
+            checks[name] = {"value": value, "time_s": time_s, "raw_index": int(indices[sample])}
+    files = [raw, video, video.with_suffix(".ass"), video.with_suffix(".peaks.json")]
+    return {
+        "scope": manifest["extent"],
+        "verified": True,
+        "peaks": checks,
+        "frame_count": len(labels),
+        "fps": fps,
+        "playback_speed": speed,
+        "duration_s": float(info["duration"]),
+        "max_caption_time_error_s": float(frame_error.max()),
+        "physical_seconds_per_frame": speed / fps,
+        "sha256": {p.name: digest(p) for p in files},
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run_dir", type=Path)
+    parser.add_argument("video", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--speed", type=float, required=True)
+    parser.add_argument("--start", type=float, help="physical start time of a custom window")
+    args = parser.parse_args()
+    result = verify(args.run_dir, args.video, args.speed, args.start)
+    with args.output.open("x", encoding="utf-8") as stream:
+        json.dump(result, stream, indent=2, allow_nan=False)
+        stream.write("\n")
+    print(f"{result['frame_count']} frames and three independent raw peaks verified")
+
+
+if __name__ == "__main__":
+    main()

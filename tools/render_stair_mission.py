@@ -1,0 +1,426 @@
+"""Render and summarize one RBQ stair-valve mission.
+
+Usage:
+  python tools/render_stair_mission.py RUN_DIR [OUT.mp4] [--start S] [--end S]
+
+RUN_DIR contains ``scene.json`` and ``mission.npz``. The default video is
+``RUN_DIR/mission.mp4``; the default companion files are ``heatmap.html`` and ``peaks.json``.
+The same command and metrics render a full mission or a short failure/stage window.
+"""
+
+import argparse
+import html
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import mujoco
+import numpy as np
+from stair_mission_limits import apply_motor_torque_ranges
+
+from go2_wall import stair_valve
+from go2_wall.stair_loads import FOOT_NAMES, JOINT_NAMES, SURFACE_NAMES
+from go2_wall.statics import torque_limits
+
+WIDTH, HEIGHT, FPS = 1280, 720, 25
+BIN_S = 0.5
+REQUIRED = (
+    "time_s",
+    "stage",
+    "qpos",
+    "qvel",
+    "ctrl",
+    "torque_nm",
+    "foot_force_world_n",
+    "tread_load_n",
+    "joint_force_world_n",
+    "joint_moment_world_nm",
+    "joint_off_axis_bending_nm",
+    "joint_reaction_n",
+    "rb1_mount_wrench_world",
+    "foot_surface_force_world_n",
+    "valve_angle_deg",
+    "valve_speed_rad_s",
+    "hinge_friction_torque_nm",
+    "pad_closing_torque_nm",
+    "pad_normal_force_n",
+)
+RAMP = ("#dbeafe", "#93c5fd", "#3b82f6", "#1d4ed8", "#172554")
+
+
+def load_run(folder: Path) -> tuple[dict, dict[str, np.ndarray]]:
+    manifest = json.loads((folder / "scene.json").read_text(encoding="utf-8"))
+    with np.load(folder / "mission.npz", allow_pickle=False) as saved:
+        mission = {name: saved[name] for name in saved.files}
+    missing = [name for name in REQUIRED if name not in mission]
+    if missing:
+        raise ValueError(f"mission.npz is missing: {', '.join(missing)}")
+    count = len(mission["time_s"])
+    if count == 0 or any(len(mission[name]) != count for name in REQUIRED):
+        raise ValueError("all mission arrays must share a non-empty time axis")
+    if np.any(np.diff(mission["time_s"]) <= 0):
+        raise ValueError("time_s must be strictly increasing")
+    return manifest, mission
+
+
+def build_model(manifest: dict) -> tuple[mujoco.MjModel, mujoco.MjData]:
+    settings = manifest["settings"]
+    model, data = stair_valve.build_grasp_scene(
+        settings["slope_deg"],
+        settings["rise_m"],
+        manifest["centre_m"],
+        manifest["start_deg"],
+        manifest["sense"],
+        settings["handle_length_m"],
+        settings["resistance_nm"],
+        floor_mu=settings["floor_mu"],
+        pad_mu=settings["pad_mu"],
+        finger_force_n=settings["finger_force_n"],
+        slide_loss_n=settings["slide_loss_n"],
+    )
+    model.opt.timestep = manifest["timestep_s"]
+    model.opt.impratio = manifest["impratio"]
+    if "joint_limits_nm" in manifest:
+        apply_motor_torque_ranges(model, manifest["joint_limits_nm"])
+    return model, data
+
+
+def stage_labels(stage: np.ndarray, manifest: dict) -> np.ndarray:
+    if np.issubdtype(stage.dtype, np.integer):
+        names = manifest.get("stage_names")
+        if not names or np.any((stage < 0) | (stage >= len(names))):
+            raise ValueError("numeric stage values require matching scene.json stage_names")
+        return np.asarray(names)[stage]
+    return stage.astype(str)
+
+
+def mission_window(
+    mission: dict[str, np.ndarray], start: float, end: float
+) -> dict[str, np.ndarray]:
+    """Return the inclusive time-window view used by every companion artifact."""
+    count = len(mission["time_s"])
+    mask = (mission["time_s"] >= start) & (mission["time_s"] <= end)
+    if not mask.any():
+        raise ValueError("mission window contains no samples")
+    return {
+        name: value[mask] if value.ndim and len(value) == count else value
+        for name, value in mission.items()
+    }
+
+
+def _peak(times, stages, values, labels=None) -> dict:
+    flat = int(np.nanargmax(values))
+    index = np.unravel_index(flat, values.shape)
+    sample = index[0]
+    result = {
+        "value": float(values[index]),
+        "time_s": float(times[sample]),
+        "stage": str(stages[sample]),
+        "sample_index": int(sample),
+    }
+    if labels is not None and len(index) > 1:
+        result["item"] = str(labels[index[1]])
+    return result
+
+
+def torque_ratios(manifest, mission):
+    limits = np.asarray(manifest.get("joint_limits_nm", torque_limits("rb1")))
+    if limits.shape != (18,) or not np.isfinite(limits).all() or np.any(limits <= 0):
+        raise ValueError("The run must specify positive torque limits for all 18 joints")
+    return np.abs(mission["torque_nm"]) / limits
+
+
+def peak_summary(manifest: dict, mission: dict[str, np.ndarray]) -> dict:
+    times = mission["time_s"]
+    stages = stage_labels(mission["stage"], manifest)
+    ratio = torque_ratios(manifest, mission)
+    foot = np.linalg.norm(mission["foot_surface_force_world_n"], axis=-1)
+    foot_labels = [
+        f"{foot_name}/{surface}" for foot_name in FOOT_NAMES for surface in SURFACE_NAMES
+    ]
+    mount = mission["rb1_mount_wrench_world"]
+    metrics = {
+        "joint_torque_ratio": _peak(times, stages, ratio, JOINT_NAMES),
+        "joint_off_axis_bending_nm": _peak(
+            times, stages, mission["joint_off_axis_bending_nm"], JOINT_NAMES
+        ),
+        "joint_reaction_n": _peak(times, stages, mission["joint_reaction_n"], JOINT_NAMES),
+        "rb1_mount_force_n": _peak(times, stages, np.linalg.norm(mount[:, :3], axis=1)),
+        "rb1_mount_moment_nm": _peak(times, stages, np.linalg.norm(mount[:, 3:], axis=1)),
+        "foot_surface_force_n": _peak(times, stages, foot.reshape(len(times), -1), foot_labels),
+        "hinge_friction_torque_nm": _peak(
+            times, stages, np.abs(mission["hinge_friction_torque_nm"])
+        ),
+        "pad_closing_torque_nm": _peak(times, stages, np.abs(mission["pad_closing_torque_nm"])),
+        "pad_normal_force_n": _peak(
+            times, stages, mission["pad_normal_force_n"], ("upper", "lower")
+        ),
+    }
+    return {
+        "time_range_s": [float(times[0]), float(times[-1])],
+        "mission_seconds": float(times[-1] - times[0] + manifest["timestep_s"]),
+        "mount_reference": "RB1_Base origin; force XYZ then moment XYZ in world axes",
+        "metrics": metrics,
+    }
+
+
+def _binned(times: np.ndarray, values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    edges = np.arange(times[0], times[-1] + BIN_S, BIN_S)
+    if len(edges) < 2:
+        edges = np.array([times[0], times[0] + BIN_S])
+    rows = np.zeros((values.shape[1], len(edges) - 1))
+    for index in range(len(edges) - 1):
+        mask = (times >= edges[index]) & (times < edges[index + 1])
+        if mask.any():
+            rows[:, index] = values[mask].max(axis=0)
+    return edges, rows
+
+
+def _colour(value: float, top: float) -> str:
+    share = min(max(value / top, 0.0), 1.0) if top else 0.0
+    return RAMP[min(int(share * len(RAMP)), len(RAMP) - 1)]
+
+
+def _heat_table(title: str, times: np.ndarray, values: np.ndarray, labels, unit: str) -> str:
+    edges, rows = _binned(times, values)
+    top = float(rows.max())
+    body = []
+    for label, row in zip(labels, rows):
+        cells = "".join(
+            f'<td style="background:{_colour(float(value), top)}" '
+            f'title="{edges[index]:.1f}s · {value:.3g}{unit}"></td>'
+            for index, value in enumerate(row)
+        )
+        body.append(f"<tr><th>{html.escape(str(label))}</th>{cells}</tr>")
+    return (
+        f"<section><h2>{html.escape(title)}</h2><div class=scroll><table>"
+        f"{''.join(body)}</table></div></section>"
+    )
+
+
+def heatmap_page(manifest: dict, mission: dict[str, np.ndarray]) -> str:
+    times = mission["time_s"]
+    ratio = torque_ratios(manifest, mission)
+    foot = np.linalg.norm(mission["foot_surface_force_world_n"], axis=-1).max(axis=2)
+    tread = mission["tread_load_n"].max(axis=1)
+    stages = stage_labels(mission["stage"], manifest)
+    sections = [
+        _heat_table("관절 토크 비율", times, ratio, JOINT_NAMES, ""),
+        _heat_table(
+            "관절 비축 굽힘 모멘트",
+            times,
+            mission["joint_off_axis_bending_nm"],
+            JOINT_NAMES,
+            "N·m",
+        ),
+        _heat_table("발별 최대 지지면 반력", times, foot, FOOT_NAMES, "N"),
+        _heat_table("지지면별 최대 수직 반력", times, tread, SURFACE_NAMES, "N"),
+        _heat_table(
+            "밸브와 파지 토크",
+            times,
+            np.column_stack(
+                (
+                    np.abs(mission["hinge_friction_torque_nm"]),
+                    np.abs(mission["pad_closing_torque_nm"]),
+                    mission["pad_normal_force_n"],
+                )
+            ),
+            ("힌지 저항", "패드 닫힘 토크", "위 패드", "아래 패드"),
+            "",
+        ),
+    ]
+    stage_text = " → ".join(dict.fromkeys(stages.tolist()))
+    return (
+        "<!doctype html><html lang=ko><meta charset=utf-8><style>"
+        "body{margin:0;background:#f7f8fa;font:13px Malgun Gothic,sans-serif;color:#172033}"
+        "main{max-width:1200px;margin:auto;padding:28px;background:white}h1{font-size:22px}"
+        ".scroll{overflow:auto}table{border-collapse:collapse}th{text-align:right;white-space:nowrap}"
+        "th,td{height:15px;padding:0 4px}td{min-width:5px;border-right:1px solid white}"
+        "</style><main><h1>RBQ 계단 밸브 임무 하중</h1>"
+        f"<p>{html.escape(stage_text)}</p><p>장착부 6축은 RB1_Base 원점 기준입니다.</p>"
+        f"{''.join(sections)}</main></html>"
+    )
+
+
+def _rgba(hex_colour: str) -> list[float]:
+    return [int(hex_colour[index : index + 2], 16) / 255 for index in (1, 3, 5)] + [1.0]
+
+
+def _heat_targets(model: mujoco.MjModel) -> list[list[int]]:
+    targets = []
+    for name in JOINT_NAMES:
+        body = model.jnt_bodyid[model.joint(name).id]
+        geoms = [index for index in range(model.ngeom) if model.geom_bodyid[index] == body]
+        model.geom_matid[geoms] = -1
+        targets.append(geoms)
+    return targets
+
+
+def _encoder(output: Path, subtitle: Path):
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg:
+        subtitle_arg, output_arg = subtitle.as_posix(), output.as_posix()
+        command = [ffmpeg]
+    else:
+        drive, tail = subtitle.resolve().as_posix().split(":", 1)
+        subtitle_arg = f"/mnt/{drive.lower()}{tail}"
+        drive, tail = output.resolve().as_posix().split(":", 1)
+        output_arg = f"/mnt/{drive.lower()}{tail}"
+        command = ["wsl.exe", "-e", "ffmpeg"]
+    command += [
+        "-y",
+        "-loglevel",
+        "error",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        f"{WIDTH}x{HEIGHT}",
+        "-r",
+        str(FPS),
+        "-i",
+        "-",
+        "-vf",
+        f"subtitles={subtitle_arg}:fontsdir=/mnt/c/Windows/Fonts",
+        "-c:v",
+        "libx264",
+        "-crf",
+        "24",
+        "-pix_fmt",
+        "yuv420p",
+        output_arg,
+    ]
+    return subprocess.Popen(command, stdin=subprocess.PIPE)
+
+
+def _clock(seconds: float) -> str:
+    total = round(seconds * 100)
+    hours, rest = divmod(total, 360000)
+    minutes, rest = divmod(rest, 6000)
+    return f"{hours}:{minutes:02d}:{rest // 100:02d}.{rest % 100:02d}"
+
+
+def video_samples(times, start, end, speed):
+    stamps = np.arange(start, end, speed / FPS)
+    return np.minimum(np.searchsorted(times, stamps), len(times) - 1)
+
+
+def _subtitles(
+    path: Path, manifest: dict, mission: dict, start: float, end: float, speed: float
+) -> None:
+    times = mission["time_s"]
+    stages = stage_labels(mission["stage"], manifest)
+    ratio = torque_ratios(manifest, mission)
+    foot = np.linalg.norm(mission["foot_surface_force_world_n"], axis=-1).max(axis=(1, 2))
+    lines = [
+        "[Script Info]",
+        "ScriptType: v4.00+",
+        f"PlayResX: {WIDTH}",
+        f"PlayResY: {HEIGHT}",
+        "",
+        "[V4+ Styles]",
+        (
+            "Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, "
+            "Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV"
+        ),
+        ("Style: Box,Malgun Gothic,25,&H00FFFFFF,&H00000000,&H60000000,0,3,2,0,7,24,24,20"),
+        "",
+        "[Events]",
+        "Format: Layer, Start, End, Style, Text",
+    ]
+    extent = {"approach": "접근 구간", "through-task": "조작 구간 포함", "full": "전체 재생"}
+    title = extent.get(manifest.get("extent"), "물리 재생")
+    for frame, index in enumerate(video_samples(times, start, end, speed)):
+        bending = mission["joint_off_axis_bending_nm"][index].max()
+        hinge = mission["hinge_friction_torque_nm"][index]
+        pad = mission["pad_closing_torque_nm"][index]
+        text = (
+            f"{title} {end - start:.1f}초 · {speed:g}× 재생 · {stages[index]} "
+            f"· 원시각 {times[index]:.3f}s\\N"
+            f"관절 {ratio[index].max() * 100:.1f}%  비축 굽힘 {bending:.1f}N·m\\N"
+            f"발판 반력 {foot[index]:.1f}N  밸브 {mission['valve_angle_deg'][index]:.2f}°\\N"
+            f"힌지 {hinge:.2f}N·m  패드 {pad:.2f}N·m"
+        )
+        subtitle_start = _clock(frame / FPS)
+        subtitle_end = _clock((frame + 1) / FPS)
+        lines.append(f"Dialogue: 0,{subtitle_start},{subtitle_end},Box,{text}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def render_video(
+    manifest: dict,
+    mission: dict,
+    output: Path,
+    start: float,
+    end: float,
+    speed: float = 1.0,
+) -> None:
+    model, data = build_model(manifest)
+    if mission["qpos"].shape[1] != model.nq:
+        raise ValueError("qpos width does not match scene model")
+    model.vis.global_.offwidth, model.vis.global_.offheight = WIDTH, HEIGHT
+    model.vis.headlight.ambient[:] = [0.5, 0.5, 0.5]
+    renderer = mujoco.Renderer(model, HEIGHT, WIDTH)
+    targets = _heat_targets(model)
+    subtitle = output.with_suffix(".ass")
+    _subtitles(subtitle, manifest, mission, start, end, speed)
+    encoder = _encoder(output, subtitle)
+    camera = mujoco.MjvCamera()
+    settings = manifest["settings"]
+    run = settings["rise_m"] / np.tan(np.radians(settings["slope_deg"])) * 10
+    camera.lookat[:] = [run / 2, 0.0, settings["rise_m"] * 5]
+    camera.distance, camera.azimuth, camera.elevation = max(3.0, run * 1.5), 50, -15
+    times = mission["time_s"]
+    ratio = torque_ratios(manifest, mission)
+    for index in video_samples(times, start, end, speed):
+        data.qpos[:] = mission["qpos"][index]
+        data.qvel[:] = mission["qvel"][index]
+        for joint, geoms in enumerate(targets):
+            model.geom_rgba[geoms] = _rgba(_colour(float(ratio[index, joint]), 1.0))
+        mujoco.mj_forward(model, data)
+        renderer.update_scene(data, camera)
+        encoder.stdin.write(renderer.render().tobytes())
+    encoder.stdin.close()
+    code = encoder.wait()
+    renderer.close()
+    if code:
+        raise RuntimeError(f"ffmpeg exited with {code}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run_dir", type=Path, help="directory with scene.json and mission.npz")
+    parser.add_argument("output", type=Path, nargs="?", help="default: RUN_DIR/mission.mp4")
+    parser.add_argument(
+        "--start", type=float, help="first physical timestamp; default: first sample"
+    )
+    parser.add_argument("--end", type=float, help="last physical timestamp; default: last sample")
+    parser.add_argument("--no-video", action="store_true", help="write heatmap and peaks only")
+    parser.add_argument("--speed", type=float, default=1.0, help="video speed; default: 1")
+    args = parser.parse_args()
+    manifest, mission = load_run(args.run_dir)
+    start = float(mission["time_s"][0] if args.start is None else args.start)
+    end = float(mission["time_s"][-1] if args.end is None else args.end)
+    if not mission["time_s"][0] <= start < end <= mission["time_s"][-1]:
+        parser.error("window must lie inside time_s and have start < end")
+    if args.speed <= 0:
+        parser.error("speed must be positive")
+    output = args.output or args.run_dir / "mission.mp4"
+    custom_window = args.start is not None or args.end is not None or args.output is not None
+    peaks = output.with_suffix(".peaks.json") if custom_window else args.run_dir / "peaks.json"
+    heatmap = (
+        output.with_suffix(".heatmap.html") if custom_window else args.run_dir / "heatmap.html"
+    )
+    view = mission_window(mission, start, end)
+    peaks.write_text(
+        json.dumps(peak_summary(manifest, view), indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    heatmap.write_text(heatmap_page(manifest, view), encoding="utf-8")
+    if not args.no_video:
+        render_video(manifest, mission, output, start, end, args.speed)
+
+
+if __name__ == "__main__":
+    main()

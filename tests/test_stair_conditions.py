@@ -1,0 +1,230 @@
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+MODULE_PATH = Path(__file__).parents[1] / "tools/assess_stair_conditions.py"
+SPEC = importlib.util.spec_from_file_location("assess_stair_conditions", MODULE_PATH)
+assert SPEC and SPEC.loader
+conditions = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(conditions)
+
+
+def _protocol():
+    return {
+        "plan_commit": "frozen",
+        "single_factor_cases": {"nominal": {}, "slope_60": {"slope_deg": 60}},
+        "sensitivity": {"lever_m": [0.1, 0.14], "arm_limits": ["named limits"]},
+        "boundary_cases": {"high_rise": {"rise_m": 0.21}},
+    }
+
+
+def _write(path: Path, payload: dict, settings=None) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    planner = {"planning": "test-revision"}
+    payload = {**payload, "planner_source_sha256": planner}
+    if path.name == "result.json":
+        scene = {
+            "extent": payload.get("extent"),
+            "settings": settings or {},
+            "source_sha256": {"grasp": "test-revision"},
+        }
+        scene["planner_source_sha256"] = planner
+        raw = json.dumps(scene).encode()
+        path.with_name("mission.npz").write_bytes(b"fixture trace")
+        payload["raw_sha256"] = hashlib.sha256(b"fixture trace").hexdigest()
+        path.with_name("scene.json").write_bytes(raw)
+        payload = {
+            **payload,
+            "settings": scene["settings"],
+            "scene_sha256": hashlib.sha256(raw).hexdigest(),
+        }
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
+
+
+def test_protocol_rows_expand_every_declared_group():
+    rows = conditions.protocol_rows(_protocol())
+
+    assert [row["group"] for row in rows] == [
+        "single_factor",
+        "single_factor",
+        "sensitivity",
+        "sensitivity",
+        "sensitivity",
+        "boundary",
+    ]
+    assert rows[2]["changes"] == {"lever_m": 0.1}
+    assert rows[-1]["id"] == "high_rise"
+
+
+def test_frozen_protocol_has_eight_single_factor_and_nine_sensitivity_rows():
+    protocol_path = Path(__file__).parents[1] / "evidence/stair-mission-20261121/protocol.json"
+    protocol = json.loads(protocol_path.read_text(encoding="utf-8"))
+    rows = conditions.protocol_rows(protocol)
+
+    assert sum(row["group"] == "single_factor" for row in rows) == 8
+    assert sum(row["group"] == "sensitivity" for row in rows) == 9
+
+
+def test_aggregate_uses_real_files_and_leaves_missing_rows_pending(tmp_path):
+    failure = _write(
+        tmp_path / "condition-60.failure.json",
+        {
+            "outcome": "planning_failed",
+            "slope_deg": 60,
+            "first_failure": {
+                "segment": 16,
+                "kind": "shift",
+                "planned_time_s": 13.6,
+                "foot_ik_error_m": {"FL": 0.001, "RR": 0.003},
+                "foot_ik_limit_m": 0.002,
+            },
+        },
+    )
+
+    report = conditions.aggregate(_protocol(), [failure], relative_to=tmp_path)
+    slope = next(row for row in report["conditions"] if row["id"] == "slope_60")
+
+    assert slope["outcome"] == "planning_failed"
+    assert slope["evidence_path"] == "condition-60.failure.json"
+    assert slope["first_failure"] == {
+        "stage": "shift",
+        "time_s": 13.6,
+        "metric": "max_foot_ik_error_m",
+        "measured": 0.003,
+        "limit": 0.002,
+    }
+    assert report["counts"] == {
+        "success": 0,
+        "planning_failed": 1,
+        "physical_failed": 0,
+        "pending": 5,
+    }
+
+
+def test_aggregate_classifies_physical_failure_and_success(tmp_path):
+    physical = _write(
+        tmp_path / "nominal" / "result.json",
+        {
+            "verified": False,
+            "first_failure": {
+                "stage": "hold",
+                "time_s": 8.0,
+                "metric": "angle_error_deg",
+                "measured": 0.4,
+                "limit": 0.25,
+            },
+        },
+    )
+    success = _write(
+        tmp_path / "sensitivity_lever_m_0_1" / "result.json",
+        {"extent": "full", "mission": {"verified": True}},
+        {"handle_length_m": 0.1},
+    )
+
+    report = conditions.aggregate(_protocol(), [physical, success], relative_to=tmp_path)
+    by_id = {row["id"]: row for row in report["conditions"]}
+
+    assert by_id["nominal"]["outcome"] == "physical_failed"
+    assert by_id["nominal"]["first_failure"]["stage"] == "hold"
+    assert by_id["sensitivity_lever_m_0_1"]["outcome"] == "success"
+    assert by_id["sensitivity_lever_m_0_1"]["first_failure"] is None
+
+
+def test_through_task_failure_is_physical_but_partial_pass_stays_pending(tmp_path):
+    failed = _write(
+        tmp_path / "failed" / "result.json",
+        {
+            "extent": "through-task",
+            "valve": {
+                "verified": False,
+                "first_failure": {
+                    "stage": "contact",
+                    "time_s": 3.2,
+                    "metric": "pad_force_n",
+                    "measured": 0.2,
+                    "limit": 1.0,
+                },
+            },
+        },
+    )
+    passed = _write(
+        tmp_path / "passed" / "result.json",
+        {"extent": "through-task", "valve": {"verified": True}},
+        {"slope_deg": 60},
+    )
+
+    report = conditions.aggregate(
+        _protocol(),
+        [failed, passed],
+        relative_to=tmp_path,
+        assigned_ids={failed: "nominal", passed: "slope_60"},
+    )
+    by_id = {row["id"]: row for row in report["conditions"]}
+
+    assert by_id["nominal"]["outcome"] == "physical_failed"
+    assert by_id["nominal"]["first_failure"]["stage"] == "contact"
+    assert by_id["slope_60"]["outcome"] == "pending"
+
+
+def test_partial_top_level_success_is_not_whole_mission_success(tmp_path):
+    result = _write(
+        tmp_path / "result.json",
+        {"extent": "approach", "outcome": "success"},
+    )
+
+    report = conditions.aggregate(
+        _protocol(),
+        [result],
+        relative_to=tmp_path,
+        assigned_ids={result: "nominal"},
+    )
+
+    assert report["conditions"][0]["outcome"] == "pending"
+
+
+def test_run_assignment_binds_category_to_one_result(tmp_path):
+    result = _write(tmp_path / "arbitrary-name" / "result.json", {"outcome": "success"})
+
+    case_id, path = conditions.run_assignment(f"rise_200={result.parent}")
+
+    assert case_id == "rise_200"
+    assert path == result.resolve()
+
+
+def test_assignment_cannot_change_the_measured_condition_or_override_failure(tmp_path):
+    result = _write(
+        tmp_path / "nominal" / "result.json",
+        {"extent": "full", "outcome": "success", "mission": {"verified": False}},
+        {"slope_deg": 50},
+    )
+    with pytest.raises(ValueError, match="expected slope_deg=60"):
+        conditions.aggregate(
+            _protocol(), [result], relative_to=tmp_path, assigned_ids={result: "slope_60"}
+        )
+    report = conditions.aggregate(_protocol(), [result], relative_to=tmp_path)
+    assert report["conditions"][0]["outcome"] == "physical_failed"
+
+
+def test_multiple_matching_results_are_rejected(tmp_path):
+    first = _write(tmp_path / "condition-60.failure.json", {"outcome": "planning_failed"})
+    second = _write(
+        tmp_path / "other.failure.json",
+        {"condition_id": "slope_60", "outcome": "planning_failed"},
+    )
+
+    with pytest.raises(ValueError, match="multiple results match slope_60"):
+        conditions.aggregate(_protocol(), [first, second], relative_to=tmp_path)
+
+
+def test_discovery_ignores_unrecognized_json(tmp_path):
+    result = _write(tmp_path / "case" / "result.json", {"outcome": "success"})
+    failure = _write(tmp_path / "case.failure.json", {"outcome": "planning_failed"})
+    _write(tmp_path / "notes.json", {"outcome": "success"})
+
+    assert conditions.discover_artifacts([tmp_path]) == sorted(
+        [result.resolve(), failure.resolve()]
+    )
