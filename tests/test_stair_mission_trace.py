@@ -5,6 +5,41 @@ import numpy as np
 from go2_wall.robot import LEGS
 
 
+def test_replant_failure_order_for_live_and_frozen_recordings(monkeypatch):
+    monkeypatch.syspath_prepend("tools")
+    from replay_stair_mission import first_component_failure
+    from stair_mission_control_profile import RL_REPLANT_PROFILE, with_failed_replant
+    from verify_stair_replay import failed_replant_verdicts
+
+    slip = {"metric": "stance_slip_m", "time_s": 4.197}
+    contact = {"metric": "unexpected_contact_force_n", "time_s": 51.747}
+    unknown = {"metric": "missing_input", "time_s": None}
+    walking = {"verified": False, "first_failure": slip, "failures": [slip, unknown]}
+    valve = {"verified": False, "first_failure": contact, "failures": [contact]}
+    writer = "511f2ba2595fd6fd0691799b0999139a3eb2fdcaa1f5b566176b3f4697adcb79"
+    manifest = {
+        "control_profile": {"name": RL_REPLANT_PROFILE},
+        "source_sha256": {"tools/replay_stair_mission.py": writer},
+    }
+    observed, archived = failed_replant_verdicts(walking, 81.6, manifest)
+    assert observed == with_failed_replant(walking, 81.6)
+    assert [fault["time_s"] for fault in observed["failures"]] == [4.197, 81.6, None]
+    assert [fault["time_s"] for fault in archived["failures"]] == [4.197, None, 81.6]
+    assert archived["first_failure"]["metric"] == "physical_replant"
+    assert first_component_failure([archived, valve]) == slip
+    assert first_component_failure([archived, valve], first_fields_only=True) == contact
+    assert walking["failures"] == [slip, unknown]
+    for profile, digest in (("other-profile", writer), (RL_REPLANT_PROFILE, "other-writer")):
+        manifest["control_profile"]["name"] = profile
+        manifest["source_sha256"]["tools/replay_stair_mission.py"] = digest
+        current, recorded = failed_replant_verdicts(walking, 81.6, manifest)
+        assert recorded == current == observed and recorded != archived
+
+    clear = {"verified": True, "first_failure": None, "failures": []}
+    assert with_failed_replant(clear, 81.6)["first_failure"]["time_s"] == 81.6
+    assert first_component_failure([clear]) is None
+
+
 def test_walk_uses_first_failed_expected_support_with_physical_time(monkeypatch):
     monkeypatch.syspath_prepend("tools")
     from stair_mission_trace import measured_walk

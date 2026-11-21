@@ -177,6 +177,29 @@ def test_aggregate_classifies_physical_failure_and_success(tmp_path):
     assert by_id["sensitivity_lever_m_0_1"]["first_failure"] is None
 
 
+def test_condition_uses_earliest_timed_component_failure():
+    def fault(metric, time_s):
+        return {"stage": "prewalk", "metric": metric, "time_s": time_s}
+
+    slip = fault("stance_slip_m", 4.197)
+    contact = fault("unexpected_contact_force_n", 51.747)
+    replant = fault("physical_replant", 81.6)
+    untimed = fault("missing_input", None)
+    invalid = fault("invalid_time", float("nan"))
+    case = {
+        "first_failure": contact,
+        "walking": {"first_failure": replant, "failures": [untimed, replant, invalid, slip]},
+        "valve": {"first_failure": contact},
+    }
+    first = conditions._first_failure_summary(case)
+    assert first["metric"] == "stance_slip_m" and first["time_s"] == 4.197
+    case["first_failure"] = fault("tied_first", 4.197)
+    assert conditions._first_failure_summary(case)["metric"] == "tied_first"
+    assert conditions._first_failure_summary({"first_failure": invalid})["time_s"] is None
+    fallback = conditions._first_failure_summary({"first_failure": untimed})
+    assert fallback["metric"] == "missing_input"
+
+
 def test_through_task_failure_is_physical_but_partial_pass_stays_pending(tmp_path):
     failed = _write(
         tmp_path / "failed" / "result.json",

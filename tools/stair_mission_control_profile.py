@@ -21,6 +21,22 @@ TERMINAL_OVERTRAVEL_DEG = 1.3
 STANCE_SPRING_GAIN_N_PER_M = 2500.0
 
 
+def with_failed_replant(walking, time_s, *, archived_order=False):
+    """Include the measured relanding failure in the walking verdict."""
+    failure = {
+        "stage": "prewalk",
+        "time_s": time_s,
+        "metric": "physical_replant",
+        "measured": False,
+        "limit": "released, positive measured lift, and reloaded within 0.035 m",
+    }
+    failures = [*walking["failures"], failure]
+    if not archived_order:
+        failures.sort(key=lambda item: (item["time_s"] is None, item["time_s"] or 0.0))
+    first = failure if archived_order else failures[0]
+    return {**walking, "verified": False, "first_failure": first, "failures": failures}
+
+
 def _source_sha256(function) -> str:
     source = inspect.getsource(function).replace("\r\n", "\n").encode()
     return hashlib.sha256(source).hexdigest()

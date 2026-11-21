@@ -282,24 +282,34 @@ def observed_settings(protocol, row, path, payload):
     return hashes, planner_hashes
 
 
+def _reported_failures(payload: Mapping[str, Any]):
+    first = payload.get("first_failure")
+    if isinstance(first, Mapping):
+        yield first
+    failures = payload.get("failures")
+    if isinstance(failures, list):
+        yield from (failure for failure in failures if isinstance(failure, Mapping))
+    for key in ("walking", "valve", "mission", "validation"):
+        nested = payload.get(key)
+        if isinstance(nested, Mapping):
+            yield from _reported_failures(nested)
+
+
 def _first_failure_summary(payload: Mapping[str, Any]) -> dict[str, Any] | None:
-    failure = payload.get("first_failure")
-    if not isinstance(failure, Mapping):
-        failures = payload.get("failures")
-        failure = failures[0] if isinstance(failures, list) and failures else None
-    if not isinstance(failure, Mapping):
-        for key in ("validation", "mission", "valve"):
-            nested = payload.get(key)
-            if isinstance(nested, Mapping):
-                summary = _first_failure_summary(nested)
-                if summary is not None:
-                    return summary
+    def time_order(failure):
+        for time_s in (failure.get("time_s"), failure.get("planned_time_s")):
+            if type(time_s) in (int, float) and math.isfinite(time_s):
+                return time_s
+        return math.inf
+
+    failure = min(_reported_failures(payload), key=time_order, default=None)
+    if failure is None:
         return None
 
     stage = failure.get("stage") or failure.get("kind")
     if stage is None and "segment" in failure:
         stage = f"segment_{failure['segment']}"
-    time_s = failure.get("time_s", failure.get("planned_time_s"))
+    time_s = time_order(failure)
     metric = failure.get("metric")
     measured = failure.get("measured")
     limit = failure.get("limit")
@@ -317,7 +327,7 @@ def _first_failure_summary(payload: Mapping[str, Any]) -> dict[str, Any] | None:
 
     return {
         "stage": stage,
-        "time_s": time_s,
+        "time_s": time_s if math.isfinite(time_s) else None,
         "metric": metric,
         "measured": measured,
         "limit": limit,

@@ -4,6 +4,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +15,7 @@ from stair_mission_control_profile import (
     SLIP_SPRING_ACTIVE_S,
     SLIP_SPRING_GAIN_N_PER_M,
     apply_replant,
+    with_failed_replant,
 )
 from stair_mission_limits import configure_mission_torque_limits
 from stair_mission_reference import CORRIDOR_PROFILE, describe_reference, scheduled_landings
@@ -173,6 +175,23 @@ def make_mission(geometry, sequence, study, segments, ends, anchor, walk, args, 
         return nominal_arm
 
     return track, phase, command, saved, new_ends, details, arm_command, feedback
+
+
+def first_component_failure(verdicts, *, first_fields_only=False):
+    failures = []
+    for verdict in verdicts:
+        if not verdict:
+            continue
+        if not first_fields_only and verdict.get("failures"):
+            failures.extend(verdict["failures"])
+        elif verdict.get("first_failure") is not None:
+            failures.append(verdict["first_failure"])
+
+    def time_order(failure):
+        time_s = failure.get("time_s")
+        return time_s if isinstance(time_s, (int, float)) and math.isfinite(time_s) else math.inf
+
+    return min(failures, key=time_order, default=None)
 
 
 def run(args):
@@ -412,16 +431,8 @@ def run(args):
             "physical_replant": physical_replant,
         }
         if not physical_replant["verified"]:
-            failure = {
-                "stage": "prewalk",
-                "time_s": replant_time_s,
-                "metric": "physical_replant",
-                "measured": False,
-                "limit": "released, positive measured lift, and reloaded within 0.035 m",
-            }
-            result["walking"]["verified"] = False
-            result["walking"]["failures"].append(failure)
-            result["walking"]["first_failure"] = failure
+            walking = with_failed_replant(walking, replant_time_s)
+            result["walking"] = walking
     if feedback is not None:
         result["arm_feedback"] = feedback.details()
     if args.extent != "approach":
@@ -446,17 +457,12 @@ def run(args):
                 low_load_metadata=low_result["metadata"],
                 mission_metadata=metadata,
             )
-    observed_failures = [walking["first_failure"]]
-    for component in ("valve", "mission", "validation"):
-        if component in result:
-            observed_failures.append(result[component]["first_failure"])
-    observed_failures = [f for f in observed_failures if f is not None]
-    if observed_failures:
+    first_failure = first_component_failure(
+        result.get(component) for component in ("walking", "valve", "mission", "validation")
+    )
+    if first_failure is not None:
         result["outcome"] = "physical_failed"
-        result["first_failure"] = min(
-            observed_failures,
-            key=lambda f: (f["time_s"] is None, f["time_s"] if f["time_s"] is not None else 0),
-        )
+        result["first_failure"] = first_failure
     else:
         result["outcome"] = "success"
     write_json(args.out / "result.json", result)

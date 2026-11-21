@@ -8,7 +8,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 from render_stair_mission import build_model
-from replay_stair_mission import SHIFT_SECONDS
+from replay_stair_mission import SHIFT_SECONDS, first_component_failure
 from replay_stair_sequence import MAX_FOOT_XY_ERROR_M, evaluate_sequence, measure_milestone
 from stair_mission_control_profile import (
     REPLANT_AFTER_LANDING,
@@ -19,6 +19,7 @@ from stair_mission_control_profile import (
     SLIP_SPRING_GAIN_N_PER_M,
     STANCE_SPRING_GAIN_N_PER_M,
     TERMINAL_OVERTRAVEL_DEG,
+    with_failed_replant,
 )
 from stair_mission_reference import verified_landings
 from stair_mission_route import route
@@ -35,6 +36,18 @@ def recorded_task_duration(motion):
     reference_step_s = 0.02
     declared = float(motion["boundaries_s"]["duration"])
     return round(declared / reference_step_s) * reference_step_s
+
+
+def failed_replant_verdicts(walking, replant_time_s, manifest):
+    observed = with_failed_replant(walking, replant_time_s)
+    writer = manifest.get("source_sha256", {}).get("tools/replay_stair_mission.py")
+    # The frozen writer appended a failed relanding and made it the first walking failure.
+    if (
+        manifest.get("control_profile", {}).get("name") == RL_REPLANT_PROFILE
+        and writer == "511f2ba2595fd6fd0691799b0999139a3eb2fdcaa1f5b566176b3f4697adcb79"
+    ):
+        return observed, with_failed_replant(walking, replant_time_s, archived_order=True)
+    return observed, observed
 
 
 def file_sha(path):
@@ -225,6 +238,7 @@ def verify(folder, walk=None):
             report["actuation_period_s"] = manifest["actuation_period_s"]
             report["physics_steps_per_actuation_tick"] = stride
         comparisons = {}
+        recorded_walking = None
         if optional <= set(trace):
             walking = measured_walk(
                 geo,
@@ -276,6 +290,13 @@ def verify(folder, walk=None):
             comparisons["control_profile_physics"] = (
                 physical_replant == official.get("control_profile", {}).get("physical_replant")
             )
+            if not physical_replant["verified"] and "walking" in report:
+                report["walking"], recorded_walking = failed_replant_verdicts(
+                    report["walking"], replant_time_s, manifest
+                )
+                if recorded_walking is not report["walking"]:
+                    report["archived_walking_first_failure"] = recorded_walking["first_failure"]
+                comparisons["walking"] = recorded_walking == official.get("walking")
         if extent != "approach":
             valve = mission_verdict.evaluate_valve(trace, metadata)
             report["valve"] = valve
@@ -325,6 +346,20 @@ def verify(folder, walk=None):
                 comparisons["mission_first_failure"] = (
                     result["first_failure"] == official["mission"]["first_failure"]
                 )
+        if control_profile is not None and "walking" in report:
+            components = [report.get(name) for name in ("valve", "mission")]
+            report["first_failure"] = first_component_failure([report["walking"], *components])
+            # A failed separate low-load replay has its own clock and needs its own recording.
+            low = (official.get("validation") or {}).get("low_load")
+            if not low or low.get("verified") is True:
+                legacy_order = "archived_walking_first_failure" in report
+                expected = first_component_failure(
+                    [recorded_walking or report["walking"], *components],
+                    first_fields_only=legacy_order,
+                )
+                if legacy_order:
+                    report["archived_result_first_failure"] = expected
+                comparisons["overall_first_failure"] = expected == official.get("first_failure")
         report["comparison_with_original"] = comparisons
         report["reproduced"] = all(comparisons.values()) if comparisons else None
         return report
