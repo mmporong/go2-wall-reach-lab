@@ -2,11 +2,12 @@
 
 ## 지금 위치
 
-- 기준: 2026-11-20, `main`
+- 기준: 2026-11-21, `main`
 - 완료: S0~S9 (M0~M5) 전체, 결정 D1 반영
 - 2단계는 RBQ-10+RB1의 선박형 계단 왕복과 밸브 조작이다. T2 정적 조작력 평가를 통과했다. 8판은 종료 벌점 `−50`으로 500회 추가 학습했다. 13cm 내리막은 중간 정책 `9200`에서 닫힌·열린 각각 5/6을 확인했다. 19cm·50° 목표 계단에서는 최종 정책도 오르막에서 몸통이 3단과 충돌했다. [8판 CPU 대조와 실패 기점](docs/stair-v8-training.md)
 - 50°·19cm 목표 계단 N1 물리 왕복을 736.0초 연속 재생으로 통과했다. 상부에서 179.91° 회전한 뒤 오르막 쪽으로 돌아서 후진으로 내려왔고, 출발점 28.2mm 이내에서 네 발로 정지했다. 착지 156회, 최대 토크 60.3%, 추종 오차 24.0mm를 확인했다. 전복·포화·발 이외 접촉은 없었다. [상승·회전·복귀 지지 하중](docs/stair-transfer-50deg.md)
 - 같은 50°·19cm 계단의 앞발 5단·뒷발 3단 자세에서 T3 밸브 90° 조작을 통과했다. 이상화한 핀 그립으로 실제 회전 저항 10.0N·m를 확인했고, 5초 동안 89.977~90.016°를 유지했다. 몸통 이동 5.25mm, 발 미끄러짐 4.44mm, 마찰 사용률 0.4704였다. [밸브 조작 재생과 M1 판정](docs/stair-valve-50deg.md)
+- 통합 시험에 앞서 N1 왕복 736초와 N3 핀 파지 21초를 새 CPU 프로세스에서 재현했다. 두 JSON은 기존 결과와 바이트 단위로 일치했다. T4의 경사 비교는 단 높이 190mm를 유지하고 50°와 60°를 시험한다. [기준 재현](evidence/stair-mission-20261121/baseline-comparison.json) · [고정한 조건과 판정](evidence/stair-mission-20261121/protocol.json)
 - 재현: `python tools/fetch_assets.py`, `python tools/run_matrix.py evidence/<ID>`, `python tools/mount_study.py evidence/<ID>`, `python -m go2_wall.transition --out <dir>`, `python -m go2_wall.lever --plan <plan.json> --out <dir> --pitch 40`, `python tools/run_conditions.py <plan.json> <dir>`, `python -m go2_wall.loads --mission <mission.npz>`, `python tools/render_mission.py <dir> <mp4>`, `python tools/integrator_study.py <dir>`, `python tools/free_rotation_order.py <json>`. 학습 처리량은 `docs/train-throughput.md`, 적분 오차는 `docs/integrator-accuracy.md`
 
 ## 조각 상태
