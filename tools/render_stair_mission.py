@@ -389,7 +389,13 @@ def video_samples(times, start, end, speed):
 
 
 def _subtitles(
-    path: Path, manifest: dict, mission: dict, start: float, end: float, speed: float
+    path: Path,
+    manifest: dict,
+    mission: dict,
+    start: float,
+    end: float,
+    speed: float,
+    walking_metrics: bool = False,
 ) -> None:
     times = mission["time_s"]
     stages = stage_labels(mission["stage"], manifest)
@@ -431,6 +437,12 @@ def _subtitles(
             f"힌지 {hinge:.2f}N·m  패드 {pad:.2f}N·m\\N"
             f"패드 법선력  위 {upper:.1f}N  아래 {lower:.1f}N"
         )
+        if walking_metrics and "stance_slip_m" in mission:
+            text += (
+                f"\\N지금까지 최대 지지발 미끄러짐 {mission['stance_slip_m'][index] * 1000:.3f}mm"
+            )
+        if walking_metrics and "unexpected_contact_force_n" in mission:
+            text += f"\\N비허용 접촉력 {mission['unexpected_contact_force_n'][index]:.2f}N"
         subtitle_start = _clock(frame / FPS)
         subtitle_end = _clock((frame + 1) / FPS)
         lines.append(f"Dialogue: 0,{subtitle_start},{subtitle_end},Box,{text}")
@@ -445,6 +457,7 @@ def render_video(
     end: float,
     speed: float = 1.0,
     valve_view: bool = False,
+    follow_base: bool = False,
 ) -> None:
     model, data = build_model(manifest)
     if mission["qpos"].shape[1] != model.nq:
@@ -454,7 +467,7 @@ def render_video(
     renderer = mujoco.Renderer(model, HEIGHT, WIDTH)
     targets = _heat_targets(model)
     subtitle = output.with_suffix(".ass")
-    _subtitles(subtitle, manifest, mission, start, end, speed)
+    _subtitles(subtitle, manifest, mission, start, end, speed, walking_metrics=follow_base)
     encoder = _encoder(output, subtitle)
     camera = mujoco.MjvCamera()
     settings = manifest["settings"]
@@ -464,11 +477,15 @@ def render_video(
     if valve_view:
         camera.lookat[:] = np.asarray(manifest["centre_m"]) + [-0.04, 0.0, -0.05]
         camera.distance, camera.azimuth, camera.elevation = 0.64, 75, -14
+    elif follow_base:
+        camera.distance, camera.azimuth, camera.elevation = 2.45, 65, -20
     times = mission["time_s"]
     ratio = torque_ratios(manifest, mission)
     for index in video_samples(times, start, end, speed):
         data.qpos[:] = mission["qpos"][index]
         data.qvel[:] = mission["qvel"][index]
+        if follow_base:
+            camera.lookat[:] = data.qpos[:3]
         for joint, geoms in enumerate(targets):
             model.geom_rgba[geoms] = _rgba(_colour(float(ratio[index, joint]), 1.0))
         mujoco.mj_forward(model, data)
@@ -492,8 +509,12 @@ def main() -> None:
     parser.add_argument(
         "--no-video", action="store_true", help="write the heatmap, peaks and load table"
     )
-    parser.add_argument(
+    camera = parser.add_mutually_exclusive_group()
+    camera.add_argument(
         "--valve-view", action="store_true", help="show the valve and both pads up close"
+    )
+    camera.add_argument(
+        "--follow-base", action="store_true", help="keep the robot in frame from floor to platform"
     )
     parser.add_argument("--speed", type=float, default=1.0, help="video speed; default: 1")
     args = parser.parse_args()
@@ -523,7 +544,9 @@ def main() -> None:
         )
         table.writerows(load_rows(manifest, view))
     if not args.no_video:
-        render_video(manifest, mission, output, start, end, args.speed, args.valve_view)
+        render_video(
+            manifest, mission, output, start, end, args.speed, args.valve_view, args.follow_base
+        )
 
 
 if __name__ == "__main__":

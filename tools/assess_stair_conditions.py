@@ -90,6 +90,64 @@ def _matches_changes(payload: Mapping[str, Any], changes: Mapping[str, Any]) -> 
     return True
 
 
+def _control_profile_verified(payload: Mapping[str, Any]) -> bool | None:
+    """Validate the measured replant structure when a result declares a control profile."""
+    profile = payload.get("control_profile")
+    if profile is None:
+        return None
+    if not isinstance(profile, Mapping):
+        return False
+    physical = profile.get("physical_replant")
+    if not isinstance(physical, Mapping):
+        return False
+    original = physical.get("original_scheduled_landings")
+    auxiliary = physical.get("auxiliary_replant_landings")
+    total = physical.get("total_scheduled_landings")
+    lift = physical.get("maximum_foot_lift_m")
+    minimum_load = physical.get("minimum_total_replant_leg_load_n")
+    relanding = physical.get("relanding")
+    if (
+        physical.get("verified") is not True
+        or (original, auxiliary, total) != (156, 1, 157)
+        or total != original + auxiliary
+        or physical.get("released_from_support") is not True
+        or not isinstance(lift, (int, float))
+        or not math.isfinite(lift)
+        or lift <= 0
+        or not isinstance(minimum_load, (int, float))
+        or not math.isfinite(minimum_load)
+        or minimum_load >= 1.0
+        or not isinstance(relanding, Mapping)
+        or relanding.get("moved_leg") != profile.get("replant_leg")
+    ):
+        return False
+    support = relanding.get("support")
+    error = relanding.get("terminal_foot_xy_error_m")
+    return bool(
+        isinstance(support, Mapping)
+        and support.get("all_expected_feet_ge_1n") is True
+        and isinstance(error, (int, float))
+        and math.isfinite(error)
+        and error <= 0.035
+    )
+
+
+def _frozen_scene_profile(profile: Mapping[str, Any]) -> dict[str, Any]:
+    """Map the protocol vocabulary to fields recorded in a mission scene."""
+    fields = {
+        "name": "name",
+        "replant_after_landing_index": "trigger_landing_index",
+        "replant_trigger_s": "trigger_time_s",
+        "replant_duration_s": "duration_s",
+        "replant_leg": "replant_leg",
+        "slip_spring_gain_n_per_m": "slip_spring_gain_n_per_m",
+        "slip_spring_active_s": "slip_spring_active_s",
+        "stance_spring_gain_n_per_m": "stance_spring_gain_n_per_m",
+        "terminal_overtravel_deg": "terminal_overtravel_deg",
+    }
+    return {scene_key: profile[protocol_key] for protocol_key, scene_key in fields.items()}
+
+
 def _outcome(payload: Mapping[str, Any]) -> str:
     extent = payload.get("extent")
     stated = payload.get("outcome") or payload.get("status")
@@ -111,6 +169,8 @@ def _outcome(payload: Mapping[str, Any]) -> str:
     if False in judgments:
         if extent == "full" or isinstance(_first_failure_summary(payload), Mapping):
             return "physical_failed"
+    if _control_profile_verified(payload) is False:
+        return "physical_failed"
     if isinstance(stated, str) and aliases.get(stated.lower()) in (
         "planning_failed",
         "physical_failed",
@@ -119,8 +179,7 @@ def _outcome(payload: Mapping[str, Any]) -> str:
     if extent == "full" and (payload.get("mission") or {}).get("verified") is True:
         return "success"
     if extent == "through-task" and all(
-        (payload.get(component) or {}).get("verified") is True
-        for component in ("walking", "valve")
+        (payload.get(component) or {}).get("verified") is True for component in ("walking", "valve")
     ):
         return "success"
 
@@ -193,6 +252,28 @@ def observed_settings(protocol, row, path, payload):
         hashes = scene["source_sha256"]
         if not hashes:
             raise ValueError(f"Missing controller source hashes for {row['id']}")
+        frozen_hashes = protocol.get("source_sha256")
+        if frozen_hashes is not None and hashes != frozen_hashes:
+            raise ValueError(
+                f"Controller source hashes differ from the frozen protocol for {row['id']}"
+            )
+        frozen_profile = protocol.get("control_profile")
+        if frozen_profile is not None:
+            if not isinstance(frozen_profile, Mapping):
+                raise ValueError("Frozen control profile must be an object")
+            expected_profile = _frozen_scene_profile(frozen_profile)
+            scene_profile = scene.get("control_profile")
+            result_profile = payload.get("control_profile")
+            if not isinstance(scene_profile, Mapping) or any(
+                scene_profile.get(key) != value for key, value in expected_profile.items()
+            ):
+                raise ValueError(
+                    f"Scene control profile differs from the frozen protocol for {row['id']}"
+                )
+            if not isinstance(result_profile, Mapping) or any(
+                result_profile.get(key) != scene_profile.get(key) for key in scene_profile
+            ):
+                raise ValueError(f"Result and scene control profiles disagree for {row['id']}")
     for k, v in target.items():
         if settings.get(k) != v:
             raise ValueError(f"{row['id']}: expected {k}={v}, observed {settings.get(k)}")

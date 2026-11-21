@@ -21,7 +21,7 @@ def _protocol():
     }
 
 
-def _write(path: Path, payload: dict, settings=None) -> Path:
+def _write(path: Path, payload: dict, settings=None, *, scene_extra=None, source=None) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     planner = {"planning": "test-revision"}
     payload = {**payload, "planner_source_sha256": planner}
@@ -29,7 +29,8 @@ def _write(path: Path, payload: dict, settings=None) -> Path:
         scene = {
             "extent": payload.get("extent"),
             "settings": settings or {},
-            "source_sha256": {"grasp": "test-revision"},
+            "source_sha256": source or {"grasp": "test-revision"},
+            **(scene_extra or {}),
         }
         scene["planner_source_sha256"] = planner
         raw = json.dumps(scene).encode()
@@ -43,6 +44,48 @@ def _write(path: Path, payload: dict, settings=None) -> Path:
         }
     path.write_text(json.dumps(payload), encoding="utf-8")
     return path
+
+
+def _frozen_profile():
+    return {
+        "name": "rl-mid-replant-k3075-v1",
+        "replant_after_landing_index": 15,
+        "replant_trigger_s": 78.8,
+        "replant_duration_s": 2.8,
+        "replant_leg": "RL",
+        "slip_spring_gain_n_per_m": 3075,
+        "slip_spring_active_s": [116.65, 129.4],
+        "stance_spring_gain_n_per_m": 2500,
+        "terminal_overtravel_deg": 1.3,
+    }
+
+
+def _recorded_profile(*, verified=True):
+    return {
+        "name": "rl-mid-replant-k3075-v1",
+        "trigger_landing_index": 15,
+        "trigger_time_s": 78.8,
+        "duration_s": 2.8,
+        "replant_leg": "RL",
+        "slip_spring_gain_n_per_m": 3075.0,
+        "slip_spring_active_s": [116.65, 129.4],
+        "stance_spring_gain_n_per_m": 2500.0,
+        "terminal_overtravel_deg": 1.3,
+        "physical_replant": {
+            "original_scheduled_landings": 156,
+            "auxiliary_replant_landings": 1,
+            "total_scheduled_landings": 157,
+            "minimum_total_replant_leg_load_n": 0.0,
+            "maximum_foot_lift_m": 0.05,
+            "released_from_support": True,
+            "relanding": {
+                "moved_leg": "RL",
+                "terminal_foot_xy_error_m": 0.001,
+                "support": {"all_expected_feet_ge_1n": True},
+            },
+            "verified": verified,
+        },
+    }
 
 
 def test_protocol_rows_expand_every_declared_group():
@@ -205,6 +248,106 @@ def test_through_task_walk_and_valve_pass_is_success(tmp_path):
     )
 
     assert report["conditions"][0]["outcome"] == "success"
+
+
+@pytest.mark.parametrize("physical", [None, {"verified": False}])
+def test_declared_profile_requires_a_verified_physical_replant(physical):
+    profile = _recorded_profile()
+    if physical is None:
+        profile.pop("physical_replant")
+    else:
+        profile["physical_replant"] = physical
+    payload = {
+        "extent": "through-task",
+        "outcome": "success",
+        "walking": {"verified": True},
+        "valve": {"verified": True},
+        "control_profile": profile,
+    }
+
+    assert conditions._outcome(payload) == "physical_failed"
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("total_scheduled_landings", 156),
+        ("released_from_support", False),
+        ("maximum_foot_lift_m", 0.0),
+        ("minimum_total_replant_leg_load_n", 1.0),
+    ],
+)
+def test_declared_profile_rejects_inconsistent_replant_measurements(field, value):
+    profile = _recorded_profile()
+    profile["physical_replant"][field] = value
+    payload = {
+        "extent": "through-task",
+        "walking": {"verified": True},
+        "valve": {"verified": True},
+        "control_profile": profile,
+    }
+
+    assert conditions._outcome(payload) == "physical_failed"
+
+
+def test_frozen_profile_and_source_certify_scoped_through_task_success(tmp_path):
+    profile = _recorded_profile()
+    source = {"controller": "frozen"}
+    protocol = {
+        **_protocol(),
+        "control_profile": _frozen_profile(),
+        "source_sha256": source,
+    }
+    result = _write(
+        tmp_path / "nominal" / "result.json",
+        {
+            "extent": "through-task",
+            "walking": {"verified": True},
+            "valve": {"verified": True},
+            "control_profile": profile,
+        },
+        scene_extra={
+            "control_profile": {
+                key: value for key, value in profile.items() if key != "physical_replant"
+            }
+        },
+        source=source,
+    )
+
+    report = conditions.aggregate(protocol, [result], relative_to=tmp_path)
+
+    assert report["conditions"][0]["outcome"] == "success"
+
+
+@pytest.mark.parametrize("mismatch", ["source", "scene_profile", "result_profile"])
+def test_frozen_profile_integrity_mismatch_is_rejected(tmp_path, mismatch):
+    source = {"controller": "frozen"}
+    profile = _recorded_profile()
+    scene_profile = {k: v for k, v in profile.items() if k != "physical_replant"}
+    protocol = {
+        **_protocol(),
+        "control_profile": _frozen_profile(),
+        "source_sha256": source,
+    }
+    observed_source = {"controller": "changed"} if mismatch == "source" else source
+    if mismatch == "scene_profile":
+        scene_profile["duration_s"] = 3.0
+    if mismatch == "result_profile":
+        profile["duration_s"] = 3.0
+    result = _write(
+        tmp_path / "nominal" / "result.json",
+        {
+            "extent": "through-task",
+            "walking": {"verified": True},
+            "valve": {"verified": True},
+            "control_profile": profile,
+        },
+        scene_extra={"control_profile": scene_profile},
+        source=observed_source,
+    )
+
+    with pytest.raises(ValueError, match="source hashes|control profile|control profiles"):
+        conditions.aggregate(protocol, [result], relative_to=tmp_path)
 
 
 def test_run_assignment_binds_category_to_one_result(tmp_path):

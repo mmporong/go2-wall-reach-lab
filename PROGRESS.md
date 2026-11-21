@@ -2,6 +2,8 @@
 
 ## 지금 위치
 
+- 976.240초 왕복 두 건의 공통 물리 배열 34개가 전부 일치했다. 구조 하중을 포함한 첫 기록 1,960,454,163바이트를 Git에 저장한 39조각에서 복원했고, 반복 시행의 원본도 SHA-256까지 재현했다. 최대 비허용 접촉은 198.941초에 왼쪽 앞 종아리와 계단 왼쪽 측면 지지대 사이에서 발생했다. 기체를 따라가는 영상에는 977프레임 각각의 지지발 미끄러짐과 비허용 접촉력을 표시했다. [976초 영상](evidence/stair-corridor-20261121/local-repair/full/first/route-follow.mp4) · [자막과 원시 시각 대조](evidence/stair-corridor-20261121/local-repair/full/first/route-follow.verify.json) · [원시 기록 복원과 재계산](docs/stair-contact-mission.md#976240초-연속-재생과-원시-기록-복원)
+
 - 왼쪽 뒷발을 같은 단에 다시 디디고 유지 종료 뒤 해당 다리에 토크 보정을 가한 시험에서, 원래 50° 경로의 바닥 출발부터 밸브 작업 직후까지 조작과 보행 판정을 함께 통과했다. 뒷발이 51.47mm 올라갔고 2.016초간 무부하였다. 최대 지지 미끄러짐 9.968mm, 조작 중 발 이동 4.945mm였다. 동일 조건 두 시행의 원시 SHA-256이 일치했다. [원래 경로의 단기 재생과 원시 기록](evidence/stair-corridor-20261121/replant/short-control/README.md)
 
 - 50°·단 높이 190mm에서 바닥 출발부터 10N·m 밸브 잠금·5초 유지·해제, 상부 179.926° 회전, 후진 하강과 바닥 정지까지 976.240초 연속 재생했다. 예정한 156회 착지 모두 지지했고 해제 뒤 860.176초 동안 레버와의 재접촉은 0회였다. 첫 기준 위반은 111.768초 왼쪽 뒷발의 지지 미끄러짐이었다. 왼쪽 앞 종아리와 계단 사이 최대 136.45N, 힘 분배 제약 완화 604회·계산 실패 8회가 뒤따라 엄격한 통합 임무는 미달이다. [물리 기록 재판정](evidence/stair-corridor-20261121/local-repair/full/repeat/raw-check.json) · [독립 검수](evidence/stair-corridor-20261121/local-repair/full/repeat/independent-review.json)

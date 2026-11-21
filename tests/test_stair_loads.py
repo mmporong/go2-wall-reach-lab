@@ -25,6 +25,27 @@ def loaded_floor_scene():
     return model, data
 
 
+def test_walking_caption_contract_detects_missing_and_truncated_channels(monkeypatch):
+    monkeypatch.syspath_prepend("tools")
+    from verify_stair_artifacts import check_walking_captions
+
+    times = np.array([0.001, 0.002])
+    data = {
+        "stance_slip_m": np.array([0.008, 0.010]),
+        "unexpected_contact_force_n": np.array([0, 12]),
+    }
+    slip = "지금까지 최대 지지발 미끄러짐 8.000mm\n지금까지 최대 지지발 미끄러짐 10.000mm"
+    contact = "\n비허용 접촉력 0.00N\n비허용 접촉력 12.00N"
+    assert check_walking_captions("", times, times, data) == {}
+    assert check_walking_captions(slip + contact, times, times, data, required=True) == {
+        "stance_slip_m": 2,
+        "unexpected_contact_force_n": 2,
+    }
+    for incomplete in ("", slip, slip + "\n비허용 접촉력 0.00N"):
+        with pytest.raises(ValueError, match="Walking captions differ"):
+            check_walking_captions(incomplete, times, times, data, required=True)
+
+
 def test_stair_loads_shapes_order_and_off_axis_projection():
     model, data = loaded_floor_scene()
     qpos, qvel, ctrl = data.qpos.copy(), data.qvel.copy(), data.ctrl.copy()

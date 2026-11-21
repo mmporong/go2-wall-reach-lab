@@ -11,6 +11,10 @@
 
 조작 중 발 중심의 이동 한계는 5mm이며, 지지 중 접촉점의 누적 미끄러짐 한계는 10mm다. 힘 분배 계산에서 제약 완화 604회, 실패 8회가 있었고, 전복·구동기 포화·상태 초기화·시뮬레이터 외력은 없었다. [시행 설정과 물리 판정](../evidence/stair-corridor-20261121/local-repair/full/repeat/result.json)
 
+왼쪽 앞 종아리가 닿은 곳은 계단의 왼쪽 측면 지지대(`stringerL`)였다. 첫 초과 시각 187.346초와 최대 하중 시각 198.941초의 관절 상태로 접촉 형상을 복원했다. 198.941초에 기록된 값은 136.4542N이고, 그 순간의 접촉력을 다시 풀면 136.4549N이다. 전체 최대 구동 토크는 186.351초 왼쪽 뒷다리 종아리 축의 118.44N·m였다. 발판 반력은 바닥 접근 중 35.205초에 왼쪽 뒷발에서 556.52N까지 올랐다. [접촉 지점과 힘](../evidence/stair-corridor-20261121/local-repair/full/contact-geometry.json) · [전체 하중표](../evidence/stair-corridor-20261121/local-repair/full/first/route-follow.loads.csv) · [기체를 따라가는 왕복 영상](../evidence/stair-corridor-20261121/local-repair/full/first/route-follow.mp4) · [첫 미끄러짐 8초](../evidence/stair-corridor-20261121/local-repair/full/first/slip-follow.mp4)
+
+111.768초의 기록은 네 다리 중 가장 큰 미끄러짐을 담는다. 원래 경로에서 별도로 수행한 129.750초 시험과 전 구간 기록의 34개 배열이 124.850초까지 같았다. 그 단기 시험 전부에서 왼쪽 앞발, 오른쪽 앞발, 오른쪽 뒷발의 최대값은 각각 9.288mm, 8.027mm, 9.541mm였다. 최초로 10mm를 넘은 다리는 왼쪽 뒷발로 확인됐다. [발별 최댓값과 두 기록의 대조](../evidence/stair-corridor-20261121/local-repair/full/slip-attribution.json)
+
 ## 50° 보행 대조와 60° 비교
 
 바닥에서 작업 자세까지 걸어온 뒤 10N·m 밸브를 다룬 129.750초 시행에서 처음으로 두 패드 조작 판정을 통과했다. 팔의 회전 말기 계획각을 92.6°로 두고 2초 동안 유지 자세의 91.4°로 되돌렸다. 실제 힌지는 5초 동안 89.757~90.068°를 유지했다. 패드 이탈 0초, 최대 발 이동 4.937mm, 몸통 이동 4.901mm였다. 해제 뒤에도 관찰한 이 시험에서 왼쪽 뒷발은 111.768초에 보행 미끄러짐 한계인 10mm를 넘었고 최대 13.312mm에 도달했다. 조작 중 발 중심 이동과 착지 뒤 발바닥 접촉점의 누적 미끄러짐은 각각 원래 정의로 계산했다. 독립 실행 두 건에서 1ms 원시 표본 129,750개와 34개 배열이 바이트 단위로 일치했다. [판정](../evidence/stair-corridor-20261121/floor-valve/raw-check.json) · [밸브와 보행 원시 데이터](../evidence/stair-corridor-20261121/floor-valve/raw-parts/parts.json) · [뒷발의 누적 이동 방향](../evidence/stair-corridor-20261121/floor-valve/rl-slip.json)
@@ -49,6 +53,8 @@ $report = Join-Path $env:TEMP ("stair-corridor-" + [guid]::NewGuid() + ".json")
 현재 제어기의 1N·m 대조는 1ms 물리 간격으로 각각 24.250초를 재생했다. 손을 닫은 시행은 양패드 접촉을 0.395초 유지하고 부하 구간에서 21.922° 회전했다. 축 방향 미끄러짐은 0.015mm였다. 손을 연 시행에서는 양패드 파지 시간이 0초이고 부하 구간 최대 각도는 7.199°였다. 두 원시 기록과 해당 제어 소스 해시는 함께 보관했다. [저부하와 열린 손 대조](../evidence/stair-corridor-20261121/tracked/low-control/results.json)
 
 10N·m에서 팔의 접근·회수와 몸통 전환을 합쳐 2.5초 줄이면 왼쪽 뒷발의 누적 미끄러짐은 13.312mm에서 12.736mm로 줄었다. 같은 시행은 유지 시작각이 89.7492°로 하한을 벗어났다. 시간을 5초 줄인 시행에서는 미끄러짐이 12.068mm였고, 왼쪽 앞다리 허벅지가 발판에 닿아 217.97N이 걸렸다. 원래 접근 시간, 변경한 시간표, 뒷발을 다시 디딘 시험을 각각의 실제 결과와 함께 보관했다. [시간표와 지지 조건별 재생 결과](../evidence/stair-corridor-20261121/tracked/approach-comparison.json)
+
+53,020개 자세로 감속 범위를 넓힌 대조 경로에서는 두 번의 998.215초 재생 모두 착지 지지 24/156회, 191.086초 전복을 기록했다. 두 시행의 공통 배열 34개는 물리 스텝 998,215개 전부에서 일치했다. 위에서 156/156회를 기록한 경로는 상승·하강 두 곳의 자세를 보정한 별도 입력을 썼다. [감속 범위를 넓힌 경로의 전 구간 판정](../evidence/stair-corridor-20261121/tracked/full/measurements.json) · [해당 경로의 독립 반복](../evidence/stair-corridor-20261121/tracked/full/reproduction.json)
 
 ## 768초 기준 임무와 하중
 
@@ -146,7 +152,68 @@ $report = Join-Path $env:TEMP ("stair-corridor-" + [guid]::NewGuid() + ".json")
 
 물리 스텝이 5ms인 13개 조건은 계측 코드를 바꾸기 전후 두 프로세스에서 공통 원시 배열이 모두 일치했다. 2.5ms 물리 스텝에서 구동기까지 2.5ms마다 갱신한 예비 시행은 시작각이 0.373°였다. 조건표에는 5ms 동안 명령을 유지해 얻은 0.275°를 사용했다. [13조건 원시 대조와 제어 주기 영향](../evidence/stair-mission-20261121/conditions/physical-b/fixed-rate-crosscheck.json)
 
-## 재현
+## 976.240초 연속 재생과 원시 기록 복원
+
+두 CPU 프로세스가 각각 바닥에서 시작했다. 한 시행은 구조 하중 여섯 항목을 추가로 관측했다. 두 시행의 공통 34개 배열이 976,240스텝 전체에서 바이트 단위로 일치했다. 구조 하중을 포함한 원본은 1,960,454,163바이트이며 39조각으로 저장했다. 반복 시행은 758,489,872바이트다. 종료 시 밸브각은 90.000°였다. [두 시행 대조](../evidence/stair-corridor-20261121/local-repair/full/reproduction.json) · [입력과 원시 SHA-256](../evidence/stair-corridor-20261121/local-repair/full/inputs.json) · [전체 영상](../evidence/stair-corridor-20261121/local-repair/full/first/full-trip.mp4) · [첫 미끄러짐 영상](../evidence/stair-corridor-20261121/local-repair/full/first/first-slip.mp4) · [관절·발판 하중](../evidence/stair-corridor-20261121/local-repair/full/first/full-trip.heatmap.html)
+
+아래 명령은 파일을 복원하고 두 시행을 각각 다시 판정한다. 세 번째로 복원하는 132,915스텝은 같은 보행 참조로 별도로 실행한 기준 조건의 작업 직후까지다. 끝난 위치와 저장된 물리 배열은 전 구간의 앞부분과 일치한다. [기준 조건의 독립 실행 대조](../evidence/stair-corridor-20261121/local-repair/full/nominal-prefix.json)
+
+```powershell
+cd "$HOME/go2-wall-reach-lab"
+$suite = 'evidence/stair-corridor-20261121'
+$full = "$suite/local-repair/full"
+$walk = "$suite/local-repair/walk50.npz"
+$verification = Join-Path $env:TEMP ('rbq-976-' + [guid]::NewGuid())
+foreach ($run in 'first','repeat') {
+    New-Item -ItemType Directory -Path "$verification/$run" | Out-Null
+    Copy-Item -LiteralPath "$full/$run/scene.json","$full/$run/result.json" -Destination "$verification/$run"
+}
+$py = (Resolve-Path '.venv/Scripts/python.exe').Path
+& $py tools/stair_trace_parts.py restore "$full/first/raw-parts" "$verification/first/mission.npz"
+$repeatHash = (Get-Content -Raw "$full/repeat/result.json" | ConvertFrom-Json).raw_sha256
+& $py tools/stair_trace_parts.py restore-without-loads "$verification/first/mission.npz" "$verification/repeat/mission.npz" --sha256 $repeatHash
+foreach ($run in 'first','repeat') {
+    & $py tools/verify_stair_replay.py "$verification/$run" "$verification/$run/verdict.json" --walk $walk --require-full-endpoint
+}
+& $py tools/stair_trace_parts.py restore-prefix "$verification/repeat/mission.npz" "$verification/nominal.npz" --samples 132915 --sha256 c39e16bb2061001ed6ed502fa8d17d56e7189fa3bf854868fe0c8a6b9a670db2
+```
+
+물리를 새로 계산할 때는 아래와 같이 기록에 사용한 소스 커밋과 같은 상대경로에 입력을 둔다. 13개 소스 파일의 해시와 RBQ 모델 자산 18개를 대조했다. 이 구성으로 바닥 출발부터 작업 다음 착지까지 별도 재생한 파일이 같은 환경의 원시 파일과 일치했다. [실행 환경과 자산](../evidence/stair-corridor-20261121/local-repair/inputs.json) · [고정 소스로 다시 실행한 결과](../evidence/stair-corridor-20261121/local-repair/source-replay.json)
+
+```powershell
+cd "$HOME/go2-wall-reach-lab"
+$repo = (Get-Location).Path
+$py = (Resolve-Path '.venv/Scripts/python.exe').Path
+$relative = 'evidence/stair-corridor-20261121'
+$spec = Get-Content -Raw "$relative/local-repair/inputs.json" | ConvertFrom-Json
+$trial = Join-Path $env:TEMP ('rbq-976-sim-' + [guid]::NewGuid())
+$src = Join-Path $trial 'source'
+New-Item -ItemType Directory -Path $trial | Out-Null
+$paths = @($spec.frozen_source_reproduction.input_data)
+git archive --format=zip -o "$trial/source.zip" $spec.controller_source_commit -- @paths
+Expand-Archive -LiteralPath "$trial/source.zip" -DestinationPath $src
+New-Item -ItemType Directory -Path "$src/.assets" | Out-Null
+Copy-Item -LiteralPath "$repo/.assets/rbq" -Destination "$src/.assets/rbq" -Recurse
+foreach ($inputFile in "$relative/local-repair/walk50.npz","$relative/tracked/low-control/loaded.json.gz") {
+    $dest = Join-Path $src $inputFile
+    New-Item -ItemType Directory -Path (Split-Path $dest) -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $repo $inputFile) -Destination $dest
+}
+$env:PYTHONPATH = "$src/src"
+$env:OPENBLAS_NUM_THREADS = '1'
+$env:MKL_NUM_THREADS = '1'
+$env:OMP_NUM_THREADS = '1'
+$env:CUDA_VISIBLE_DEVICES = '-1'
+$arguments = @('--walk',"$src/$relative/local-repair/walk50.npz",'--extent','full','--corridor-feedback',
+    '--timestep','0.001','--motion-seconds','9','--jaw-load-bias-m','0.0005',
+    '--stance-spring-gain-n-per-m','2500','--terminal-overtravel-deg','1.2',
+    '--low-run',"$src/$relative/tracked/low-control/loaded.json.gz")
+& $py "$src/tools/replay_stair_mission.py" "$trial/first" @arguments --capture-loads
+& $py "$src/tools/replay_stair_mission.py" "$trial/repeat" @arguments
+& $py "$src/tools/compare_stair_replays.py" "$trial/first" "$trial/repeat" "$trial/comparison.json" --require-same-source --allow-load-observer
+```
+
+## 768초 기준 임무 재현
 
 보행 계획 원본 커밋은 `25117a003b785a0358ae77eaf2dd61628edf6d84`이고, 정격 조건표의 물리 재생 원본은 `874f3bee820322502f0025180c4f279308d353c0`이다. 보행 계획 10개 파일과 재생 11개 파일의 SHA-256을 시행 매니페스트와 대조했다. 아래 명령은 각 커밋의 체크아웃에서 실행한다. 먼저 자산을 준비하고 계획 원본에서 참조 경로를 생성한 뒤, 물리 재생 원본에서 같은 경로를 읽는다. 출력 경로는 새 이름을 사용한다. [체크아웃과 조건별 정확한 인자](../evidence/stair-mission-20261121/conditions/physical-b/inputs.json)
 

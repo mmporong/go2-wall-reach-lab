@@ -40,7 +40,28 @@ def movie_info(video):
     return json.loads(output)["streams"][0]
 
 
-def verify(run_dir, video, speed, start=None):
+def check_walking_captions(subtitle, labels, times, raw, *, required=False):
+    """Check the walking measurements printed alongside each physical timestamp."""
+    after = np.minimum(np.searchsorted(times, labels), len(times) - 1)
+    before = np.maximum(after - 1, 0)
+    closest = np.where(abs(times[after] - labels) < abs(times[before] - labels), after, before)
+    checks = {}
+    for title, key, scale, decimals in (
+        ("지금까지 최대 지지발 미끄러짐", "stance_slip_m", 1000.0, 3),
+        ("비허용 접촉력", "unexpected_contact_force_n", 1.0, 2),
+    ):
+        if required or title in subtitle:
+            if key not in raw:
+                raise ValueError(f"Missing raw walking measurements for {key}")
+            recorded = re.findall(re.escape(title) + r" ([0-9.]+)", subtitle)
+            measured = [f"{value * scale:.{decimals}f}" for value in raw[key][closest]]
+            if recorded != measured:
+                raise ValueError(f"Walking captions differ from recorded {key}")
+            checks[key] = len(recorded)
+    return checks
+
+
+def verify(run_dir, video, speed, start=None, *, require_walking_captions=False):
     manifest = json.loads((run_dir / "scene.json").read_text(encoding="utf-8"))
     peaks = json.loads(video.with_suffix(".peaks.json").read_text(encoding="utf-8"))
     info = movie_info(video)
@@ -63,6 +84,9 @@ def verify(run_dir, video, speed, start=None):
         limit = min(speed / fps, manifest["timestep_s"] + 0.00051)
         if np.max(frame_error) > limit:
             raise ValueError(f"Caption differs from frame time by {np.max(frame_error)} s")
+        walking_captions = check_walking_captions(
+            subtitle, labels, times, data, required=require_walking_captions
+        )
         limits = np.asarray(manifest.get("joint_limits_nm", torque_limits("rb1")))
         forces = np.linalg.norm(data["foot_surface_force_world_n"][mask], axis=-1)
         torque = np.abs(data["torque_nm"][mask])
@@ -108,7 +132,8 @@ def verify(run_dir, video, speed, start=None):
         }
         if "joint_torque_nm" in checks:
             sensors["joint_torque_nm"] = (
-                "joint_torque", peaks["metrics"]["joint_torque_nm"]["item"]
+                "joint_torque",
+                peaks["metrics"]["joint_torque_nm"]["item"],
             )
         for name, sensor in sensors.items():
             row = rows[sensor]
@@ -130,6 +155,7 @@ def verify(run_dir, video, speed, start=None):
         "playback_speed": speed,
         "duration_s": float(info["duration"]),
         "max_caption_time_error_s": float(frame_error.max()),
+        **({"walking_caption_samples": walking_captions} if walking_captions else {}),
         "physical_seconds_per_frame": speed / fps,
         "sha256": {p.name: digest(p) for p in files},
     }
@@ -142,8 +168,19 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--speed", type=float, required=True)
     parser.add_argument("--start", type=float, help="physical start time of a custom window")
+    parser.add_argument(
+        "--require-walking-captions",
+        action="store_true",
+        help="require slip and unexpected-contact measurements on every frame",
+    )
     args = parser.parse_args()
-    result = verify(args.run_dir, args.video, args.speed, args.start)
+    result = verify(
+        args.run_dir,
+        args.video,
+        args.speed,
+        args.start,
+        require_walking_captions=args.require_walking_captions,
+    )
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(result, stream, indent=2, allow_nan=False)
         stream.write("\n")
