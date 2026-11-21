@@ -10,6 +10,7 @@ import numpy as np
 from replay_stair_sequence import evaluate_sequence
 from replay_stair_transfer import TIMESTEP_S
 from stair_mission_limits import configure_mission_torque_limits
+from stair_mission_reference import describe_reference, scheduled_landings
 from stair_mission_route import load, planner_source_hashes, route, sample_walk, source_hashes
 from stair_mission_trace import (
     PAD_PAIRS,
@@ -31,6 +32,7 @@ SHIFT_SECONDS = 3.0
 SOURCE_PATHS = (
     "tools/replay_stair_mission.py",
     "tools/stair_mission_route.py",
+    "tools/stair_mission_reference.py",
     "tools/stair_mission_trace.py",
     "tools/replay_stair_sequence.py",
     "src/go2_wall/grasp_motion.py",
@@ -184,11 +186,14 @@ def run(args):
         if override is not None:
             settings[key] = override
     geometry, seq, study, segments, ends, anchor = route(settings["slope_deg"], settings["rise_m"])
+    walking_reference = None
     if args.walk:
         with np.load(args.walk, allow_pickle=False) as cache:
             dimensions = (float(cache["slope_deg"]), float(cache["rise_m"]))
             if dimensions != (settings["slope_deg"], settings["rise_m"]):
                 raise ValueError("Walking reference has different stair geometry")
+            ends, profile = scheduled_landings(cache, ends, anchor, *dimensions)
+            walking_reference = describe_reference(args.walk, profile)
             walk = {key: cache[key] for key in ("time", *TRACK_FIELDS)}
             planner_version = (
                 json.loads(str(cache["planner_source_sha256"]))
@@ -248,6 +253,8 @@ def run(args):
         "source_sha256": versions,
         "planner_source_sha256": planner_version,
     }
+    if walking_reference is not None:
+        manifest["walking_reference"] = walking_reference
     write_json(args.out / "scene.json", manifest)
     manifest_hash = hashlib.sha256((args.out / "scene.json").read_bytes()).hexdigest()
     physics = {"timestep": args.timestep}

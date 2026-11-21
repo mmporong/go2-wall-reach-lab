@@ -246,7 +246,7 @@ def evaluate_sequence(geometry, plan, ends, model, metrics, log, *, round_trip=F
         "rise_m": rise,
         "foot_order": LEGS,
         "verified_sequence": bool(verified),
-        "physics_timestep_s": TIMESTEP_S,
+        "physics_timestep_s": float(metrics.get("physics", {}).get("timestep", model.opt.timestep)),
         "contact_record_interval_s": float(log["time"][1] - log["time"][0]),
         "maximum_base_x_m": float(log["base"][:, 0].max()),
         "maximum_base_z_m": float(log["base"][:, 2].max()),

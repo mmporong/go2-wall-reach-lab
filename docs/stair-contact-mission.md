@@ -2,6 +2,23 @@
 
 50°·단 높이 190mm 계단에서 RBQ-10과 RB1의 계단 왕복과 10N·m 두 패드 밸브 조작은 각각 통과했다. 바닥부터 두 작업을 이어 실행한 기준 임무는 두 번 모두 실패했다. 97.625초에 아래 패드 접촉이 끊겼고, 이후 예정 착지 156회 중 27회만 지지 하중을 충족했다. 두 시행 모두 201.290초에 전복됐으며 상부 회전과 바닥 복귀에 도달하지 못했다. 측정 환경은 로컬 MuJoCo 4.0 CPU 시뮬레이션이다. [전체 재생 영상](../evidence/stair-mission-20261121/full/first/full-trip.mp4) · [첫 실패 확대 영상](../evidence/stair-mission-20261121/full/first/pad-loss.mp4) · [독립 재판정](../evidence/stair-mission-20261121/audit/final-review.json)
 
+## 50° 보행 대조와 60° 비교
+
+같은 50°·190mm 보행 참조와 5ms 모터 주기로 밸브 없는 계단을 두 번 재생했다. 물리 간격 1ms와 5ms 모두 736초간 156회 착지 하중, 상부 회전, 바닥 복귀를 충족했다. 마지막 0.5초 동안 출발점과의 최대 수평 거리는 각각 28.21mm와 28.25mm였다. [원시 지지 하중 재판정](../evidence/stair-corridor-20261121/walk-control/raw-check.json)
+
+60°·190mm에서는 기존 참조의 몸통과 3단이 13.60초에 0.684mm 겹쳤다. 선택한 몸통 경로는 그 구간을 통과하고 일곱 번째 착지까지 계획할 수 있었다. 38.06초에 왼쪽 뒷발을 들면서 발 위치 오차가 2.927mm에 이르러 2mm 허용치를 넘었다. 탐색한 몸통 자세 4,374개 중 13개가 성긴 표본에서 하중 이송과 스윙을 충족했지만, 어느 후보도 20ms 간격의 연속 검사를 통과하지 못했다. [자세 탐색](../evidence/stair-corridor-20261121/ship60/swing_pose_search.json) · [두 경계의 재현 코드](../evidence/stair-corridor-20261121/ship60/replay.py)
+
+50°에서 레버 옆으로 지나려는 첫 후보는 작업 자세 이후 발 디딜 곳을 옆으로 옮기고, 상부와 승강장에서는 보행 전체를 72mm 옮긴다. 36,801개 참조 자세에서 닫힌 레버와의 최소 거리는 11.065mm였다. 바뀐 28,104개 자세를 마찰 여유를 포함한 계수 0.42로 다시 계산해 얻은 최대 관절 토크 비율은 0.612였다. 이 수치의 범위는 저장한 계획 표본이다. 표본 사이에서는 별도 보간과 물리 재생이 필요하다. [보행 참조](../evidence/stair-corridor-20261121/lateral/walk50.npz) · [기하 검사](../evidence/stair-corridor-20261121/lateral/geometry.json) · [정역학 검사](../evidence/stair-corridor-20261121/lateral/static.json)
+
+아래 명령은 50° 파일에서 발 목표와 참조 시각을 재구성하고, 원래 계단 제어기가 사용하는 마찰 여유와 토크 한계로 하중을 다시 계산한다. 두 번째 명령은 60°의 원래 경로와 수정 경로에서 각각 처음 한계를 넘긴 표본을 재현한다.
+
+```powershell
+cd "$HOME/go2-wall-reach-lab"
+$report = Join-Path $env:TEMP ("stair-corridor-" + [guid]::NewGuid() + ".json")
+.venv/Scripts/python tools/check_stair_corridor.py evidence/stair-corridor-20261121/lateral/walk50.npz $report --check-statics
+.venv/Scripts/python evidence/stair-corridor-20261121/ship60/replay.py
+```
+
 ## 768초 기준 임무와 하중
 
 서로 다른 두 프로세스가 각자 바닥에서 출발해 하나의 물리 상태로 768.000초를 계산했다. 시행당 153,600스텝, 예정 착지 156개를 마지막 관측까지 전부 검사했다. 두 원시 파일은 각각 336,161,212바이트이며 40개 배열과 파일 SHA-256이 일치했다. 초기화와 외력은 0이었다. [첫 시행 재판정](../evidence/stair-mission-20261121/full/first/raw-check.json) · [반복 시행 재판정](../evidence/stair-mission-20261121/full/repeat/raw-check.json) · [두 파일 대조](../evidence/stair-mission-20261121/full/two-process-comparison.json)

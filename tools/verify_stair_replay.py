@@ -10,6 +10,7 @@ import numpy as np
 from render_stair_mission import build_model
 from replay_stair_mission import SHIFT_SECONDS
 from replay_stair_sequence import evaluate_sequence
+from stair_mission_reference import verified_landings
 from stair_mission_route import route
 from stair_mission_trace import measured_walk
 
@@ -81,7 +82,7 @@ def grasp_diagnostics(model, data, source, poses, trace, valve, resistance):
     return result
 
 
-def verify(folder):
+def verify(folder, walk=None):
     path = folder / "mission.npz"
     scene_path = folder / "scene.json"
     manifest = json.loads(scene_path.read_bytes())
@@ -95,6 +96,13 @@ def verify(folder):
         if key in official and official[key] != actual:
             raise ValueError(f"{key} does not match the recorded result")
     geo, _, _, segments, ends, anchor = route(settings["slope_deg"], settings["rise_m"])
+    reference = manifest.get("walking_reference")
+    if reference is not None:
+        ends = verified_landings(
+            reference, walk, ends, anchor, settings["slope_deg"], settings["rise_m"]
+        )
+    elif walk is not None:
+        raise ValueError("This recording did not fingerprint its walking reference")
     model, data = build_model(manifest)
     metadata = official["audit"]
     dt = manifest["timestep_s"]
@@ -161,6 +169,8 @@ def verify(folder):
             "time_axis_verified": True,
             "stage_schedule_verified": True,
         }
+        if reference is not None:
+            report["verified_walk_sha256"] = reference["sha256"]
         if "actuation_period_s" in manifest:
             ratio = manifest["actuation_period_s"] / dt
             stride = round(ratio)
@@ -247,8 +257,9 @@ def main():
     parser.add_argument("folder", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--require-full-endpoint", action="store_true")
+    parser.add_argument("--walk", type=Path, help="original walking reference, for archived runs")
     args = parser.parse_args()
-    summary = verify(args.folder)
+    summary = verify(args.folder, args.walk)
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(summary, stream, indent=2, allow_nan=False)
         stream.write("\n")
