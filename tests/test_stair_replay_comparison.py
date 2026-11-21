@@ -26,6 +26,12 @@ def test_compare_preserves_signed_zero_and_effective_servo_period(tmp_path, monk
         np.savez_compressed(folder / "mission.npz", time_s=[0.005], force=[0.0])
     assert compare(first, second)["exact_raw_file_match"]
 
+    changed_source = {**scene, "source_sha256": {"controller": "changed"}}
+    (second / "scene.json").write_text(json.dumps(changed_source), encoding="utf-8")
+    instrumented = compare(first, second)
+    assert instrumented["same_scene_and_common_samples"]
+    assert not instrumented["same_source_scene_and_common_samples"]
+
     scene["actuation_period_s"] = 0.010
     (second / "scene.json").write_text(json.dumps(scene), encoding="utf-8")
     np.savez_compressed(second / "mission.npz", time_s=[0.005], force=[-0.0])

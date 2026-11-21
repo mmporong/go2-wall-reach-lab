@@ -115,6 +115,7 @@ def make_mission(geometry, sequence, study, segments, ends, anchor, walk, args, 
         motion_s=args.motion_seconds,
         resistance_nm=10.0,
         jaw_load_bias_m=args.jaw_load_bias_m,
+        terminal_overtravel_deg=getattr(args, "terminal_overtravel_deg", 0.0),
         durations_s={
             "settle": grasp_motion.DEFAULT_DURATIONS_S["settle"] + args.extra_settle_seconds
         },
@@ -418,6 +419,12 @@ def main():
         help="Use measured whole-body motor feedback alongside the closed valve",
     )
     parser.add_argument("--jaw-load-bias-m", type=float, default=0.0)
+    parser.add_argument(
+        "--terminal-overtravel-deg",
+        type=float,
+        default=0.0,
+        help="Extra planned tool angle at the rated stroke endpoint, unwound during settling",
+    )
     parser.add_argument("--stance-spring-gain-n-per-m", type=float, default=0.0)
     parser.add_argument("--extra-settle-seconds", type=float, default=0.0)
     for field in (

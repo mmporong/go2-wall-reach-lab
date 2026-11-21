@@ -98,6 +98,9 @@ def compare(first, second, *, allow_load_observer=False):
         "unmatched_sensor_fields": extra,
         "raw_differences": differences,
         "same_scene_and_common_samples": not mismatches and not differences,
+        "same_source_scene_and_common_samples": not changed_sources
+        and not mismatches
+        and not differences,
     }
 
 
@@ -106,6 +109,11 @@ def main():
     parser.add_argument("first", type=Path)
     parser.add_argument("second", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument(
+        "--require-same-source",
+        action="store_true",
+        help="Require identical controller source hashes as well as the same scene and samples",
+    )
     parser.add_argument(
         "--allow-load-observer",
         action="store_true",
@@ -120,7 +128,12 @@ def main():
         f"{len(result['checked_raw_fields'])} shared arrays, {result['physics_steps']} steps, "
         f"exact match: {result['same_scene_and_common_samples']}"
     )
-    if not result["same_scene_and_common_samples"]:
+    criterion = (
+        "same_source_scene_and_common_samples"
+        if args.require_same_source
+        else "same_scene_and_common_samples"
+    )
+    if not result[criterion]:
         raise SystemExit(1)
 
 

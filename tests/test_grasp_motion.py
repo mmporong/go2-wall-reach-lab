@@ -12,6 +12,37 @@ SAVED = {
 }
 
 
+def test_rated_terminal_overtravel_unwinds_before_five_second_hold(monkeypatch):
+    from go2_wall import stairs
+
+    monkeypatch.syspath_prepend("tools")
+    from stair_mission_route import route
+
+    geometry, _, study, _, _, _ = route(50.0, 0.19)
+    monkeypatch.setattr(stairs, "ARM", "rb1")
+    model, data = stairs.build_stairs(50.0, 0.19)
+    track, plan = grasp_motion.make_grasp_track(
+        model,
+        data,
+        {**study, "arm_stow_rad": geometry["arm_stow_rad"]},
+        study["candidates"][4],
+        target_deg=90.0,
+        motion_s=9.0,
+        resistance_nm=10.0,
+        jaw_load_bias_m=0.0005,
+        terminal_overtravel_deg=1.2,
+    )
+    assert plan["target_deg"] == 90.0
+    assert plan["command_target_deg"] == pytest.approx(92.6)
+    assert plan["hold_target_deg"] == pytest.approx(91.4)
+    borders = plan["boundaries_s"]
+    assert borders["hold"] - borders["settle"] == pytest.approx(5.0)
+    held = np.flatnonzero(track["stage"] == "hold")
+    assert held.size > 1
+    np.testing.assert_allclose(track["target"][held[-1], 12:], track["target"][held[0], 12:])
+    assert np.max(abs(track["target"][held[0], 12:] - track["target"][held[0] - 1, 12:])) < 0.001
+
+
 def test_grasp_frame_centres_jaws_and_tracks_valve_tangent():
     point, tangent, radial = grasp_motion.handle_frame(SAVED, 20.0)
     tip, rotation = grasp_motion.grasp_site_target(SAVED, 20.0)
@@ -20,8 +51,7 @@ def test_grasp_frame_centres_jaws_and_tracks_valve_tangent():
     assert np.isclose(np.linalg.det(rotation), 1.0, atol=1e-12)
     assert np.allclose(rotation[:, 0], tangent)
     assert np.allclose(
-        tip
-        - grasp_motion.PAD_CENTRE_BEHIND_TIP_M * rotation[:, 2],
+        tip - grasp_motion.PAD_CENTRE_BEHIND_TIP_M * rotation[:, 2],
         point,
     )
     assert np.isclose(np.linalg.norm(point - SAVED["centre_m"]), SAVED["handle_length_m"])
@@ -92,9 +122,7 @@ def test_arm_feedback_is_read_only_and_slew_limited():
         50.0, 0.19, SAVED["centre_m"], SAVED["start_deg"], SAVED["sense"], 0.12, 1.0
     )
     mujoco.mj_forward(model, data)
-    boundaries = grasp_motion._boundaries(
-        20.0, 4.0, grasp_motion.DEFAULT_DURATIONS_S
-    )
+    boundaries = grasp_motion._boundaries(20.0, 4.0, grasp_motion.DEFAULT_DURATIONS_S)
     command = grasp_motion.make_arm_target_command(SAVED, boundaries, 20.0, 4.0)
     nominal = np.zeros(6)
     qpos = data.qpos.copy()
@@ -113,7 +141,5 @@ def test_arm_feedback_is_read_only_and_slew_limited():
 
 def test_open_hand_control_never_requests_force_outside_actuator_limit():
     for position in np.linspace(0.0, grasp_motion.OPEN_FINGER_M, 21):
-        requested = grasp_motion.open_finger_command(
-            position, 0.0, force_limit_n=80.0
-        )
+        requested = grasp_motion.open_finger_command(position, 0.0, force_limit_n=80.0)
         assert 0.0 <= requested < 80.0

@@ -439,6 +439,7 @@ def make_grasp_track(
     resistance_nm: float,
     durations_s: dict[str, float] | None = None,
     jaw_load_bias_m: float = 0.0,
+    terminal_overtravel_deg: float = 0.0,
 ) -> tuple[dict, dict]:
     """Build a fixed-stance approach, contact operation, release, and retract track."""
     durations = {**DEFAULT_DURATIONS_S, **(durations_s or {})}
@@ -446,6 +447,11 @@ def make_grasp_track(
     operation_name = boundaries["operation_name"]
     command_target_deg = 23.0 if target_deg <= 20.0 + 1e-9 else 91.4
     hold_target_deg = command_target_deg
+    if not np.isfinite(terminal_overtravel_deg) or terminal_overtravel_deg < 0:
+        raise ValueError("Terminal overtravel must be finite and nonnegative")
+    if terminal_overtravel_deg and target_deg <= 20.0 + 1e-9:
+        raise ValueError("Terminal overtravel is defined for the rated valve turn")
+    command_target_deg += terminal_overtravel_deg
     feet = {leg: np.asarray(saved["feet_xyz_m"][leg], dtype=float) for leg in LEGS}
     stance = {leg: (feet[leg], "floor") for leg in LEGS}
     contacts = transition.contacts_for(stance)
