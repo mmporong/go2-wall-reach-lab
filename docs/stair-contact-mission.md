@@ -40,6 +40,25 @@
 
 앞발 5단·뒷발 3단의 작업 자세에서 회전 명령을 9초로 설정했다. 회전과 유지 중에는 지지발의 평면 이동에 따라 다리 모터 토크를 보정했다. 1ms 물리 스텝·5ms 명령 주기에서 두 번 모두 10N·m 밸브를 잠그고 5초간 90.066~90.068°를 유지했다. 최대 발 이동은 4.981mm, 몸통 이동은 4.952mm였다. 두 패드가 떨어진 뒤 5.767초에 밸브각은 90.001°였다. 두 독립 시행의 원시 파일이 바이트 단위로 같았다. 같은 명령의 5ms 물리 스텝에서는 패드 이탈이 130ms 지속했고 종료각은 35.483°였다. [입력·원시 기록·시간 간격별 판정](../evidence/stair-mission-20261121/grip-refinement/RESULTS.md)
 
+### 바닥에서 출발했을 때의 1ms 정착 시간 비교
+
+다리 모터로 지지발 위치를 보정하는 제어기를 일반 재생 명령에 연결했다. 작업 자세에서 시작한 1ms 재생은 10N·m·5초 유지·해제를 다시 통과했다. 같은 구현으로 1N·m 저부하를 시험하면 부하 구간에서 21.922° 회전했고 양패드 접촉은 0.395초 연속 유지됐다. 손을 계속 연 대조군의 파지 시간은 0초였다. [일반 실행 명령으로 생성한 세 원시 기록의 해시와 판정](../evidence/stair-mission-20261121/stance-feedback/standalone/results.json)
+
+아래 두 시행은 동일한 50°·190mm 참조 경로에서 열린 손으로 바닥을 출발했다. 정착 시간 2초와 4초를 비교했다. 회전 명령 9초와 뒤이은 유지 5초, 물리 스텝 1ms, 명령 주기 5ms, 발 위치 보정 이득 2,500N/m는 같다. 두 조건 모두 부하 16구간과 양패드 연속 접촉을 충족했고, 해제 후 13.685초까지 관찰했다. [입력·자료·실패 직전 장면](../evidence/stair-mission-20261121/stance-feedback/conditions.json)
+
+| 총 정착 시간 | 물리 기록 | 5초 유지각 | 최대 발 이동 | 해제 후 종료각 | 최초 위반 |
+|---|---:|---:|---:|---:|---|
+| 2초 | 129.750초 | 89.413~90.068° | 왼쪽 앞발 4.972mm | 90.000° | 108.851초 유지 시작각. 하한 89.75° |
+| 4초 | 131.750초 | 89.792~90.068° | 왼쪽 앞발 5.329mm | 90.000° | 111.851초 누적 지지발 미끄러짐 10mm 초과. 114.008초에는 왼쪽 앞발 이동도 5mm를 넘음 |
+
+정착을 늘린 시행에서 왼쪽 앞발은 유지 끝까지 시작점에서 좌우 방향으로 4.988mm 이동했다. 앞뒤·높이 성분을 합친 이동 거리는 5.329mm였다. 보행 기준은 발이 지지하는 동안 접선 속도를 적분해 미끄러짐을 계산한다. 네 발 중 이 값이 가장 큰 왼쪽 뒷발에서 각각 13.293mm와 13.738mm를 기록했다. [2초 정착 재판정](../evidence/stair-mission-20261121/stance-feedback/settle-2s/raw-check.json) · [4초 정착 재판정](../evidence/stair-mission-20261121/stance-feedback/settle-4s/raw-check.json)
+
+4초 정착 조건은 바닥부터 마지막 예정 착지까지 773.250초를 별도 프로세스에서 재생했다. 최초 위반은 111.851초의 보행 미끄러짐이었다. 137.554초에 패드 이외 부위가 레버에 90.63N을 가했다. 해당 시점의 원시 자세에서 레버에 닿은 기체 부위는 몸통이었다. 167.751초에는 26번째 착지에서 예정 지지 하중이 0N으로 떨어졌고, 175.050초에 해제된 밸브가 89.749°로 허용 하한을 벗어났다. 181.259초에 전복됐다. [접촉 전후 자세·힘과 전체 판정](../evidence/stair-mission-20261121/stance-feedback/inputs.json)
+
+156개 예정 착지 중 네 발의 지지 하중을 충족한 횟수는 25회였다. 플랫폼에서 네 발이 지지된 표본과 상부 회전 완료 표본은 모두 0개였다. 마지막 0.5초의 출발점 수평 오차는 최대 2.273m, 기울기는 최대 125.88°, 네 발 중 최소 바닥 하중은 0N이었다. 최종 밸브각은 73.348°였다. 독립 검수에서 156개 착지 판정과 해제 후 재접촉·전복·복귀 수치를 원시 배열로 재현했다. [773,250스텝 원시 재판정](../evidence/stair-mission-20261121/stance-feedback/full/raw-check.json) · [독립 검수 기록](../evidence/stair-mission-20261121/stance-feedback/full/independent-review.json)
+
+이 시행은 34개 채널을 기록했다. 지지면별 3축 반력과 장착부 하중을 포함한 영상·히트맵은 위 768초 기준 시험에서 얻었다. [상세 하중과 영상 대조](../evidence/stair-mission-20261121/full/first/full-trip.verify.json)
+
 ### 잠긴 밸브 옆에서 다시 걷기
 
 닫힌 레버 옆을 통과할 공간이 있는지 확인하려고 밸브를 처음부터 90°로 놓고 바닥에서 출발했다. 기존 보행은 100.307초에 몸통이 레버와 90.62N으로 충돌했다. 몸통을 낮추고 위치·기울기를 조정한 경로는 107.400초까지 예상 밖 접촉과 전복이 없었다. 이 구간의 최대 몸통 추종 오차는 18.87mm, 지지발 미끄러짐은 6.77mm였다. 원래 보행으로 돌아갈 때 107.412초에 추종 오차가 32.50mm로 30mm 한계를 넘었다. 따로 계획한 연장 구간도 107.270초에 추종 기준을 넘었다. [바닥 출발 우회 경로와 접촉 기록](../evidence/stair-mission-20261121/bypass/floor-route/README.md)
@@ -129,3 +148,52 @@ Copy-Item -LiteralPath "$suite/full/first/scene.json","$suite/full/first/result.
 ```
 
 닫힌 밸브 보행 진단 두 묶음은 커밋 `e1c37833738ee8bf1ee34da2b19f7016ff3bd305`에 소스와 입력이 함께 있다. 바닥 출발 우회 시험은 BLAS·OpenMP 스레드 환경변수를 비워 두고, 뒷발 순서 변경 시험은 두 값을 모두 1로 고정했다. 각 묶음의 매니페스트에 기록한 환경에서 원시 결과를 비교한다. [바닥 우회 실행법](../evidence/stair-mission-20261121/bypass/floor-route/README.md) · [뒷발 순서 변경 실행법](../evidence/stair-mission-20261121/bypass/swing-order/inputs.json)
+
+### 1ms 지지발 보정 제어기 재생
+
+이 비교는 `0db7b29e7130fbf7ad416dfb1986a32bb4f71c75`의 제어기와 공개된 `walk50.npz`를 사용한다. `--extra-settle-seconds 0`은 기본 정착 2초, `--extra-settle-seconds 2`는 총 정착 4초에 해당한다. 아래 명령은 새 임시 경로에 해당 버전의 모델 입력과 코드를 풀고 세 시행을 각각 새 프로세스로 시작한다. 재판정 명령은 현재 체크아웃에서 실행한다.
+
+```powershell
+cd "$HOME/go2-wall-reach-lab"
+$repo = (Get-Location).Path
+$suite = Join-Path $repo 'evidence/stair-mission-20261121'
+$trial = Join-Path $env:TEMP ('rbq-stance-' + [guid]::NewGuid())
+$src = Join-Path $trial 'source'
+$python = Join-Path $repo '.venv/Scripts/python.exe'
+$files = @('src', 'tools', 'configs', 'pyproject.toml', 'evidence/stair-mission-20261121/protocol.json', 'evidence/t1-stair-ascent-20261120/target-round-trip-geometry.json', 'evidence/t1-stair-ascent-20261120/target-round-trip-plan.json', 'evidence/t1-stair-posture-20261120/front-pair.json', 'evidence/t3-valve-20261120/fixed-body-candidates.json')
+New-Item -ItemType Directory -Path $trial | Out-Null
+git archive --format=zip -o "$trial/source.zip" 0db7b29e7130fbf7ad416dfb1986a32bb4f71c75 -- @files
+Expand-Archive -LiteralPath "$trial/source.zip" -DestinationPath $src
+New-Item -ItemType Directory -Path "$src/.assets" | Out-Null
+Copy-Item -LiteralPath "$repo/.assets/rbq" -Destination "$src/.assets/rbq" -Recurse
+$env:PYTHONPATH = "$src/src"
+$env:OPENBLAS_NUM_THREADS = $env:OMP_NUM_THREADS = $env:MKL_NUM_THREADS = '1'
+$env:CUDA_VISIBLE_DEVICES = '-1'
+$control = @('--walk', "$suite/full/walk50.npz", '--case', 'nominal', '--timestep', '0.001', '--motion-seconds', '9', '--jaw-load-bias-m', '0.0005', '--stance-spring-gain-n-per-m', '2500')
+foreach ($extra in 0,2) {
+    & $python "$src/tools/replay_stair_mission.py" "$trial/settle-$($extra + 2)s" @control --extent through-task --extra-settle-seconds $extra
+    if ($LASTEXITCODE -ne 0) { throw "정착 비교 재생 오류 $extra" }
+}
+& $python "$src/tools/replay_stair_mission.py" "$trial/full" @control --extent full --extra-settle-seconds 2 --low-run "$suite/conditions/physical-b/low-control/frozen-grip-loaded.json.gz"
+if ($LASTEXITCODE -ne 0) { throw '전체 재생 오류' }
+$env:PYTHONPATH = "$repo/src"
+& $python tools/verify_stair_replay.py "$trial/full" "$trial/full-check.json" --require-full-endpoint
+```
+
+기록만 확인하려면 아래 명령으로 11조각에서 513,334,086바이트 원본을 복원한다. 처음 131,750스텝은 별도로 실행한 4초 정착 시험과 바이트 단위로 일치한다. 재판정 출력의 `verdict comparison: True`는 저장한 실패 판정을 재현했다는 뜻이다. [원본 조각 해시](../evidence/stair-mission-20261121/stance-feedback/full/raw-parts/parts.json) · [입력·두 파일 대조](../evidence/stair-mission-20261121/stance-feedback/inputs.json)
+
+```powershell
+cd "$HOME/go2-wall-reach-lab"
+$suite = 'evidence/stair-mission-20261121/stance-feedback'
+$restored = Join-Path $env:TEMP ('rbq-stance-record-' + [guid]::NewGuid())
+$full = Join-Path $restored 'full'
+$prefix = Join-Path $restored 'settle-4s'
+New-Item -ItemType Directory -Path $full,$prefix -Force | Out-Null
+$env:PYTHONPATH = (Resolve-Path 'src').Path
+Copy-Item -LiteralPath "$suite/full/scene.json","$suite/full/result.json" -Destination $full
+Copy-Item -LiteralPath "$suite/settle-4s/scene.json","$suite/settle-4s/result.json" -Destination $prefix
+.venv/Scripts/python tools/stair_trace_parts.py restore "$suite/full/raw-parts" "$full/mission.npz"
+.venv/Scripts/python tools/stair_trace_parts.py restore-prefix "$full/mission.npz" "$prefix/mission.npz" --samples 131750 --sha256 801f7bc4e263367b5931ba3289c07e8b64f4ef4d3221ba29f585b1143ee9e77a
+.venv/Scripts/python tools/verify_stair_replay.py $full "$full/verdict.json" --require-full-endpoint
+.venv/Scripts/python tools/verify_stair_replay.py $prefix "$prefix/verdict.json"
+```

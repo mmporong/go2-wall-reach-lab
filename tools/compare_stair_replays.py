@@ -31,7 +31,7 @@ def compare(first, second):
     servo_periods = [s.get("actuation_period_s", s["timestep_s"]) for s in scenes]
     if servo_periods[0] != servo_periods[1]:
         mismatches.append("actuation_period_s")
-    for field in ("jaw_load_bias_m", "stance_spring_gain_n_per_m"):
+    for field in ("jaw_load_bias_m", "stance_spring_gain_n_per_m", "extra_settle_s"):
         if scenes[0].get(field, 0.0) != scenes[1].get(field, 0.0):
             mismatches.append(field)
     if any(s.get("stance_spring_gain_n_per_m", 0.0) for s in scenes):

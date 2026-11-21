@@ -34,7 +34,10 @@ def test_compare_preserves_signed_zero_and_effective_servo_period(tmp_path, monk
     assert not result["same_scene_and_common_samples"]
 
     scene.update(
-        jaw_load_bias_m=0.0005, stance_spring_gain_n_per_m=2500, stance_spring_active_s=[5.0, 21.25]
+        jaw_load_bias_m=0.0005,
+        stance_spring_gain_n_per_m=2500,
+        stance_spring_active_s=[5.0, 21.25],
+        extra_settle_s=2.0,
     )
     (second / "scene.json").write_text(json.dumps(scene), encoding="utf-8")
     assert set(compare(first, second)["scene_field_differences"]) == {
@@ -42,4 +45,5 @@ def test_compare_preserves_signed_zero_and_effective_servo_period(tmp_path, monk
         "jaw_load_bias_m",
         "stance_spring_gain_n_per_m",
         "stance_spring_active_s",
+        "extra_settle_s",
     }

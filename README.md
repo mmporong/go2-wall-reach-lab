@@ -19,7 +19,7 @@ Arm torques are judged against a limit derived from the rated payload; against t
 
 ## Phase 2 ship stair and valve results
 
-The second task closes a quarter-turn ball valve (10 N m, 83 N on a 0.12 m lever) while standing on a 50 to 60 degree ship stair. The initial static sweep evaluates every placement over the whole 90 degree stroke and searches for a body pose at each sample.
+The second task asks the RBQ-10 to climb a ship stair, close a quarter-turn ball valve against 10 N m (83 N on a 0.12 m lever), release it and return to the floor. The baseline stair has a 50-degree slope and 19 cm rise. The 60-degree comparison keeps the same rise.
 
 In the two 768 s continuous baseline runs, the RBQ-10 approached from the floor, turned the valve and lost lower-pad contact at 97.625 s. It met the support criterion at 27 of 156 scheduled landings and fell at 201.290 s before reaching the upper platform. Both independent runs produced identical 153,600-step recordings. The stair round trip and the rated two-pad manipulation each passed when evaluated separately. [Full video](evidence/stair-mission-20261121/full/first/full-trip.mp4) · [Contact-loss clip](evidence/stair-mission-20261121/full/first/pad-loss.mp4) · [Load heatmap](evidence/stair-mission-20261121/full/first/full-trip.heatmap.html) · [Independent audit](evidence/stair-mission-20261121/audit/final-review.json)
 
@@ -36,6 +36,7 @@ In the two 768 s continuous baseline runs, the RBQ-10 approached from the floor,
 - The fixed-controller comparison covers eight primary conditions and nine sensitivities. Three stair geometries fail during planning. All 14 physical replays violate a required condition before the next scheduled walking transfer ends. [Condition table, grip measurements and reproduction](docs/stair-contact-mission.md)
 - A 1 ms trial from the floor with 5 ms motor commands and a 0.5 mm jaw offset maintains bilateral contact throughout loaded rotation. The valve settles at 90.000 degrees after release. The hold starts at 89.050 degrees and foot displacement reaches 5.107 mm, outside the rated-task limits. [129.5 s continuous replay](evidence/stair-mission-20261121/floor-grip-refinement/raw-check.json) · [Time-step comparison from the manipulation stance](evidence/stair-mission-20261121/grip-c/results.json)
 - Starting from the manipulation stance, foot-position feedback through the leg motors and a 9 s rotation command complete the physical two-pad task twice at a 1 ms physics step. During the 5 s hold the valve stays at 90.066–90.068 degrees, foot displacement peaks at 4.981 mm, and the final angle after release is 90.001 degrees. The 5 ms sensitivity loses pad contact for 130 ms. [Inputs, raw traces and reproduction](evidence/stair-mission-20261121/grip-refinement/RESULTS.md)
+- With leg feedback and 4 s of settling, the floor-start trial held the valve at 89.792–90.068 degrees for 5 s. The left front foot moved 5.329 mm against a 5 mm limit. The matched 2 s settling trial kept foot displacement to 4.972 mm and entered the hold at 89.413 degrees. In the full 773.250 s trial with 4 s settling, the body contacted the released lever at 137.554 s and the robot fell at 181.259 s. It met the support requirement at 25 of 156 scheduled landings. [Matched settling trials](evidence/stair-mission-20261121/stance-feedback/conditions.json) · [Full replay and reconstruction](evidence/stair-mission-20261121/stance-feedback/inputs.json)
 
 ## Setup
 
@@ -66,6 +67,7 @@ python tools/integrator_study.py evidence/<run-id>
 python tools/free_rotation_order.py evidence/<run-id>/free_rotation.json
 python -m go2_wall.stairs --out evidence/<run-id> --arm <d1|z1|rb1>
 python -m go2_wall.valve_arc --out evidence/<run-id> --arm <d1|z1|rb1> --slope 50 --gap 3
+python tools/replay_stair_mission.py <new-run-dir> --walk evidence/stair-mission-20261121/full/walk50.npz --extent through-task --timestep 0.001 --motion-seconds 9 --jaw-load-bias-m 0.0005 --stance-spring-gain-n-per-m 2500 --extra-settle-seconds 2
 ```
 
 ## Layout
