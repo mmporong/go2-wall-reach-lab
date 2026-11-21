@@ -12,6 +12,21 @@ SAVED = {
 }
 
 
+def test_rated_tangent_load_relief_preserves_turn_and_releases_after_hold():
+    legacy = {"operation_name": "operate"}
+    schedule = {**legacy, "unload_start": 8.0, "unload_end": 9.0, "hold_load_fraction": 0.2}
+    for stage, at, expected in (
+        ("contact", 2.0, 0.0),
+        ("operate", 7.0, 1.0),
+        ("settle", 8.0, 1.0),
+        ("settle", 8.5, 0.6),
+        ("hold", 10.0, 0.2),
+        ("release", 15.0, 0.0),
+    ):
+        assert grasp_motion.turn_load_fraction(at, stage, schedule) == pytest.approx(expected)
+    assert grasp_motion.turn_load_fraction(10.0, "hold", legacy) == 1.0
+
+
 def test_rated_terminal_overtravel_unwinds_before_five_second_hold(monkeypatch):
     from go2_wall import stairs
 

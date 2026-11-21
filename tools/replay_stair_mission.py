@@ -92,6 +92,7 @@ def make_mission(geometry, sequence, study, segments, ends, anchor, walk, args, 
             from go2_wall.stair_open_balance import OpeningStanceControl
 
             saved["base_pose"] = OpeningStanceControl.work_pose(saved["base_pose"])
+            saved["opening_load_relief"] = {"delay_s": 2.0, "ramp_s": 0.8, "hold_fraction": 0.2}
             for leg in ("RL", "RR"):
                 saved["feet_xyz_m"][leg][0] -= OpeningStanceControl.REAR_OFFSET_M
     saved["handle_length_m"] = case["handle_length_m"]
@@ -578,11 +579,11 @@ def main():
     if args.opening_stance_feedback and args.control_profile:
         parser.error("The two profiles prescribe different rear-foot landings")
     for name, standard, at_station in (
-        ("motion_seconds", 8.75, 9.0),
+        ("motion_seconds", 8.75, 7.5 if args.opening_stance_feedback else 9.0),
         ("jaw_load_bias_m", 0.0, 0.0005),
         ("terminal_overtravel_deg", 0.0, 1.2),
         ("stance_spring_gain_n_per_m", 0.0, 2500.0),
-        ("extra_settle_seconds", 0.0, 5.0),
+        ("extra_settle_seconds", 0.0, 1.4 if args.opening_stance_feedback else 5.0),
     ):
         if getattr(args, name) is None:
             setattr(args, name, at_station if opening else standard)

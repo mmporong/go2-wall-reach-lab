@@ -446,6 +446,17 @@ def _sample_times(duration_s: float) -> np.ndarray:
     return times
 
 
+def turn_load_fraction(time_s: float, stage: str, boundaries: dict) -> float:
+    """Fraction of rated tangent load requested by the robot's inverse statics."""
+    if stage not in (boundaries["operation_name"], "settle", "hold"):
+        return 0.0
+    if "unload_start" not in boundaries:
+        return 1.0
+    start, end = boundaries["unload_start"], boundaries["unload_end"]
+    progress = transition.smooth((time_s - start) / (end - start))
+    return 1.0 - (1.0 - boundaries["hold_load_fraction"]) * progress
+
+
 def make_grasp_track(
     model: mujoco.MjModel,
     data: mujoco.MjData,
@@ -464,6 +475,20 @@ def make_grasp_track(
     if saved.get("release_open_before_clear"):
         durations["release"] = max(durations["release"], saved.get("release_duration_s", 3.5))
     boundaries = _boundaries(target_deg, motion_s, durations)
+    if "opening_load_relief" in saved:
+        relief = saved["opening_load_relief"]
+        delay, ramp, fraction = relief["delay_s"], relief["ramp_s"], relief["hold_fraction"]
+        if (
+            saved.get("operation") != "open"
+            or not np.isfinite([delay, ramp, fraction]).all()
+            or delay < 0
+            or ramp <= 0
+            or not 0.0 <= fraction <= 1.0
+        ):
+            raise ValueError("Invalid schedule for the opening controller's tangent load")
+        boundaries["unload_start"] = boundaries["operate"] + delay
+        boundaries["unload_end"] = boundaries["unload_start"] + ramp
+        boundaries["hold_load_fraction"] = fraction
     grip_lead_s = float(saved.get("grip_lead_s", 0.0))
     if not np.isfinite(grip_lead_s) or not 0.0 <= grip_lead_s < durations["contact"]:
         raise ValueError("Grip lead must be finite and shorter than the contact stage")
@@ -618,10 +643,7 @@ def make_grasp_track(
         data.qpos[arm_addresses] = arm
         data.qpos[finger.qposadr[0]] = OPEN_FINGER_M
         _, tangent, _ = handle_frame(saved, desired_angle)
-        if stage in (operation_name, "settle", "hold"):
-            load_progress = 1.0
-        else:
-            load_progress = 0.0
+        load_progress = turn_load_fraction(time_s, stage, boundaries)
         reaction = -load_progress * resistance_nm / saved["handle_length_m"] * tangent
         solution = solve_static(
             model, data, contacts, limits, tip_force=reaction, smooth=True

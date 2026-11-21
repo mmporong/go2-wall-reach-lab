@@ -176,20 +176,25 @@ def verify(folder, walk=None):
             grip_start = (
                 ends[anchor][0] + SHIFT_SECONDS + manifest["motion"]["boundaries_s"]["grip_start"]
             )
-            expected_controller = OpeningStanceControl(model, ends[anchor][0], grip_start)
-            if stance_settings != expected_controller.describe():
+            expected = OpeningStanceControl(model, ends[anchor][0], grip_start).describe()
+            if stance_settings.get("name") == "opening_stance_joint_feedback_v1":
+                expected.update(name="opening_stance_joint_feedback_v1", base_position_scale=1.5)
+                candidate["base_pose"][1] -= 0.016
+                approach = None
+            else:
+                candidate["base_pose"] = OpeningStanceControl.work_pose(candidate["base_pose"])
+                _, ends, approach = rear_foot_reference(
+                    geo,
+                    segments,
+                    ends,
+                    anchor,
+                    installed["feet_xyz_m"],
+                    OpeningStanceControl.REAR_OFFSET_M,
+                )
+            if stance_settings != expected:
                 raise ValueError(
                     "Recorded opening stance controller differs from its dated profile"
                 )
-            candidate["base_pose"] = OpeningStanceControl.work_pose(candidate["base_pose"])
-            _, ends, approach = rear_foot_reference(
-                geo,
-                segments,
-                ends,
-                anchor,
-                installed["feet_xyz_m"],
-                OpeningStanceControl.REAR_OFFSET_M,
-            )
             if manifest.get("opening_approach") != approach:
                 raise ValueError("Replanned working-tread footsteps differ from the recording")
         if (
@@ -273,6 +278,22 @@ def verify(folder, walk=None):
         }
         if reference is not None:
             report["verified_walk_sha256"] = reference["sha256"]
+        if opening:
+            angle = trace["valve_angle_deg"]
+            held = angle[trace["stage"] == "hold"]
+            observed = {
+                "hold_angle_min_deg": float(held.min()),
+                "hold_angle_max_deg": float(held.max()),
+                "last_valve_travel_deg": float(angle[-1]),
+                "duration_s": float(time[-1]),
+            }
+            if "stance_slip_m" in trace:
+                observed["full_route_max_stance_slip_m"] = float(trace["stance_slip_m"].max())
+            if "unload_start" in boundaries:
+                index = int(np.argmin(np.abs(time - (local_start + boundaries["unload_start"]))))
+                observed["tangent_unload_start_s"] = float(time[index])
+                observed["valve_travel_at_unload_start_deg"] = float(angle[index])
+            report["opening_observations"] = observed
         if "actuation_period_s" in manifest:
             ratio = manifest["actuation_period_s"] / dt
             stride = round(ratio)
@@ -433,7 +454,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--require-full-endpoint", action="store_true")
+    endpoint = parser.add_mutually_exclusive_group()
+    endpoint.add_argument("--require-full-endpoint", action="store_true")
+    endpoint.add_argument(
+        "--require-open-station",
+        action="store_true",
+        help="Require approach, two-pad opening and stationary endpoint to pass",
+    )
     parser.add_argument("--walk", type=Path, help="original walking reference, for archived runs")
     args = parser.parse_args()
     summary = verify(args.folder, args.walk)
@@ -447,6 +474,11 @@ def main():
             coverage["evaluated_landings"] != coverage["scheduled_landings"]
         ):
             raise SystemExit("The replay does not cover the last scheduled landing")
+    if args.require_open_station and (
+        summary["scope"] != "open-at-station"
+        or not all(summary.get(key, {}).get("verified") for key in ("walking", "valve", "station"))
+    ):
+        raise SystemExit("The approach, rated valve opening and stationary endpoint must all pass")
     if summary["reproduced"] is False:
         raise SystemExit(1)
 
