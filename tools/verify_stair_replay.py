@@ -24,6 +24,7 @@ from stair_mission_control_profile import (
 from stair_mission_reference import verified_landings
 from stair_mission_route import route
 from stair_mission_trace import measured_walk
+from stair_open_station import STATION_SECONDS, evaluate_station
 
 from go2_wall import grasp_motion, mission_verdict, stair_valve
 from go2_wall.statics import torque_limits
@@ -118,7 +119,7 @@ def verify(folder, walk=None):
     for key, actual in (("raw_sha256", raw_hash), ("scene_sha256", scene_hash)):
         if key in official and official[key] != actual:
             raise ValueError(f"{key} does not match the recorded result")
-    geo, _, _, segments, ends, anchor = route(settings["slope_deg"], settings["rise_m"])
+    geo, _, study, segments, ends, anchor = route(settings["slope_deg"], settings["rise_m"])
     reference = manifest.get("walking_reference")
     if reference is not None:
         ends = verified_landings(
@@ -160,6 +161,38 @@ def verify(folder, walk=None):
     metadata = official["audit"]
     dt = manifest["timestep_s"]
     extent = manifest["extent"]
+    opening = extent == "open-at-station"
+    if opening:
+        from go2_wall.open_valve_grasp import opening_candidate
+
+        installed = study["candidates"][4]
+        candidate = opening_candidate(installed)
+        stance_settings = manifest.get("walking_control")
+        if stance_settings is not None:
+            from go2_wall.stair_open_balance import OpeningStanceControl
+
+            grip_start = (
+                ends[anchor][0] + SHIFT_SECONDS + manifest["motion"]["boundaries_s"]["grip_start"]
+            )
+            expected_controller = OpeningStanceControl(model, ends[anchor][0], grip_start)
+            if stance_settings != expected_controller.describe():
+                raise ValueError(
+                    "Recorded opening stance controller differs from its dated profile"
+                )
+            candidate["base_pose"] = OpeningStanceControl.work_pose(candidate["base_pose"])
+        if (
+            manifest.get("valve_operation") != "open"
+            or metadata.get("valve_operation") != "open"
+            or metadata.get("stage_map") != {"lower": ["position"]}
+            or manifest.get("post_retract_station_s") != STATION_SECONDS
+            or manifest.get("station_base_pose") != candidate["base_pose"]
+            or manifest["start_deg"] != candidate["start_deg"]
+            or manifest["sense"] != candidate["sense"]
+            or not np.allclose(manifest["centre_m"], installed["centre_m"], atol=1e-10, rtol=0)
+        ):
+            raise ValueError(
+                "Opening scene differs from the registered installation or station endpoint"
+            )
     with np.load(path, allow_pickle=False) as source:
         required = set(mission_verdict.COMMON_FIELDS + mission_verdict.M1_FIELDS)
         optional = {
@@ -189,16 +222,20 @@ def verify(folder, walk=None):
                 if t < start:
                     return "prewalk"
                 if t < local_start:
-                    return "lower"
+                    return "position" if opening else "lower"
                 if t < local_start + duration:
                     return grasp_motion.stage_at(t - local_start, boundaries, "operate")
-                return "return"
+                return "station" if opening else "return"
 
             expected = [phase(t) for t in command_time]
-            extended = [
-                (t if i <= anchor else t + 2 * SHIFT_SECONDS + duration, s, leg)
-                for i, (t, s, leg) in enumerate(ends)
-            ]
+            if opening:
+                if abs(time[-1] - (local_start + duration + STATION_SECONDS)) > 1e-7:
+                    raise ValueError("Recording does not end after the complete stationary dwell")
+            else:
+                extended = [
+                    (t if i <= anchor else t + 2 * SHIFT_SECONDS + duration, s, leg)
+                    for i, (t, s, leg) in enumerate(ends)
+                ]
         else:
             expected = ["prewalk"] * len(time)
         if not np.array_equal(expected, trace["stage"]):
@@ -267,29 +304,25 @@ def verify(folder, walk=None):
                     loads[frames, leg_index].sum(axis=1).min()
                 ),
                 "maximum_foot_lift_m": float(
-                    log["feet"][frames, leg_index, 2].max()
-                    - log["feet"][start, leg_index, 2]
+                    log["feet"][frames, leg_index, 2].max() - log["feet"][start, leg_index, 2]
                 ),
-                "released_from_support": bool(
-                    loads[frames, leg_index].sum(axis=1).min() < 1.0
-                ),
+                "released_from_support": bool(loads[frames, leg_index].sum(axis=1).min() < 1.0),
                 "relanding": measure_milestone({**log, "extra": loads}, geo, *profile_landing),
             }
             physical_replant["verified"] = bool(
                 physical_replant["released_from_support"]
                 and physical_replant["maximum_foot_lift_m"] > 0.0
                 and physical_replant["relanding"]["support"]["all_expected_feet_ge_1n"]
-                and physical_replant["relanding"]["terminal_foot_xy_error_m"]
-                <= MAX_FOOT_XY_ERROR_M
+                and physical_replant["relanding"]["terminal_foot_xy_error_m"] <= MAX_FOOT_XY_ERROR_M
             )
             physical_replant = json.loads(json.dumps(physical_replant))
             report["control_profile"] = {
                 "name": RL_REPLANT_PROFILE,
                 "physical_replant": physical_replant,
             }
-            comparisons["control_profile_physics"] = (
-                physical_replant == official.get("control_profile", {}).get("physical_replant")
-            )
+            comparisons["control_profile_physics"] = physical_replant == official.get(
+                "control_profile", {}
+            ).get("physical_replant")
             if not physical_replant["verified"] and "walking" in report:
                 report["walking"], recorded_walking = failed_replant_verdicts(
                     report["walking"], replant_time_s, manifest
@@ -309,6 +342,25 @@ def verify(folder, walk=None):
             )
             if fingerprints:
                 comparisons["valve_failures"] = valve["failures"] == official["valve"]["failures"]
+        if opening:
+            station = evaluate_station(
+                model,
+                installed,
+                candidate["base_pose"],
+                trace,
+                poses,
+                log["qvel"],
+                loads,
+                report["walking"]["landings_evaluated"],
+                len(extended),
+            )
+            report["station"] = station
+            comparisons["station"] = station == official.get("station")
+            complete = all(report[key]["verified"] for key in ("walking", "valve", "station"))
+            report["open_at_station_verified"] = complete
+            comparisons["station_outcome"] = official.get("outcome") == (
+                "success" if complete else "physical_failed"
+            )
         if extent == "full":
             planned_end = float(extended[-1][0])
             report["last_landing_coverage"] = {
@@ -346,8 +398,8 @@ def verify(folder, walk=None):
                 comparisons["mission_first_failure"] = (
                     result["first_failure"] == official["mission"]["first_failure"]
                 )
-        if control_profile is not None and "walking" in report:
-            components = [report.get(name) for name in ("valve", "mission")]
+        if (control_profile is not None or opening) and "walking" in report:
+            components = [report.get(name) for name in ("valve", "mission", "station")]
             report["first_failure"] = first_component_failure([report["walking"], *components])
             # A failed separate low-load replay has its own clock and needs its own recording.
             low = (official.get("validation") or {}).get("low_load")

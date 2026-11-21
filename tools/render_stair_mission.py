@@ -29,6 +29,7 @@ BIN_S = 0.5
 STAGES_KO = {
     "prewalk": "작업 자세까지 보행",
     "lower": "몸통 낮춤",
+    "position": "밸브 작업 자세로 몸통 이동",
     "approach": "손 접근",
     "contact": "파지 시도",
     "operate": "회전",
@@ -37,6 +38,7 @@ STAGES_KO = {
     "release": "손 놓기",
     "retract": "팔 접기",
     "return": "조작 후 보행",
+    "station": "작업 발판 정지 구간",
 }
 REQUIRED = (
     "time_s",
@@ -306,7 +308,10 @@ def heatmap_page(manifest: dict, mission: dict[str, np.ndarray]) -> str:
                     np.abs(mission["pad_closing_torque_nm"]),
                 )
             ),
-            ("힌지 저항", "패드 닫힘 토크"),
+            (
+                "힌지 저항",
+                "패드 열림 토크" if manifest.get("valve_operation") == "open" else "패드 닫힘 토크",
+            ),
             " N·m",
         ),
     ]

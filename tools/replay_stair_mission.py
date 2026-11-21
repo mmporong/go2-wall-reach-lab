@@ -1,4 +1,4 @@
-"""Replay the floor-to-floor contact-gripped valve mission in one MuJoCo state."""
+"""Replay the contact-gripped stair-valve mission from the floor in one MuJoCo state."""
 
 import argparse
 import gzip
@@ -28,6 +28,7 @@ from stair_mission_trace import (
     observe,
     trace_arrays,
 )
+from stair_open_station import STATION_SECONDS, evaluate_station
 
 from go2_wall import grasp_motion, mission_verdict, stair_valve, stairs, transition
 from go2_wall.robot import ROOT
@@ -82,6 +83,15 @@ def subset(track, row_slice):
 
 def make_mission(geometry, sequence, study, segments, ends, anchor, walk, args, case):
     saved = dict(study["candidates"][4])
+    opening = args.extent == "open-at-station"
+    if opening:
+        from go2_wall.open_valve_grasp import opening_candidate
+
+        saved = opening_candidate(saved)
+        if getattr(args, "opening_stance_feedback", False):
+            from go2_wall.stair_open_balance import OpeningStanceControl
+
+            saved["base_pose"] = OpeningStanceControl.work_pose(saved["base_pose"])
     saved["handle_length_m"] = case["handle_length_m"]
     anchor_t, stance, _ = ends[anchor]
     boundary = int(np.argmin(np.abs(walk["time"] - anchor_t)))
@@ -108,7 +118,8 @@ def make_mission(geometry, sequence, study, segments, ends, anchor, walk, args, 
     nominal[2] += 0.04
     target = saved["base_pose"]
     shifts = []
-    for start, end in ((nominal, target), (target, nominal)):
+    shift_targets = [(nominal, target)] if opening else [(nominal, target), (target, nominal)]
+    for start, end in shift_targets:
         moves = [
             {"kind": "shift", "from": start, "to": end, "seconds": SHIFT_SECONDS, "stance": stance}
         ]
@@ -131,33 +142,38 @@ def make_mission(geometry, sequence, study, segments, ends, anchor, walk, args, 
     )
     boundaries = details["boundaries_s"]
     during = float(task_track["time"][-1])
-    post_end = (
-        None
-        if args.extent == "full"
-        else int(np.searchsorted(walk["time"], ends[anchor + 1][0] + 1e-8, side="right"))
-    )
-    post = subset(walk, slice(boundary, post_end))
     pieces = [
         (pre, walk_gain, walk_gain),
         (shifts[0], walk_gain, args.gain),
         (task_track, args.gain, args.gain),
-        (shifts[1], args.gain, walk_gain),
-        (post, walk_gain, walk_gain),
     ]
+    if opening:
+        parked = {key: np.repeat(task_track[key][-1:], 2, axis=0) for key in TRACK_FIELDS}
+        parked["time"] = np.array([0.0, STATION_SECONDS])
+        pieces.append((parked, args.gain, args.gain))
+        new_ends = ends[: anchor + 1]
+    else:
+        post_end = (
+            None
+            if args.extent == "full"
+            else int(np.searchsorted(walk["time"], ends[anchor + 1][0] + 1e-8, side="right"))
+        )
+        post = subset(walk, slice(boundary, post_end))
+        pieces.extend([(shifts[1], args.gain, walk_gain), (post, walk_gain, walk_gain)])
+        extra = 2 * SHIFT_SECONDS + during
+        new_ends = [(t if i <= anchor else t + extra, s, leg) for i, (t, s, leg) in enumerate(ends)]
     track = join_tracks(pieces)
     start_task = anchor_t + SHIFT_SECONDS
     finish_task = start_task + during
-    extra = 2 * SHIFT_SECONDS + during
-    new_ends = [(t if i <= anchor else t + extra, s, leg) for i, (t, s, leg) in enumerate(ends)]
 
     def phase(t):
         if t < anchor_t:
             return "prewalk"
         if t < start_task:
-            return "lower"
+            return "position" if opening else "lower"
         if t < finish_task:
             return grasp_motion.stage_at(t - start_task, boundaries, "operate")
-        return "return"
+        return "station" if opening else "return"
 
     def command(t, pos, vel):
         # The local controller opens the fingers outside its contact and turning interval.
@@ -199,6 +215,10 @@ def run(args):
     files = (
         (*SOURCE_PATHS, "src/go2_wall/stair_walking_control.py") if use_feedback else SOURCE_PATHS
     )
+    if args.extent == "open-at-station":
+        files = (*files, "src/go2_wall/open_valve_grasp.py", "tools/stair_open_station.py")
+        if getattr(args, "opening_stance_feedback", False):
+            files = (*files, "src/go2_wall/stair_open_balance.py")
     versions = source_hashes(files)
     protocol = load(PROTOCOL)
     settings = dict(
@@ -283,6 +303,12 @@ def run(args):
         walking_control = StairWalkingControl(
             model, track, active, TIMESTEP_S, settings["floor_mu"]
         )
+    elif getattr(args, "opening_stance_feedback", False):
+        from go2_wall.stair_open_balance import OpeningStanceControl
+
+        walking_control = OpeningStanceControl(
+            model, ends[anchor][0], start_task + boundaries["grip_start"]
+        )
     for name in SLIDES:
         track["qpos"][0, model.joint(name).qposadr[0]] = grasp_motion.OPEN_FINGER_M
     args.out.mkdir(parents=True, exist_ok=False)
@@ -314,6 +340,10 @@ def run(args):
         manifest["control_profile"] = control_profile
     if walking_control:
         manifest["walking_control"] = walking_control.describe()
+    if args.extent == "open-at-station":
+        manifest["valve_operation"] = "open"
+        manifest["post_retract_station_s"] = STATION_SECONDS
+        manifest["station_base_pose"] = saved["base_pose"]
     write_json(args.out / "scene.json", manifest)
     manifest_hash = hashlib.sha256((args.out / "scene.json").read_bytes()).hexdigest()
     physics = {"timestep": args.timestep}
@@ -357,9 +387,7 @@ def run(args):
         stance_slip_spring_n_per_m=(
             SLIP_SPRING_GAIN_N_PER_M if control_profile is not None else 0.0
         ),
-        stance_slip_spring_active_s=(
-            SLIP_SPRING_ACTIVE_S if control_profile is not None else None
-        ),
+        stance_slip_spring_active_s=(SLIP_SPRING_ACTIVE_S if control_profile is not None else None),
         stance_slip_spring_legs=(("RL",) if control_profile is not None else ()),
         walking_control=walking_control,
     )
@@ -368,6 +396,9 @@ def run(args):
     metadata = audit_metadata(
         model, metrics, resistance_nm=settings["resistance_nm"], every_step=True
     )
+    if args.extent == "open-at-station":
+        metadata["valve_operation"] = "open"
+        metadata["stage_map"] = {"lower": ["position"]}
     if observed != step_count:
         raise ValueError(f"Expected {step_count} physical observations, got {observed}")
     with (args.out / "mission.npz").open("xb") as stream:
@@ -410,9 +441,7 @@ def run(args):
             "original_scheduled_landings": len(new_ends) - 1,
             "auxiliary_replant_landings": 1,
             "total_scheduled_landings": len(new_ends),
-            "minimum_total_replant_leg_load_n": float(
-                loads[frames, leg_index].sum(axis=1).min()
-            ),
+            "minimum_total_replant_leg_load_n": float(loads[frames, leg_index].sum(axis=1).min()),
             "maximum_foot_lift_m": float(
                 log["feet"][frames, leg_index, 2].max() - log["feet"][start, leg_index, 2]
             ),
@@ -423,8 +452,7 @@ def run(args):
             physical_replant["released_from_support"]
             and physical_replant["maximum_foot_lift_m"] > 0.0
             and physical_replant["relanding"]["support"]["all_expected_feet_ge_1n"]
-            and physical_replant["relanding"]["terminal_foot_xy_error_m"]
-            <= MAX_FOOT_XY_ERROR_M
+            and physical_replant["relanding"]["terminal_foot_xy_error_m"] <= MAX_FOOT_XY_ERROR_M
         )
         result["control_profile"] = {
             **control_profile,
@@ -437,6 +465,18 @@ def run(args):
         result["arm_feedback"] = feedback.details()
     if args.extent != "approach":
         result["valve"] = mission_verdict.evaluate_valve(trace, metadata)
+    if args.extent == "open-at-station":
+        result["station"] = evaluate_station(
+            model,
+            study["candidates"][4],
+            saved["base_pose"],
+            trace,
+            log["qpos"],
+            log["qvel"],
+            loads,
+            walking["landings_evaluated"],
+            len(new_ends),
+        )
     if args.extent == "full":
         n1_log = {**log, "extra": loads}
         result["route"] = evaluate_sequence(
@@ -458,7 +498,8 @@ def run(args):
                 mission_metadata=metadata,
             )
     first_failure = first_component_failure(
-        result.get(component) for component in ("walking", "valve", "mission", "validation")
+        result.get(component)
+        for component in ("walking", "valve", "mission", "validation", "station")
     )
     if first_failure is not None:
         result["outcome"] = "physical_failed"
@@ -468,7 +509,7 @@ def run(args):
     write_json(args.out / "result.json", result)
     print(
         f"{len(stages)} physics steps, {metrics['seconds']:.2f}s, "
-        f"fell={metrics['fell']}, mission={result.get('mission', {}).get('verified')}",
+        f"fell={metrics['fell']}, outcome={result['outcome']}",
         flush=True,
     )
 
@@ -479,9 +520,11 @@ def main():
     parser.add_argument("--walk", type=Path)
     parser.add_argument("--low-run", type=Path, help="separate 1 N m replay_contact_valve JSON")
     parser.add_argument("--case", choices=load(PROTOCOL)["single_factor_cases"], default="nominal")
-    parser.add_argument("--extent", choices=("approach", "through-task", "full"), default="full")
+    parser.add_argument(
+        "--extent", choices=("approach", "through-task", "full", "open-at-station"), default="full"
+    )
     parser.add_argument("--gain", type=float, default=2.5)
-    parser.add_argument("--motion-seconds", type=float, default=8.75)
+    parser.add_argument("--motion-seconds", type=float)
     parser.add_argument("--timestep", type=float)
     parser.add_argument("--impratio", type=float)
     parser.add_argument("--arm-limits", choices=("rb1", "lims-ex"), default="rb1")
@@ -491,15 +534,15 @@ def main():
         action="store_true",
         help="Use measured whole-body motor feedback alongside the closed valve",
     )
-    parser.add_argument("--jaw-load-bias-m", type=float, default=0.0)
+    parser.add_argument("--jaw-load-bias-m", type=float)
     parser.add_argument(
         "--terminal-overtravel-deg",
         type=float,
-        default=0.0,
         help="Extra planned tool angle at the rated stroke endpoint, unwound during settling",
     )
-    parser.add_argument("--stance-spring-gain-n-per-m", type=float, default=0.0)
-    parser.add_argument("--extra-settle-seconds", type=float, default=0.0)
+    parser.add_argument("--stance-spring-gain-n-per-m", type=float)
+    parser.add_argument("--extra-settle-seconds", type=float)
+    parser.add_argument("--opening-stance-feedback", action=argparse.BooleanOptionalAction)
     parser.add_argument("--control-profile", choices=(RL_REPLANT_PROFILE,))
     for field in (
         "slope_deg",
@@ -513,8 +556,26 @@ def main():
     ):
         parser.add_argument("--" + field.replace("_", "-"), type=float)
     args = parser.parse_args()
+    opening = args.extent == "open-at-station"
+    if args.opening_stance_feedback is None:
+        args.opening_stance_feedback = opening
+    if args.opening_stance_feedback and not opening:
+        parser.error("Opening stance feedback requires the open-at-station endpoint")
+    for name, standard, at_station in (
+        ("motion_seconds", 8.75, 9.0),
+        ("jaw_load_bias_m", 0.0, 0.0005),
+        ("terminal_overtravel_deg", 0.0, 1.2),
+        ("stance_spring_gain_n_per_m", 0.0, 2500.0),
+        ("extra_settle_seconds", 0.0, 5.0),
+    ):
+        if getattr(args, name) is None:
+            setattr(args, name, at_station if opening else standard)
     if args.out.exists():
         parser.error(f"Output exists: {args.out}")
+    if args.extent == "open-at-station" and (args.corridor_feedback or args.low_run):
+        parser.error(
+            "The station endpoint does not use the post-task corridor or closing validation"
+        )
     if not np.isfinite(args.jaw_load_bias_m):
         parser.error("Jaw load bias must be finite")
     if not np.isfinite(args.stance_spring_gain_n_per_m) or args.stance_spring_gain_n_per_m < 0:
@@ -533,7 +594,7 @@ def main():
         args.extra_settle_seconds = 0.0
         args.terminal_overtravel_deg = 1.3
     elif args.timestep is None:
-        args.timestep = 0.005
+        args.timestep = 0.001 if opening else 0.005
     run(args)
 
 

@@ -22,6 +22,9 @@ SCENE_FIELDS = (
     "motion",
     "planner_source_sha256",
     "walking_control",
+    "valve_operation",
+    "station_base_pose",
+    "post_retract_station_s",
 )
 ADDED_SENSOR = "pad_closing_tangent_force_n"
 LOAD_CHANNELS = {

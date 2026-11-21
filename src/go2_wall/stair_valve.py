@@ -285,9 +285,10 @@ def _pad_geometry(model: mujoco.MjModel, data: mujoco.MjData) -> tuple[np.ndarra
 def observe_grasp(model: mujoco.MjModel, data: mujoco.MjData) -> dict[str, object]:
     """Return SI contact measurements for the physical two-pad grasp.
 
-    ``pad_closing_torque_nm`` is positive in the valve's positive joint direction. Closing is
-    positive-q, so ``hinge_friction_torque_nm`` is ``-signed_hinge_friction_torque_nm`` and is
-    positive only when friction opposes closing. Pad arrays are ordered upper, lower.
+    The historical field ``pad_closing_torque_nm`` is positive in the compiled hinge's
+    positive joint direction. This is the commanded stroke, including the reversed opening
+    installation. Positive ``hinge_friction_torque_nm`` measures resistance to this stroke.
+    Pad arrays are ordered upper, lower.
     ``handle_axial_position_m`` can be differenced from its value at grasp confirmation to obtain
     axial slip along the lever.
     """

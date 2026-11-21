@@ -459,6 +459,7 @@ def evaluate_valve(trace: Mapping[str, Any], metadata: Mapping[str, Any]) -> dic
     )
     _check_contact(arrays, metadata, verdict)
     time, angle = arrays["time_s"], arrays["valve_angle_deg"]
+    opening = metadata.get("valve_operation") == "open"
     lower = _stage_mask(arrays, metadata, "lower")
     support = arrays["foot_normal_force_n"].min(axis=1)
     lost_support = lower & (support < FOOT_LOAD_N)
@@ -484,7 +485,7 @@ def evaluate_valve(trace: Mapping[str, Any], metadata: Mapping[str, Any]) -> dic
             "start_angle_deg",
             float(angle[first_operate]),
             f"abs <= {ANGLE_TOLERANCE_DEG}",
-            "valve did not start open",
+            "valve did not start closed" if opening else "valve did not start open",
             float(time[first_operate]),
         )
     maximum = float(angle[operate | settle | hold].max())
@@ -495,7 +496,9 @@ def evaluate_valve(trace: Mapping[str, Any], metadata: Mapping[str, Any]) -> dic
             "max_angle_deg",
             maximum,
             f">= {VALVE_TARGET_DEG}",
-            "valve did not reach the closed stop",
+            "valve did not reach the open stop"
+            if opening
+            else "valve did not reach the closed stop",
             float(time[np.flatnonzero(hold)[-1]]),
         )
     hold_span, _ = _longest_window(hold, time)
@@ -506,7 +509,7 @@ def evaluate_valve(trace: Mapping[str, Any], metadata: Mapping[str, Any]) -> dic
             "hold_s",
             hold_span,
             f">= {HOLD_S}",
-            "closed hold is too short",
+            "open hold is too short" if opening else "closed hold is too short",
             float(time[np.flatnonzero(hold)[-1]]),
         )
     hold_bad = hold & (np.abs(angle - VALVE_TARGET_DEG) > ANGLE_TOLERANCE_DEG)
@@ -574,7 +577,9 @@ def evaluate_valve(trace: Mapping[str, Any], metadata: Mapping[str, Any]) -> dic
                 "pad_closing_torque_nm",
                 float(pad_torque.max()),
                 "> 0 in each loaded angle bin",
-                "pads did not provide a measured closing-direction torque",
+                "pads did not provide torque in the opening direction"
+                if opening
+                else "pads did not provide a measured closing-direction torque",
                 float(time[index]),
             )
     verdict.measurements["loaded_angle_bins"] = covered

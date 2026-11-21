@@ -50,9 +50,10 @@ def grasp_site_target(
     short lever instead of passing the wrist through the valve hub.
     """
     point, tangent, radial = handle_frame(saved, angle_deg)
+    gripper_tangent = saved.get("gripper_tangent_sign", 1) * tangent
     gripper_axis = np.array([0.0, -1.0, 0.0])
-    lateral = np.cross(gripper_axis, tangent)
-    rotation = np.column_stack((tangent, lateral, gripper_axis))
+    lateral = np.cross(gripper_axis, gripper_tangent)
+    rotation = np.column_stack((gripper_tangent, lateral, gripper_axis))
     tip = point + PAD_CENTRE_BEHIND_TIP_M * gripper_axis + jaw_load_bias_m * tangent
     return tip, rotation
 
@@ -137,8 +138,6 @@ class GraspArmTargetCommand:
             )
         if stage == "release":
             start = self.boundaries["hold"]
-            duration = self.boundaries["release_clear_end"] - start
-            fraction = transition.smooth((time_s - start) / duration)
             grasp_position, rotation = grasp_site_target(
                 self.saved, self.hold_target_deg, self.jaw_load_bias_m
             )
@@ -148,6 +147,12 @@ class GraspArmTargetCommand:
                 RELEASE_CLEARANCE_M,
                 self.jaw_load_bias_m,
             )
+            if self.boundaries.get("release_open_before_clear"):
+                start = self.boundaries["release_clear_start"]
+                duration = self.boundaries["release_clear_end"] - start
+            else:
+                duration = self.boundaries["release_clear_end"] - start
+            fraction = transition.smooth((time_s - start) / duration)
             return (1.0 - fraction) * grasp_position + fraction * clear_position, rotation
         return None
 
@@ -366,9 +371,22 @@ def finger_command(
     """Open for approach/release and otherwise close the coupled RB1 fingers."""
     stage = stage_at(time_s, boundaries, "operate")
     aligning = stage == "contact" and time_s < boundaries["grip_start"]
-    if stage == "release" and time_s >= boundaries["release_clear_end"]:
+    opening_release = stage == "release" and boundaries.get("release_open_before_clear")
+    if opening_release and time_s < boundaries["release_force_end"]:
+        progress = transition.smooth(
+            (time_s - boundaries["hold"])
+            / (boundaries["release_force_end"] - boundaries["hold"])
+        )
+        return -(1.0 - progress) * CLOSE_FORCE_FRACTION * force_limit_n
+    if opening_release and time_s < boundaries["release_clear_end"]:
+        return 0.0
+    if opening_release:
+        target = OPEN_FINGER_M
+    elif stage == "release" and time_s >= boundaries["release_clear_end"]:
         release_s = boundaries["release"] - boundaries["release_clear_end"]
-        progress = transition.smooth((time_s - boundaries["release_clear_end"]) / release_s)
+        progress = transition.smooth(
+            (time_s - boundaries["release_clear_end"]) / release_s
+        )
         target = OPEN_FINGER_M * progress
     elif stage in ("approach", "retract") or aligning:
         target = OPEN_FINGER_M
@@ -443,7 +461,20 @@ def make_grasp_track(
 ) -> tuple[dict, dict]:
     """Build a fixed-stance approach, contact operation, release, and retract track."""
     durations = {**DEFAULT_DURATIONS_S, **(durations_s or {})}
+    if saved.get("release_open_before_clear"):
+        durations["release"] = max(durations["release"], saved.get("release_duration_s", 3.5))
     boundaries = _boundaries(target_deg, motion_s, durations)
+    grip_lead_s = float(saved.get("grip_lead_s", 0.0))
+    if not np.isfinite(grip_lead_s) or not 0.0 <= grip_lead_s < durations["contact"]:
+        raise ValueError("Grip lead must be finite and shorter than the contact stage")
+    boundaries["grip_start"] -= grip_lead_s
+    if saved.get("release_open_before_clear"):
+        boundaries["release_open_before_clear"] = True
+        boundaries["release_force_end"] = boundaries["hold"] + saved.get(
+            "release_open_s", 0.75
+        )
+        boundaries["release_clear_start"] = boundaries["release_force_end"]
+        boundaries["release_clear_end"] = boundaries["release"] - 0.5
     operation_name = boundaries["operation_name"]
     command_target_deg = 23.0 if target_deg <= 20.0 + 1e-9 else 91.4
     hold_target_deg = command_target_deg
@@ -475,7 +506,10 @@ def make_grasp_track(
     mujoco.mj_forward(model, data)
     base_qpos = data.qpos.copy()
     stow = np.array([stow_source[name] for name in ARM_JOINTS])
-    data.qpos[arm_addresses] = saved["arm_joint_targets_rad"][0]
+    initial_arm_target = saved.get("initial_arm_target_rad")
+    if initial_arm_target is None:
+        initial_arm_target = saved["arm_joint_targets_rad"][0]
+    data.qpos[arm_addresses] = initial_arm_target
     pregrasp_position, pregrasp_rotation = pregrasp_site_target(saved, jaw_load_bias_m)
     pregrasp, pregrasp_position_error, pregrasp_rotation_error = solve_site_pose(
         model, data, pregrasp_position, pregrasp_rotation
@@ -565,8 +599,12 @@ def make_grasp_track(
                 arm = hold_arm
                 desired_angle = hold_target_deg
         elif stage == "release":
-            start = boundaries["hold"]
-            retreat_s = boundaries["release_clear_end"] - start
+            if boundaries.get("release_open_before_clear"):
+                start = boundaries["release_clear_start"]
+                retreat_s = boundaries["release_clear_end"] - start
+            else:
+                start = boundaries["hold"]
+                retreat_s = boundaries["release_clear_end"] - start
             progress = transition.smooth((time_s - start) / retreat_s)
             arm = (1.0 - progress) * hold_arm + progress * retreat
             desired_angle = hold_target_deg

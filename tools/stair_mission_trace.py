@@ -235,7 +235,7 @@ def measured_walk(geometry, model, ends, log, loads, trace, limits, *, full=Fals
     )
     floor = np.max(np.where(log["feet"][..., 0] > geom["tread_depth_m"], loads[..., 0], 0), axis=1)
     first("floor_support_past_tread_n", floor, floor >= LOAD_THRESHOLD_N, "< 1 N")
-    unscheduled = np.isin(stages, ("prewalk", "lower", "return"))
+    unscheduled = np.isin(stages, ("prewalk", "lower", "position", "return", "station"))
     pad = np.max(trace["pad_normal_force_n"], axis=1)
     first("pad_contact_during_walk_n", pad, unscheduled & (pad > 1e-6), "<= 1e-6 N")
     evaluated = 0

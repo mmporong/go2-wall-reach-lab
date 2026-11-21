@@ -114,7 +114,7 @@ def test_finger_profile_closes_during_contact_and_releases_smoothly():
     assert before_grip == 0.0
     assert -100.0 < after_grip < 0.0
     assert release_start == -98.0
-    assert 0.0 < release_end < 100.0
+    assert release_end == pytest.approx(100.0 * np.tanh(1.0))
 
 
 def test_arm_feedback_is_read_only_and_slew_limited():

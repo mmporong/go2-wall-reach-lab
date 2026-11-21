@@ -777,19 +777,22 @@ def leg_ik(model, scratch, leg: str, target: np.ndarray, iterations: int = 30) -
     return np.array([scratch.qpos[item.qposadr[0]] for item in joints])
 
 
-def _feedback_wrench(model, data, track, i, planned) -> np.ndarray:
+def _feedback_wrench(model, data, track, i, planned, scales=(1.0, 1.0)) -> np.ndarray:
     """Return the generalized force of the base feedback wrench at the measured pose."""
     times = track["time"]
     dt = times[i + 1] - times[i]
     base_speed = (track["qpos"][i + 1][:3] - track["qpos"][i][:3]) / dt
     spin = np.zeros(3)
     mujoco.mju_subQuat(spin, track["qpos"][i + 1][3:7], track["qpos"][i][3:7])
-    force = BASE_GAINS[0] * (planned[:3] - data.qpos[:3]) + BASE_GAINS[1] * (
-        base_speed - data.qvel[:3]
-    )
+    position_scale, rotation_scale = scales
+    force = BASE_GAINS[0] * position_scale * (planned[:3] - data.qpos[:3]) + BASE_GAINS[
+        1
+    ] * np.sqrt(position_scale) * (base_speed - data.qvel[:3])
     error = np.zeros(3)
     mujoco.mju_subQuat(error, planned[3:7], data.qpos[3:7])
-    local = ROT_GAINS[0] * error + ROT_GAINS[1] * (spin / dt - data.qvel[3:6])
+    local = ROT_GAINS[0] * rotation_scale * error + ROT_GAINS[1] * np.sqrt(rotation_scale) * (
+        spin / dt - data.qvel[3:6]
+    )
     torque = data.xmat[1].reshape(3, 3) @ local
     wrench = np.zeros(model.nv)
     mujoco.mj_applyFT(model, data, force, torque, data.xpos[1], 1, wrench)
@@ -916,6 +919,7 @@ def execute(
     else:
         model, data = builder()
     model_dt = model.opt.timestep
+    base_feedback_scales = getattr(walking_control, "base_feedback_scales", None)
     apply_physics(model, physics or {})
     stance_xy_spring = None
     if stance_xy_spring_n_per_m != 0.0:
@@ -1042,7 +1046,8 @@ def execute(
                 if step == 0:
                     swing_speed[:] = 0
         elif step % control_every == 0:
-            wrench = _feedback_wrench(model, data, track, i, planned)
+            scales = base_feedback_scales(t) if base_feedback_scales else (1.0, 1.0)
+            wrench = _feedback_wrench(model, data, track, i, planned, scales)
             cap = {
                 leg: float(track["cap"][i][k])
                 for k, leg in enumerate(LEGS)
@@ -1137,9 +1142,7 @@ def execute(
                         force = stance_slip_spring_n_per_m * slid[k]
                         correction = -(foot_jacobian[:, velocity[cols]].T @ force)
                         command[cols] += correction
-                        slip_spring_force_n = max(
-                            slip_spring_force_n, float(np.linalg.norm(force))
-                        )
+                        slip_spring_force_n = max(slip_spring_force_n, float(np.linalg.norm(force)))
                         slip_spring_joint_nm = max(
                             slip_spring_joint_nm, float(np.max(np.abs(correction)))
                         )
