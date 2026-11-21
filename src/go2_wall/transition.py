@@ -799,6 +799,57 @@ def physics_step_count(duration_s: float, timestep_s: float) -> int:
     return nearest if abs(ratio - nearest) <= 1e-8 else int(ratio)
 
 
+class StanceXYSpring:
+    """Optional world-XY foot-centre restraint applied through leg motor torque."""
+
+    def __init__(self, gain_n_per_m: float, start_s: float, end_s: float):
+        values = (gain_n_per_m, start_s, end_s)
+        if any(not np.isfinite(value) for value in values):
+            raise ValueError("Stance XY spring settings must be finite")
+        if gain_n_per_m <= 0:
+            raise ValueError("Stance XY spring gain must be positive")
+        if start_s < 0 or end_s < start_s:
+            raise ValueError("Stance XY spring interval must be non-negative and ordered")
+        self.gain_n_per_m = gain_n_per_m
+        self.start_s = start_s
+        self.end_s = end_s
+        self.anchors_xy: dict[int, np.ndarray] = {}
+        self.jacobian: np.ndarray | None = None
+        self.maximum_error_m = 0.0
+        self.maximum_force_n = 0.0
+        self.maximum_joint_correction_nm = 0.0
+
+    def correction(self, model, data, geom: int, dofs: np.ndarray, time_s: float) -> np.ndarray:
+        if time_s < self.start_s - 1e-9 or time_s > self.end_s + 1e-9:
+            return np.zeros(len(dofs))
+        centre_xy = data.geom_xpos[geom][:2].copy()
+        anchor_xy = self.anchors_xy.setdefault(int(geom), centre_xy)
+        error_xy = centre_xy - anchor_xy
+        force_xy = self.gain_n_per_m * error_xy
+        if self.jacobian is None:
+            self.jacobian = np.zeros((3, model.nv))
+        mujoco.mj_jacGeom(model, data, self.jacobian, None, geom)
+        correction = -(self.jacobian[:2, dofs].T @ force_xy)
+        self.maximum_error_m = max(self.maximum_error_m, float(np.linalg.norm(error_xy)))
+        self.maximum_force_n = max(self.maximum_force_n, float(np.linalg.norm(force_xy)))
+        self.maximum_joint_correction_nm = max(
+            self.maximum_joint_correction_nm, float(np.max(np.abs(correction)))
+        )
+        return correction
+
+    def details(self) -> dict:
+        return {
+            "gain_n_per_m": self.gain_n_per_m,
+            "active_s": [self.start_s, self.end_s],
+            "axes": "world_xy",
+            "application": "physical stance motor command only: -J_xy.T K e_xy",
+            "anchor_count": len(self.anchors_xy),
+            "maximum_xy_error_m": self.maximum_error_m,
+            "maximum_spring_force_n": self.maximum_force_n,
+            "maximum_joint_correction_nm": self.maximum_joint_correction_nm,
+        }
+
+
 def execute(
     track: dict,
     wall_x: float | None,
@@ -818,6 +869,8 @@ def execute(
     actuation_period_s: float | None = None,
     finger_actuator: str = "RB1_finger_upper",
     task_contact_pairs: tuple[tuple[str, str], ...] = (),
+    stance_xy_spring_n_per_m: float = 0.0,
+    stance_xy_spring_active_s: tuple[float, float] | None = None,
 ) -> tuple[dict, dict]:
     """Run the sampled plan in contact physics.
 
@@ -841,6 +894,9 @@ def execute(
     and return six corrected joint targets for the existing torque-limited arm controller.
     `task_contact_pairs` exempts named geom pairs from the unexpected-contact metric;
     the task observer measures those pairs and checks their timing.
+    A positive `stance_xy_spring_n_per_m` adds ``-J_xy.T K e_xy`` to grounded leg
+    motor commands only during `stance_xy_spring_active_s`. The default zero gain
+    leaves the prior controller path unchanged.
     """
     if builder is None:
         model, data = compile_robot(wall_x=wall_x, floor_mu=floor_mu, wall_mu=wall_mu)
@@ -848,6 +904,13 @@ def execute(
         model, data = builder()
     model_dt = model.opt.timestep
     apply_physics(model, physics or {})
+    stance_xy_spring = None
+    if stance_xy_spring_n_per_m != 0.0:
+        if stance_xy_spring_active_s is None:
+            raise ValueError("A stance XY spring interval is required for a positive gain")
+        stance_xy_spring = StanceXYSpring(
+            stance_xy_spring_n_per_m, *stance_xy_spring_active_s
+        )
     actuator_stride = 1
     if actuation_period_s is not None:
         ratio = actuation_period_s / model.opt.timestep
@@ -1036,6 +1099,10 @@ def execute(
                     normal = WALL_NORMAL if track["wall"][i][k] else FLOOR_NORMAL
                     slide = contact_velocity(model, data, feet_ids[k], normal, foot_jacobian)
                     command[cols] -= foot_jacobian[:, velocity[cols]].T @ (SLIDE_DAMPING * slide)
+                    if stance_xy_spring is not None:
+                        command[cols] += stance_xy_spring.correction(
+                            model, data, feet_ids[k], velocity[cols], t
+                        )
                 else:
                     command[cols] += SWING_GAIN_SCALE * (
                         kp[cols] * (swing_target[cols] - q[cols])
@@ -1147,6 +1214,8 @@ def execute(
     }
     if finger:
         summary["gripper_audit"] = finger.audit()
+    if stance_xy_spring is not None:
+        summary["stance_xy_spring"] = stance_xy_spring.details()
     return summary, {key: np.array(value) for key, value in log.items()}
 
 

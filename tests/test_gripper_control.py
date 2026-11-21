@@ -133,3 +133,34 @@ def test_arm_feedback_returns_motor_targets_without_setting_live_joints(finger):
 
     with pytest.raises(ValueError, match="live physics field qpos"):
         measured_arm_target(mutating_command, 0.0, model, data, nominal, drive)
+
+
+def test_stance_xy_spring_uses_physical_foot_centre_and_motor_jacobian():
+    model = mujoco.MjModel.from_xml_string("""
+        <mujoco><worldbody><body><joint type="slide" axis="1 0 0"/>
+        <joint type="slide" axis="0 1 0"/><geom name="foot" type="sphere" size=".01"/>
+        </body></worldbody></mujoco>""")
+    data = mujoco.MjData(model)
+    data.qpos[:] = [0.01, -0.02]
+    mujoco.mj_forward(model, data)
+    spring = transition.StanceXYSpring(1000.0, 1.0, 2.0)
+    dofs = np.array([0, 1])
+    geom = model.geom("foot").id
+
+    np.testing.assert_array_equal(spring.correction(model, data, geom, dofs, 0.5), [0, 0])
+    np.testing.assert_array_equal(spring.correction(model, data, geom, dofs, 1.0), [0, 0])
+    data.qpos[:] = [0.013, -0.016]
+    mujoco.mj_forward(model, data)
+
+    np.testing.assert_allclose(spring.correction(model, data, geom, dofs, 1.5), [-3, -4])
+    assert spring.details()["anchor_count"] == 1
+    assert spring.details()["maximum_xy_error_m"] == pytest.approx(0.005)
+
+
+@pytest.mark.parametrize(
+    ("gain", "start", "end"),
+    [(0.0, 1.0, 2.0), (1.0, -1.0, 2.0), (1.0, 2.0, 1.0), (np.nan, 1.0, 2.0)],
+)
+def test_stance_xy_spring_rejects_invalid_settings(gain, start, end):
+    with pytest.raises(ValueError):
+        transition.StanceXYSpring(gain, start, end)

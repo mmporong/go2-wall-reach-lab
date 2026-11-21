@@ -1,5 +1,6 @@
 import mujoco
 import numpy as np
+import pytest
 
 from go2_wall import grasp_motion, stair_valve
 
@@ -20,12 +21,31 @@ def test_grasp_frame_centres_jaws_and_tracks_valve_tangent():
     assert np.allclose(rotation[:, 0], tangent)
     assert np.allclose(
         tip
-        - grasp_motion.PAD_CENTRE_BEHIND_TIP_M * rotation[:, 2]
-        - grasp_motion.JAW_LOAD_BIAS_M * tangent,
+        - grasp_motion.PAD_CENTRE_BEHIND_TIP_M * rotation[:, 2],
         point,
     )
     assert np.isclose(np.linalg.norm(point - SAVED["centre_m"]), SAVED["handle_length_m"])
     assert np.isclose(tangent @ radial, 0.0)
+
+
+def test_jaw_load_bias_is_explicit_and_does_not_change_default_target():
+    default_tip, default_rotation = grasp_motion.grasp_site_target(SAVED, 20.0)
+    biased_tip, biased_rotation = grasp_motion.grasp_site_target(SAVED, 20.0, 0.0005)
+    repeated_default_tip, _ = grasp_motion.grasp_site_target(SAVED, 20.0)
+
+    np.testing.assert_allclose(biased_tip - default_tip, 0.0005 * default_rotation[:, 0])
+    np.testing.assert_array_equal(biased_rotation, default_rotation)
+    np.testing.assert_array_equal(repeated_default_tip, default_tip)
+
+
+def test_sample_times_preserves_grid_runs_and_appends_exact_non_grid_endpoint():
+    grid_duration = 29.0
+    expected_grid = np.arange(int(round(grid_duration / 0.02)) + 1) * 0.02
+
+    np.testing.assert_array_equal(grasp_motion._sample_times(grid_duration), expected_grid)
+    non_grid = grasp_motion._sample_times(29.25)
+    assert non_grid[-2] == pytest.approx(29.24)
+    assert non_grid[-1] == 29.25
 
 
 def test_finger_profile_closes_during_contact_and_releases_smoothly():
