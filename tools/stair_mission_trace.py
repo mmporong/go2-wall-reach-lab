@@ -26,6 +26,7 @@ OBSERVATIONS = (
     ("hinge_friction_torque_nm", 1),
     ("signed_hinge_friction_torque_nm", 1),
     ("pad_closing_torque_nm", 1),
+    ("pad_closing_tangent_force_n", 1),
     ("pad_normal_force_n", 2),
     ("pad_surface_gap_m", 2),
     ("handle_axis_offset_m", 1),

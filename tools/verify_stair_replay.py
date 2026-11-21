@@ -1,0 +1,243 @@
+"""Rejudge a recorded stair-valve replay without advancing MuJoCo or retraining a policy."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+import mujoco
+import numpy as np
+from render_stair_mission import build_model
+from replay_stair_mission import SHIFT_SECONDS
+from replay_stair_sequence import evaluate_sequence
+from stair_mission_route import route
+from stair_mission_trace import measured_walk
+
+from go2_wall import grasp_motion, mission_verdict, stair_valve
+from go2_wall.statics import torque_limits
+
+
+def file_sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def grasp_diagnostics(model, data, source, poses, trace, valve, resistance):
+    time = trace["time_s"]
+    angle = trace["valve_angle_deg"]
+    loaded = (
+        (trace["stage"] == "operate")
+        & (angle >= 5)
+        & (angle < 85)
+        & (trace["valve_speed_rad_s"] > 0.02)
+        & (trace["hinge_friction_torque_nm"] >= resistance - 0.02)
+        & (trace["pad_normal_force_n"].min(axis=1) >= 1.0)
+        & (trace["pad_closing_torque_nm"] > 0)
+    )
+    indices = np.flatnonzero(loaded)
+    result = {"bilateral_loaded_rotation_samples_5_to_85_deg": len(indices)}
+    stamps = {}
+    if valve["first_failure"] and valve["first_failure"]["time_s"] is not None:
+        stamps["first_valve_failure"] = int(np.argmin(abs(time - valve["first_failure"]["time_s"])))
+    for field in ("pad_closing_torque_nm", "pad_closing_tangent_force_n"):
+        if len(indices) and field in source:
+            values = source[field][indices]
+            result[field] = {"min": float(values.min()), "max": float(values.max())}
+            stamps["peak_" + field] = int(indices[np.argmax(values)])
+    slides = source["finger_slide_m"]
+    axial = source["handle_axial_position_m"]
+    gaps = source["pad_surface_gap_m"]
+    lever = model.geom(stair_valve.VALVE_LEVER).id
+    pads = {model.geom(name).id: name for name in stair_valve.GRIPPER_PADS}
+    snapshots = {}
+    for label, i in stamps.items():
+        data.qpos[:] = poses[i]
+        mujoco.mj_forward(model, data)
+        contacts = []
+        for contact in data.contact[: data.ncon]:
+            pair = {int(contact.geom1), int(contact.geom2)}
+            if lever in pair and pair & pads.keys():
+                pad = (pair & pads.keys()).pop()
+                contacts.append({"pad": pads[pad], "position_world_m": contact.pos.tolist()})
+        snapshots[label] = {
+            "time_s": float(time[i]),
+            "valve_angle_deg": float(angle[i]),
+            "pad_normal_force_n": trace["pad_normal_force_n"][i].tolist(),
+            "finger_slide_m": slides[i].tolist(),
+            "pad_surface_gap_m": gaps[i].tolist(),
+            "pad_midpoint_along_lever_m": float(axial[i]),
+            "pose_reconstructed_contacts": contacts,
+        }
+    result["snapshots"] = snapshots
+    return result
+
+
+def verify(folder):
+    path = folder / "mission.npz"
+    scene_path = folder / "scene.json"
+    manifest = json.loads(scene_path.read_bytes())
+    official = json.loads((folder / "result.json").read_bytes())
+    settings = manifest["settings"]
+    raw_hash, scene_hash = file_sha(path), file_sha(scene_path)
+    fingerprints = {"raw_sha256", "scene_sha256"} & official.keys()
+    if fingerprints and len(fingerprints) != 2:
+        raise ValueError("Recorded results must include the scene and trace fingerprints together")
+    for key, actual in (("raw_sha256", raw_hash), ("scene_sha256", scene_hash)):
+        if key in official and official[key] != actual:
+            raise ValueError(f"{key} does not match the recorded result")
+    geo, _, _, segments, ends, anchor = route(settings["slope_deg"], settings["rise_m"])
+    model, data = build_model(manifest)
+    metadata = official["audit"]
+    dt = manifest["timestep_s"]
+    extent = manifest["extent"]
+    with np.load(path, allow_pickle=False) as source:
+        required = set(mission_verdict.COMMON_FIELDS + mission_verdict.M1_FIELDS)
+        optional = {
+            "qp_attempt",
+            "robot_torque_requested_nm",
+            "base_track_m",
+            "stance_slip_m",
+            "fell",
+        }
+        trace = {key: source[key] for key in required | (optional & set(source.files))}
+        if fingerprints and not optional <= set(trace):
+            raise ValueError("Fingerprinted replay is missing per-step walking measurements")
+        time = trace["time_s"]
+        command_time = np.arange(len(time)) * dt
+        if len(time) != metadata["physics_steps"] or not np.allclose(
+            time, command_time + dt, rtol=0, atol=1e-7
+        ):
+            raise ValueError("Physical time axis does not agree with an uninterrupted replay")
+        start = ends[anchor][0]
+        extended = ends[: anchor + 1]
+        if extent != "approach":
+            boundaries = manifest["motion"]["boundaries_s"]
+            local_start = start + SHIFT_SECONDS
+            duration = float(boundaries["duration"])
+
+            def phase(t):
+                if t < start:
+                    return "prewalk"
+                if t < local_start:
+                    return "lower"
+                if t < local_start + duration:
+                    return grasp_motion.stage_at(t - local_start, boundaries, "operate")
+                return "return"
+
+            expected = [phase(t) for t in command_time]
+            extended = [
+                (t if i <= anchor else t + 2 * SHIFT_SECONDS + duration, s, leg)
+                for i, (t, s, leg) in enumerate(ends)
+            ]
+        else:
+            expected = ["prewalk"] * len(time)
+        if not np.array_equal(expected, trace["stage"]):
+            raise ValueError("Recorded stages differ from the frozen control schedule")
+        poses = source["qpos"]
+        loads = source["tread_load_n"]
+        log = {
+            "time": command_time,
+            "qpos": poses,
+            "qvel": source["qvel"],
+            "base": poses[:, :7],
+            "extra": loads,
+            "feet": trace["feet_xyz_m"],
+        }
+        report = {
+            "scope": extent,
+            "physics_steps": len(time),
+            "raw_sha256": raw_hash,
+            "scene_sha256": scene_hash,
+            "fingerprints_match_original": bool(fingerprints),
+            "time_axis_verified": True,
+            "stage_schedule_verified": True,
+        }
+        if "actuation_period_s" in manifest:
+            ratio = manifest["actuation_period_s"] / dt
+            stride = round(ratio)
+            if stride < 1 or not np.isclose(ratio, stride, atol=1e-9, rtol=0):
+                raise ValueError("Actuation period is not a whole number of recorded steps")
+            if stride > 1:
+                for key in ("ctrl", "robot_torque_requested_nm", "requested_finger_force_n"):
+                    commands = source[key]
+                    changed = np.any(np.diff(commands.reshape(len(time), -1), axis=0) != 0, axis=1)
+                    if np.any(changed & ((np.arange(1, len(time)) % stride) != 0)):
+                        raise ValueError(f"{key} changed between scheduled actuation ticks")
+            report["actuation_period_s"] = manifest["actuation_period_s"]
+            report["physics_steps_per_actuation_tick"] = stride
+        comparisons = {}
+        if optional <= set(trace):
+            walking = measured_walk(
+                geo,
+                model,
+                extended,
+                log,
+                loads,
+                trace,
+                np.asarray(manifest.get("joint_limits_nm", torque_limits("rb1"))),
+                full=extent == "full",
+            )
+            report["walking"] = walking
+            comparisons["walking"] = walking == official.get("walking")
+        if extent != "approach":
+            valve = mission_verdict.evaluate_valve(trace, metadata)
+            report["valve"] = valve
+            report["grip_diagnostics"] = grasp_diagnostics(
+                model, data, source, poses, trace, valve, settings["resistance_nm"]
+            )
+            comparisons["valve_pass_fail"] = valve["verified"] == official["valve"]["verified"]
+            comparisons["valve_measurements"] = (
+                valve["measurements"] == official["valve"]["measurements"]
+            )
+            if fingerprints:
+                comparisons["valve_failures"] = valve["failures"] == official["valve"]["failures"]
+        if extent == "full":
+            n1 = evaluate_sequence(
+                geo, segments, extended, model, official["metrics"], log, round_trip=True
+            )
+            n1["walking_failures"] = report.get("walking", {}).get("failures", [])
+            result = mission_verdict.evaluate_mission(trace, metadata, n1)
+            report.update(
+                mission=result,
+                n1_verified=n1["physical_round_trip_verified"],
+                stable_floor_return=n1["stable_floor_return"],
+                landings=len(n1["milestones"]),
+                loaded_landings=sum(
+                    m["support"]["all_expected_feet_ge_1n"] for m in n1["milestones"]
+                ),
+                first_all_platform_s=n1["first_all_platform_s"],
+                first_turn_s=n1["first_turn_on_platform_s"],
+            )
+            comparisons["mission_pass_fail"] = result["verified"] == official["mission"]["verified"]
+            comparisons["n1_route"] = (
+                n1["physical_round_trip_verified"]
+                == official["route"]["physical_round_trip_verified"]
+            )
+            if fingerprints:
+                comparisons["landing_measurements"] = (
+                    json.loads(json.dumps(n1["milestones"])) == official["route"]["milestones"]
+                )
+                comparisons["mission_first_failure"] = (
+                    result["first_failure"] == official["mission"]["first_failure"]
+                )
+        report["comparison_with_original"] = comparisons
+        report["reproduced"] = all(comparisons.values()) if comparisons else None
+        return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    summary = verify(args.folder)
+    with args.output.open("x", encoding="utf-8") as stream:
+        json.dump(summary, stream, indent=2, allow_nan=False)
+        stream.write("\n")
+    print(f"{summary['physics_steps']} raw steps, verdict comparison: {summary['reproduced']}")
+    if summary["reproduced"] is False:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

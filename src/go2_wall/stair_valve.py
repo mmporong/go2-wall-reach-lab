@@ -41,6 +41,7 @@ GRASP_OBSERVATION_FIELDS = (
     "signed_hinge_friction_torque_nm",
     "pad_normal_force_n",
     "pad_closing_torque_nm",
+    "pad_closing_tangent_force_n",
     "pad_surface_gap_m",
     "handle_axis_offset_m",
     "handle_axial_position_m",
@@ -211,16 +212,23 @@ def _constraint_torque(
 
 def _grasp_contacts(
     model: mujoco.MjModel, data: mujoco.MjData
-) -> tuple[np.ndarray, float, dict[str, float]]:
+) -> tuple[np.ndarray, float, float, dict[str, float]]:
     """Measure pad normal forces and signed closing torque from actual contacts."""
     lever = model.geom(VALVE_LEVER).id
     pads = [model.geom(name).id for name in GRIPPER_PADS]
     normals = np.zeros(len(pads))
     closing_torque = 0.0
+    tangent_force = 0.0
     unexpected: dict[str, float] = {}
     hinge = model.joint(VALVE_HINGE)
     hinge_axis = data.xaxis[hinge.id]
     hinge_anchor = data.xanchor[hinge.id]
+    tangent = np.cross(hinge_axis, data.site(VALVE_HANDLE).xpos - hinge_anchor)
+    length = np.linalg.norm(tangent)
+    if length > np.finfo(float).eps:
+        tangent /= length
+    else:
+        tangent[:] = 0
     wrench = np.zeros(6)
 
     for index in range(data.ncon):
@@ -241,12 +249,13 @@ def _grasp_contacts(
             normals[pads.index(other)] += abs(float(wrench[0]))
             moment = np.cross(contact.pos - hinge_anchor, force_on_lever) + torque_on_lever
             closing_torque += float(np.dot(moment, hinge_axis))
+            tangent_force += float(np.dot(force_on_lever, tangent))
         else:
             geom_name = model.geom(other).name
             body_name = model.body(model.geom_bodyid[other]).name
             name = geom_name or f"{body_name}:geom_{other}"
             unexpected[name] = max(unexpected.get(name, 0.0), magnitude)
-    return normals, closing_torque, unexpected
+    return normals, closing_torque, tangent_force, unexpected
 
 
 def _pad_geometry(model: mujoco.MjModel, data: mujoco.MjData) -> tuple[np.ndarray, float, float]:
@@ -285,7 +294,7 @@ def observe_grasp(model: mujoco.MjModel, data: mujoco.MjData) -> dict[str, objec
     hinge = model.joint(VALVE_HINGE)
     dof = int(hinge.dofadr[0])
     qpos = int(hinge.qposadr[0])
-    normals, closing_torque, unexpected = _grasp_contacts(model, data)
+    normals, closing_torque, tangent_force, unexpected = _grasp_contacts(model, data)
     gaps, handle_axis_offset, handle_axial_position = _pad_geometry(model, data)
     friction = _constraint_torque(
         model,
@@ -301,6 +310,7 @@ def observe_grasp(model: mujoco.MjModel, data: mujoco.MjData) -> dict[str, objec
         "signed_hinge_friction_torque_nm": friction,
         "pad_normal_force_n": normals,
         "pad_closing_torque_nm": closing_torque,
+        "pad_closing_tangent_force_n": tangent_force,
         "pad_surface_gap_m": gaps,
         "handle_axis_offset_m": handle_axis_offset,
         "handle_axial_position_m": handle_axial_position,

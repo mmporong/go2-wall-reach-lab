@@ -28,6 +28,7 @@ class FingerDrive:
         self.velocity = joint.dofadr[0]
         self.low, self.high = actuator.ctrlrange
         self.command = command
+        self.requested = 0.0
         self.start_time = data.time
         self.clipped = 0
         self.steps = 0
@@ -44,16 +45,18 @@ class FingerDrive:
                 self.state_writes[name] += 1
                 raise ValueError(f"Task code wrote the live physics field {name} at {data.time}s")
 
-    def apply(self, data, time_s, timestep):
+    def apply(self, data, time_s, timestep, *, update_command=True):
         if not np.isclose(data.time, self.start_time + self.steps * timestep, rtol=0, atol=1e-7):
             raise ValueError(f"Physics clock discontinuity before step {self.steps}")
-        before = self.snapshot(data)
-        requested = self.command(
-            time_s, float(data.qpos[self.position]), float(data.qvel[self.velocity])
-        )
-        self.compare(data, before)
-        if not np.isfinite(requested):
-            raise ValueError("Nonfinite finger command")
+        if update_command:
+            before = self.snapshot(data)
+            self.requested = self.command(
+                time_s, float(data.qpos[self.position]), float(data.qvel[self.velocity])
+            )
+            self.compare(data, before)
+            if not np.isfinite(self.requested):
+                raise ValueError("Nonfinite finger command")
+        requested = self.requested
         self.clipped += int(requested < self.low or requested > self.high)
         data.ctrl[self.actuator] = np.clip(requested, self.low, self.high)
         self.max_external_generalized = max(

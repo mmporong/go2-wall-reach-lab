@@ -2,7 +2,10 @@ import mujoco
 import numpy as np
 import pytest
 
+from go2_wall import stair_valve, transition
 from go2_wall.gripper_control import FingerDrive, measured_arm_target
+from go2_wall.robot import LEGS
+from go2_wall.statics import joint_names, torque_limits
 
 
 @pytest.fixture
@@ -44,6 +47,74 @@ def test_external_force_is_visible_to_mission_verdict(finger):
     drive.apply(data, model.opt.timestep, model.opt.timestep)
     assert np.isclose(drive.audit()["max_qfrc_applied_n"], 4.0)
     assert drive.audit()["physics_steps"] == 2
+
+
+def test_held_finger_request_preserves_physics_audit(finger):
+    model, data = finger
+    calls = []
+
+    def command(t, pos, vel):
+        calls.append(t)
+        return 12.0 if len(calls) == 1 else 4.0
+
+    drive = FingerDrive(model, data, "hand", command)
+    dt = model.opt.timestep
+    applied = []
+    for step in range(4):
+        drive.apply(data, step * dt, dt, update_command=step % 2 == 0)
+        applied.append(data.ctrl[0])
+        mujoco.mj_step(model, data)
+    assert calls == [0.0, 2 * dt]
+    assert applied == [10.0, 10.0, 4.0, 4.0]
+    assert drive.audit()["physics_steps"] == 4
+    assert drive.audit()["finger_clipped_steps"] == 2
+
+
+@pytest.mark.parametrize(("physics_dt", "stride"), [(0.005, 1), (0.0025, 2)])
+def test_all_motor_commands_hold_between_five_ms_ticks(physics_dt, stride):
+    model, data = stair_valve.build_grasp_scene(50.0, 0.19, [0.9, 0.0, 1.58], 270, -1, 0.12, 10.0)
+    mujoco.mj_forward(model, data)
+    addresses = [model.joint(name).qposadr[0] for name in joint_names()]
+    track = {
+        "time": np.array([0.0, 0.02]),
+        "qpos": np.tile(data.qpos, (2, 1)),
+        "target": np.tile(data.qpos[addresses], (2, 1)),
+        "feet": np.tile([data.geom(leg).xpos.copy() for leg in LEGS], (2, 1, 1)),
+        "torque": np.zeros((2, 18)),
+        "wall": np.zeros((2, 4), dtype=bool),
+        "stance": np.ones((2, 4), dtype=bool),
+    }
+    calls = []
+
+    def arm(t, model, data, nominal):
+        calls.append(t)
+        return nominal + 0.01 + t
+
+    metrics, log = transition.execute(
+        track,
+        None,
+        physics={"timestep": physics_dt},
+        builder=lambda: (model, data),
+        mode="joint",
+        limits_nm=torque_limits("rb1"),
+        log_every_step=True,
+        actuator_command=lambda t, pos, vel: 1.0 + 10.0 * t,
+        arm_target_command=arm,
+        actuation_period_s=0.005,
+    )
+    assert calls == pytest.approx([0.0, 0.005, 0.01, 0.015])
+    assert metrics["gripper_audit"]["physics_steps"] == 4 * stride
+    assert log["ctrl"].shape == (4 * stride, 19)
+    assert np.any(np.diff(log["ctrl"][::stride, :18], axis=0))
+    assert np.all(np.diff(log["ctrl"][::stride, -1]) > 0)
+    for field in (
+        "ctrl",
+        "robot_torque_requested_nm",
+        "requested_finger_force_n",
+        "arm_target_rad",
+    ):
+        values = log[field]
+        np.testing.assert_array_equal(values, np.repeat(values[::stride], stride, axis=0))
 
 
 def test_arm_feedback_returns_motor_targets_without_setting_live_joints(finger):

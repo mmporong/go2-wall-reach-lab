@@ -71,6 +71,9 @@ def test_grasp_observation_uses_contact_force_and_closing_direction():
     assert np.all(positive["pad_surface_gap_m"] < 0.0)
     assert positive["pad_normal_force_n"].sum() > 0.0
     assert positive["pad_closing_torque_nm"] == pytest.approx(-negative["pad_closing_torque_nm"])
+    assert positive["pad_closing_tangent_force_n"] == pytest.approx(
+        -negative["pad_closing_tangent_force_n"]
+    )
     assert positive["handle_axis_offset_m"] == pytest.approx(0.0, abs=1e-12)
     assert positive["handle_axial_position_m"] == pytest.approx(0.12, abs=1e-12)
     assert positive["max_unexpected_lever_contact_n"] > 0.0

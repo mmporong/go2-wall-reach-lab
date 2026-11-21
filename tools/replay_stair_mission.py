@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 from replay_stair_sequence import evaluate_sequence
+from replay_stair_transfer import TIMESTEP_S
 from stair_mission_limits import configure_mission_torque_limits
 from stair_mission_route import load, planner_source_hashes, route, sample_walk, source_hashes
 from stair_mission_trace import (
@@ -218,6 +219,7 @@ def run(args):
         "start_deg": saved["start_deg"],
         "sense": saved["sense"],
         "timestep_s": args.timestep,
+        "actuation_period_s": TIMESTEP_S,
         "impratio": args.impratio or float(model.opt.impratio),
         "gain": args.gain,
         "arm_limits": args.arm_limits,
@@ -260,6 +262,7 @@ def run(args):
         log_every_step=True,
         actuator_command=command,
         arm_target_command=arm_command,
+        actuation_period_s=TIMESTEP_S,
         task_contact_pairs=PAD_PAIRS,
     )
     stages = [phase(t) for t in log["time"]]

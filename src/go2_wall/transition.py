@@ -808,6 +808,7 @@ def execute(
     log_every_step: bool = False,
     actuator_command=None,
     arm_target_command=None,
+    actuation_period_s: float | None = None,
     finger_actuator: str = "RB1_finger_upper",
     task_contact_pairs: tuple[tuple[str, str], ...] = (),
 ) -> tuple[dict, dict]:
@@ -824,6 +825,8 @@ def execute(
     torques. `builder` may supply another model (the lever scene) and `watch(model, data)` may
     return an extra value to log. `limits_nm` sets the limits for a different robot.
     Set `swing_from_plan=False` to solve swing targets from the measured base pose.
+    `actuation_period_s` holds every motor request between servo ticks while physics,
+    contact measurements and the state audit continue at each simulation step.
     Use `log_every_step` when verification needs every physics sample.
     `actuator_command(time_s, slide_m, velocity_mps)` supplies a named finger motor's
     force in N. Its state and command audit is added to the controller metrics.
@@ -838,6 +841,12 @@ def execute(
         model, data = builder()
     model_dt = model.opt.timestep
     apply_physics(model, physics or {})
+    actuator_stride = 1
+    if actuation_period_s is not None:
+        ratio = actuation_period_s / model.opt.timestep
+        if not np.isfinite(ratio) or ratio < 1 or abs(ratio - round(ratio)) > 1e-9:
+            raise ValueError("Actuation period must be a positive whole number of physics steps")
+        actuator_stride = round(ratio)
     # Control and logging stay at the same rate in seconds when the timestep is overridden.
     per_model_step = model_dt / model.opt.timestep
     control_every = max(1, round(CONTROL_EVERY * per_model_step))
@@ -997,42 +1006,44 @@ def execute(
                     goal = track["feet"][ahead][k]
                     swing_target[columns[leg]] = leg_ik(model, scratch, leg, goal)
             swing_speed = (swing_target - previous) / (control_every * model.opt.timestep)
-        dt = times[i + 1] - times[i]
-        nominal_arm = (1 - w) * track["target"][i][12:] + w * track["target"][i + 1][12:]
-        arm_target = nominal_arm
-        if arm_target_command is not None:
-            arm_target = measured_arm_target(
-                arm_target_command, t, model, data, nominal_arm, finger
-            )
-        arm_speed = (track["target"][i + 1][12:] - track["target"][i][12:]) / dt
-        q, qd = data.qpos[position], data.qvel[velocity]
-        command = feed.copy()
-        for k, leg in enumerate(LEGS):
-            cols = columns[leg]
-            if mode == "joint":
-                command[cols] += kp[cols] * (swing_target[cols] - q[cols]) + kd[cols] * (
-                    swing_speed[cols] - qd[cols]
+        update_command = step % actuator_stride == 0
+        if update_command:
+            dt = times[i + 1] - times[i]
+            nominal_arm = (1 - w) * track["target"][i][12:] + w * track["target"][i + 1][12:]
+            arm_target = nominal_arm
+            if arm_target_command is not None:
+                arm_target = measured_arm_target(
+                    arm_target_command, t, model, data, nominal_arm, finger
                 )
-            elif stance[k]:
-                command[cols] -= STANCE_DAMPING * qd[cols]
-                normal = WALL_NORMAL if track["wall"][i][k] else FLOOR_NORMAL
-                slide = contact_velocity(model, data, feet_ids[k], normal, foot_jacobian)
-                command[cols] -= foot_jacobian[:, velocity[cols]].T @ (SLIDE_DAMPING * slide)
-            else:
-                command[cols] += SWING_GAIN_SCALE * (
-                    kp[cols] * (swing_target[cols] - q[cols])
-                    + kd[cols] * (swing_speed[cols] - qd[cols])
-                )
-        command[12:] += kp[12:] * (arm_target - q[12:]) + kd[12:] * (arm_speed - qd[12:])
-        # The joints carry passive damping and dry friction in the model (Go2: 2.0 N m s/rad and
-        # 0.2 N m). The static solution does not include them, so they are compensated here;
-        # without this the wall feet lost about 3 N of normal force when the body moved down.
-        command += COMPENSATION[0] * passive_damping * qd
-        command += COMPENSATION[1] * passive_friction * np.tanh(qd / FRICTION_SPEED)
+            arm_speed = (track["target"][i + 1][12:] - track["target"][i][12:]) / dt
+            q, qd = data.qpos[position], data.qvel[velocity]
+            command = feed.copy()
+            for k, leg in enumerate(LEGS):
+                cols = columns[leg]
+                if mode == "joint":
+                    command[cols] += kp[cols] * (swing_target[cols] - q[cols]) + kd[cols] * (
+                        swing_speed[cols] - qd[cols]
+                    )
+                elif stance[k]:
+                    command[cols] -= STANCE_DAMPING * qd[cols]
+                    normal = WALL_NORMAL if track["wall"][i][k] else FLOOR_NORMAL
+                    slide = contact_velocity(model, data, feet_ids[k], normal, foot_jacobian)
+                    command[cols] -= foot_jacobian[:, velocity[cols]].T @ (SLIDE_DAMPING * slide)
+                else:
+                    command[cols] += SWING_GAIN_SCALE * (
+                        kp[cols] * (swing_target[cols] - q[cols])
+                        + kd[cols] * (swing_speed[cols] - qd[cols])
+                    )
+            command[12:] += kp[12:] * (arm_target - q[12:]) + kd[12:] * (arm_speed - qd[12:])
+            # Compensate passive joint damping and dry friction missing from the static solution.
+            command += COMPENSATION[0] * passive_damping * qd
+            command += COMPENSATION[1] * passive_friction * np.tanh(qd / FRICTION_SPEED)
+            data.ctrl[:18] = np.clip(command, -limits, limits)
         saturated += int(np.any(np.abs(command) > limits))
-        data.ctrl[:18] = np.clip(command, -limits, limits)
         if finger:
-            requested_finger = finger.apply(data, t, model.opt.timestep)
+            requested_finger = finger.apply(
+                data, t, model.opt.timestep, update_command=update_command
+            )
         mujoco.mj_step(model, data)
         track_error = float(np.linalg.norm(data.qpos[:3] - planned[:3]))
         worst["base_track_m"] = max(worst["base_track_m"], track_error)

@@ -157,6 +157,10 @@ def peak_summary(manifest: dict, mission: dict[str, np.ndarray]) -> dict:
             times, stages, mission["pad_normal_force_n"], ("upper", "lower")
         ),
     }
+    if "pad_closing_tangent_force_n" in mission:
+        metrics["pad_closing_tangent_force_n"] = _peak(
+            times, stages, mission["pad_closing_tangent_force_n"]
+        )
     return {
         "time_range_s": [float(times[0]), float(times[-1])],
         "mission_seconds": float(times[-1] - times[0] + manifest["timestep_s"]),
