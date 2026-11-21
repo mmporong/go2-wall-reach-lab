@@ -15,6 +15,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+from .gripper_control import FingerDrive, measured_arm_target
 from .hold import ARM_GAINS, LEG_GAINS, apply_physics
 from .pose_search import FOOT_Y, FRICTION_MARGIN, clear_of_collisions, set_base, solve_leg_ik
 from .robot import ARM_JOINTS, LEG_PARTS, LEGS, ROOT, compile_robot, world_geoms
@@ -537,6 +538,32 @@ def sample(saved: dict, arm_up: bool = True) -> dict:
 class InfeasibleSegment(RuntimeError):
     """A planned motion could not be converted into a feasible controller sample."""
 
+    def __init__(self, message, details=None):
+        super().__init__(message)
+        self.details = details
+
+
+def _infeasible_pose(model, data, feet, clock, index, kind, progress):
+    mujoco.mj_forward(model, data)
+    foot_geoms = {model.geom(leg).id for leg in LEGS}
+    world = set(world_geoms(model))
+    errors = {
+        leg: float(np.linalg.norm(data.geom(leg).xpos - feet[leg])) for leg in LEGS
+    }
+    overlaps = []
+    for c in data.contact[:data.ncon]:
+        pair = set(map(int, c.geom))
+        if c.dist >= -1e-4 or (pair & foot_geoms and pair & world):
+            continue
+        names = [model.geom(i).name or model.body(model.geom_bodyid[i]).name for i in c.geom]
+        overlaps.append({"geoms": names, "penetration_m": float(-c.dist)})
+    return {
+        "segment": index, "kind": kind, "progress": progress, "planned_time_s": clock,
+        "foot_ik_error_m": errors, "foot_ik_limit_m": IK_TOLERANCE_M,
+        "collision_tolerance_m": 1e-4, "unexpected_overlaps": overlaps,
+        "static_reference_available": False, "planning_qpos": data.qpos.tolist(),
+    }
+
 
 def sample_segments(
     model, data, plan: list[dict], limits: np.ndarray, stow: dict[str, float]
@@ -569,7 +596,10 @@ def sample_segments(
                 model, data, seg["base"], stand, contacts_for(seg["stance"]), stow, limits
             )
             if full is None:
-                raise InfeasibleSegment(f"segment {index} {seg['kind']} has no full support pose")
+                raise InfeasibleSegment(
+                    f"segment {index} {seg['kind']} has no full support pose",
+                    _infeasible_pose(model, data, stand, clock, index, seg["kind"], 0),
+                )
             handoff = float(full.forces[seg["leg"]] @ normal_of(seg["stance"][seg["leg"]][1]))
         for k in range(0 if index == 0 else 1, count + 1):
             s = k / count
@@ -618,7 +648,12 @@ def sample_segments(
                 planned_ratio = solution.ratio
                 solution = solve_static(model, data, contacts, limits, max_normal=cap, smooth=True)
             if solution is None:
-                raise InfeasibleSegment(f"segment {index} {seg['kind']} infeasible at s={s:.2f}")
+                raise InfeasibleSegment(
+                    f"segment {index} {seg['kind']} infeasible at s={s:.2f}",
+                    _infeasible_pose(
+                        model, data, feet, clock + s * seg["seconds"], index, seg["kind"], s
+                    ),
+                )
             rows["time"].append(clock + s * seg["seconds"])
             rows["qpos"].append(data.qpos.copy())
             rows["target"].append(data.qpos[address].copy())
@@ -771,6 +806,10 @@ def execute(
     limits_nm: np.ndarray | None = None,
     swing_from_plan: bool | None = None,
     log_every_step: bool = False,
+    actuator_command=None,
+    arm_target_command=None,
+    finger_actuator: str = "RB1_finger_upper",
+    task_contact_pairs: tuple[tuple[str, str], ...] = (),
 ) -> tuple[dict, dict]:
     """Run the sampled plan in contact physics.
 
@@ -786,6 +825,12 @@ def execute(
     return an extra value to log. `limits_nm` sets the limits for a different robot.
     Set `swing_from_plan=False` to solve swing targets from the measured base pose.
     Use `log_every_step` when verification needs every physics sample.
+    `actuator_command(time_s, slide_m, velocity_mps)` supplies a named finger motor's
+    force in N. Its state and command audit is added to the controller metrics.
+    `arm_target_command(time_s, model, data, nominal_rad)` may read the measured state
+    and return six corrected joint targets for the existing torque-limited arm controller.
+    `task_contact_pairs` exempts named geom pairs from the unexpected-contact metric;
+    the task observer measures those pairs and checks their timing.
     """
     if builder is None:
         model, data = compile_robot(wall_x=wall_x, floor_mu=floor_mu, wall_mu=wall_mu)
@@ -806,11 +851,20 @@ def execute(
     columns = {leg: np.arange(3 * k, 3 * k + 3) for k, leg in enumerate(LEGS)}
     passive_damping = model.dof_damping[velocity].copy()
     passive_friction = model.dof_frictionloss[velocity].copy()
-    kp = np.r_[np.full(12, LEG_GAINS[0]), np.full(6, ARM_GAINS[0])] * gains_scale
-    kd = np.r_[np.full(12, LEG_GAINS[1]), np.full(6, ARM_GAINS[1])] * gains_scale
+    base_kp = np.r_[np.full(12, LEG_GAINS[0]), np.full(6, ARM_GAINS[0])]
+    base_kd = np.r_[np.full(12, LEG_GAINS[1]), np.full(6, ARM_GAINS[1])]
+    kp, kd = base_kp * gains_scale, base_kd * gains_scale
+    gain_schedule = track.get("gain_scale")
     size = track["qpos"].shape[1]
     data.qpos[:size] = track["qpos"][0]
     mujoco.mj_forward(model, data)
+    finger = (
+        FingerDrive(model, data, finger_actuator, actuator_command) if actuator_command else None
+    )
+    task_pairs = {
+        (model.geom(x).id, model.geom(y).id)
+        for a, b in task_contact_pairs for x, y in ((a, b), (b, a))
+    }
     feet_ids = [model.geom(leg).id for leg in LEGS]
     allowed = set(feet_ids)
     world = set(world_geoms(model))
@@ -845,10 +899,24 @@ def execute(
     }
     chosen = 0
     commanded = np.zeros((4, 3))
+    if finger:
+        log["physics_time_s"] = []
+        log["requested_finger_force_n"] = []
+        log["unexpected_contact_n"] = []
+        log["robot_torque_requested_nm"] = []
+        log["base_track_m"] = []
+        log["stance_slip_m"] = []
+        log["fell"] = []
+    if arm_target_command is not None:
+        log["nominal_arm_target_rad"] = []
+        log["arm_target_rad"] = []
     for step in range(steps):
         t = step * model.opt.timestep
         i = min(int(np.searchsorted(times, t, side="right")) - 1, len(times) - 2)
         w = (t - times[i]) / (times[i + 1] - times[i])
+        if gain_schedule is not None:
+            gain = (1 - w) * gain_schedule[i] + w * gain_schedule[i + 1]
+            kp, kd = base_kp * gain, base_kd * gain
         planned = (1 - w) * track["qpos"][i] + w * track["qpos"][i + 1]
         planned[3:7] /= np.linalg.norm(planned[3:7])
         stance = track["stance"][i] & track["stance"][i + 1]
@@ -930,7 +998,12 @@ def execute(
                     swing_target[columns[leg]] = leg_ik(model, scratch, leg, goal)
             swing_speed = (swing_target - previous) / (control_every * model.opt.timestep)
         dt = times[i + 1] - times[i]
-        arm_target = (1 - w) * track["target"][i][12:] + w * track["target"][i + 1][12:]
+        nominal_arm = (1 - w) * track["target"][i][12:] + w * track["target"][i + 1][12:]
+        arm_target = nominal_arm
+        if arm_target_command is not None:
+            arm_target = measured_arm_target(
+                arm_target_command, t, model, data, nominal_arm, finger
+            )
         arm_speed = (track["target"][i + 1][12:] - track["target"][i][12:]) / dt
         q, qd = data.qpos[position], data.qvel[velocity]
         command = feed.copy()
@@ -958,6 +1031,8 @@ def execute(
         command += COMPENSATION[1] * passive_friction * np.tanh(qd / FRICTION_SPEED)
         saturated += int(np.any(np.abs(command) > limits))
         data.ctrl[:18] = np.clip(command, -limits, limits)
+        if finger:
+            requested_finger = finger.apply(data, t, model.opt.timestep)
         mujoco.mj_step(model, data)
         track_error = float(np.linalg.norm(data.qpos[:3] - planned[:3]))
         worst["base_track_m"] = max(worst["base_track_m"], track_error)
@@ -981,7 +1056,18 @@ def execute(
             mujoco.mj_forward(model, data)
             applied = data.actuator_force[:18].copy()
             worst["ratio"] = max(worst["ratio"], float(np.max(np.abs(applied) / limits)))
-            totals = _foot_forces(model, data, feet_ids, world, allowed, other)
+            sample_contacts = {} if finger else other
+            totals = _foot_forces(
+                model, data, feet_ids, world, allowed, sample_contacts, task_pairs
+            )
+            if finger:
+                for pair_name, force_n in sample_contacts.items():
+                    other[pair_name] = max(other.get(pair_name, 0.0), force_n)
+                log["unexpected_contact_n"].append(max(sample_contacts.values(), default=0.0))
+                log["robot_torque_requested_nm"].append(command.copy())
+                log["base_track_m"].append(track_error)
+                log["stance_slip_m"].append(max(max_slip))
+                log["fell"].append(fell)
             for k in range(4):
                 force = totals[k]
                 axis = 0 if track["wall"][i][k] else 2
@@ -1000,7 +1086,15 @@ def execute(
             log["ctrl"].append(data.ctrl.copy())
             log["attempt"].append(chosen)
             log["commanded"].append(commanded.copy())
+            if arm_target_command is not None:
+                log["nominal_arm_target_rad"].append(nominal_arm)
+                log["arm_target_rad"].append(arm_target.copy())
+            before_observer = finger.snapshot(data) if finger else None
             log["extra"].append(watch(model, data) if watch else 0.0)
+            if finger:
+                finger.compare(data, before_observer)
+                log["physics_time_s"].append(data.time)
+                log["requested_finger_force_n"].append(requested_finger)
     final_error = float(np.linalg.norm(data.qpos[:3] - track["qpos"][-1][:3]))
     feet_down = all(abs(data.geom_xpos[g][2] - model.geom_size[g][0]) < 0.01 for g in feet_ids)
     passed = (
@@ -1033,10 +1127,12 @@ def execute(
         "mode": mode,
         "seconds": float(times[-1]),
     }
+    if finger:
+        summary["gripper_audit"] = finger.audit()
     return summary, {key: np.array(value) for key, value in log.items()}
 
 
-def _foot_forces(model, data, feet_ids, world, allowed, other) -> list[np.ndarray]:
+def _foot_forces(model, data, feet_ids, world, allowed, other, task_pairs=()) -> list[np.ndarray]:
     totals = [np.zeros(3) for _ in feet_ids]
     wrench = np.zeros(6)
     for index in range(data.ncon):
@@ -1048,7 +1144,7 @@ def _foot_forces(model, data, feet_ids, world, allowed, other) -> list[np.ndarra
             totals[feet_ids.index(pair[1])] += force
         elif pair[0] in allowed and pair[1] in world:
             totals[feet_ids.index(pair[0])] -= force
-        else:
+        elif pair not in task_pairs:
             names = sorted(model.body(model.geom_bodyid[g]).name for g in pair)
             key = "+".join(names)
             other[key] = max(other.get(key, 0.0), float(np.linalg.norm(force)))

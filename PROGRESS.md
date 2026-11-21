@@ -8,6 +8,7 @@
 - 50°·19cm 목표 계단 N1 물리 왕복을 736.0초 연속 재생으로 통과했다. 상부에서 179.91° 회전한 뒤 오르막 쪽으로 돌아서 후진으로 내려왔고, 출발점 28.2mm 이내에서 네 발로 정지했다. 착지 156회, 최대 토크 60.3%, 추종 오차 24.0mm를 확인했다. 전복·포화·발 이외 접촉은 없었다. [상승·회전·복귀 지지 하중](docs/stair-transfer-50deg.md)
 - 같은 50°·19cm 계단의 앞발 5단·뒷발 3단 자세에서 T3 밸브 90° 조작을 통과했다. 이상화한 핀 그립으로 실제 회전 저항 10.0N·m를 확인했고, 5초 동안 89.977~90.016°를 유지했다. 몸통 이동 5.25mm, 발 미끄러짐 4.44mm, 마찰 사용률 0.4704였다. [밸브 조작 재생과 M1 판정](docs/stair-valve-50deg.md)
 - 통합 시험에 앞서 N1 왕복 736초와 N3 핀 파지 21초를 새 CPU 프로세스에서 재현했다. 두 JSON은 기존 결과와 바이트 단위로 일치했다. T4의 경사 비교는 단 높이 190mm를 유지하고 50°와 60°를 시험한다. [기준 재현](evidence/stair-mission-20261121/baseline-comparison.json) · [고정한 조건과 판정](evidence/stair-mission-20261121/protocol.json)
+- RB1의 열린 손으로 접근해 양쪽 패드만으로 수동 힌지 저항 1N·m에서 20.42°를 돌렸다. 두 패드 하중은 0.36초 연속 1N 이상이었고, 파지 후 최대 길이 방향 미끄러짐은 0.39mm였다. 손을 계속 열어 둔 대조에서는 38.35° 움직여도 양쪽 패드 하중 조건을 한 번도 채우지 못했다. 두 시행의 원시 기록과 판정을 보존했다. [저부하 측정과 대조](evidence/stair-mission-20261121/low-grip/results.json)
 - 재현: `python tools/fetch_assets.py`, `python tools/run_matrix.py evidence/<ID>`, `python tools/mount_study.py evidence/<ID>`, `python -m go2_wall.transition --out <dir>`, `python -m go2_wall.lever --plan <plan.json> --out <dir> --pitch 40`, `python tools/run_conditions.py <plan.json> <dir>`, `python -m go2_wall.loads --mission <mission.npz>`, `python tools/render_mission.py <dir> <mp4>`, `python tools/integrator_study.py <dir>`, `python tools/free_rotation_order.py <json>`. 학습 처리량은 `docs/train-throughput.md`, 적분 오차는 `docs/integrator-accuracy.md`
 
 ## 조각 상태

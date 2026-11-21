@@ -212,5 +212,15 @@
     ],
     "grade": "assumption",
     "source": "Same model: every RB1 arm motor has ctrlrange -100..100 N m, wrist included, so this reads as a model input rather than a rated torque. No public RB1 specification found. Results that depend on wrist torque are checked against the LIMS-EX arm model in the same repository (gear 92.5, 85, 42.5, 15.2, 7.6, 15.2 N m)."
+  },
+  "rb1_finger_drive": {
+    "value": {"travel_per_slide_m": 0.04, "motor_limit_n": 100.0, "frictionloss_per_slide_n": 30.0},
+    "grade": "public_model",
+    "source": "RainbowRobotics/RBQ c7b80ba49f9a79f983cb977e2726cb2246701fcf, resources/model/rbq10_with_rb1.xml. Equality at line 56 couples the two slides. Lines 353 and 360 set the travel and dry friction for each slide. Line 410 specifies the force range of the single upper slide motor."
+  },
+  "rb1_pad_lever_contact": {
+    "value": {"friction": [0.8, 0.02, 0.005], "condim": 4, "lever_radius_m": 0.01},
+    "grade": "assumption",
+    "source": "Contact-grip simulation inputs frozen for the 2026-11-21 stair mission. The sliding coefficients 0.6, 0.8 and 1.0 are tested against the same passive lever and coupled jaw model."
   }
 }

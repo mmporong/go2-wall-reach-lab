@@ -203,6 +203,12 @@ def replay(geometry: dict, entry: dict | None, sequence: dict, *, round_trip: bo
         gains_scale=sequence["gain_scale"],
         swing_from_plan=sequence["swing_from_plan"],
     )
+    return evaluate_sequence(geometry, plan, ends, model, metrics, log, round_trip=round_trip)
+
+
+def evaluate_sequence(geometry, plan, ends, model, metrics, log, *, round_trip=False) -> dict:
+    """Judge the physical trajectory; its controller may also include a stationary arm task."""
+    arm, slope, rise = geometry["arm"], geometry["slope_deg"], geometry["rise_m"]
     first_surfaces = expected_surfaces(plan[0]["stance"], rise, geometry["foot_radius_m"])
     start = contact_window(log, 0.2, START_HOLD_S, tuple(first_surfaces))
     milestones = [measure_milestone(log, geometry, *end) for end in ends]
