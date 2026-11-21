@@ -1,6 +1,15 @@
 # RBQ-10 계단에서 두 패드로 밸브 잠그기
 
-50°·단 높이 190mm 계단에서 RBQ-10과 RB1의 계단 왕복과 10N·m 두 패드 밸브 조작은 각각 통과했다. 바닥부터 두 작업을 이어 실행한 기준 임무는 두 번 모두 실패했다. 97.625초에 아래 패드 접촉이 끊겼고, 이후 예정 착지 156회 중 27회만 지지 하중을 충족했다. 두 시행 모두 201.290초에 전복됐으며 상부 회전과 바닥 복귀에 도달하지 못했다. 측정 환경은 로컬 MuJoCo 4.0 CPU 시뮬레이션이다. [전체 재생 영상](../evidence/stair-mission-20261121/full/first/full-trip.mp4) · [첫 실패 확대 영상](../evidence/stair-mission-20261121/full/first/pad-loss.mp4) · [독립 재판정](../evidence/stair-mission-20261121/audit/final-review.json)
+50°·단 높이 190mm에서 RBQ-10+RB1이 바닥에서 열린 손으로 출발해 10N·m 밸브를 잠그고, 놓아 준 레버를 다시 건드리지 않고 출발점 부근에 네 발로 정지했다. MuJoCo 4.0에서 1ms 간격으로 기록한 976.240초 동안 156회 착지 전부에 지지 하중이 실렸다. 지지발 미끄러짐과 종아리 접촉력 등이 한계를 넘어 엄격한 통합 판정은 미달이다. [전체 임무 재판정](../evidence/stair-corridor-20261121/local-repair/full/repeat/raw-check.json) · [원시 배열 독립 검수](../evidence/stair-corridor-20261121/local-repair/full/repeat/independent-review.json)
+
+| 50° 연속 재생 | 물리 기록 |
+|---|---|
+| 바닥 출발과 조작 | 바닥에서 네 발이 지지했다. 두 패드가 회전 중 5~85°의 16개 구간 모두에서 10N·m 부하를 전달했다. 유지 5초간 실측 각도 89.757~90.068°, 조작 중 최대 발 중심 이동 4.937mm였다. |
+| 레버 해제 | 115.565초에 두 패드가 분리되기 시작했다. 분리 확인 뒤 860.176초간 두 패드와 다른 부위에서 레버 접촉력은 모두 0N이었다. |
+| 상부 회전과 복귀 | 377.715초에 네 발이 상부 발판을 지지했고 504.815초의 몸통 방향은 179.926°였다. 이후 계단 길이 방향으로 2.708m 후퇴했다. 마지막 0.5초간 시작점과 최대 수평 거리 28.211mm, 네 발 중 최저 하중 68.713N이었다. |
+| 첫 위반과 이후 측정 | 111.768초에 왼쪽 뒷발의 누적 접촉점 미끄러짐이 10.000016mm로 한계 10mm를 넘었다. 전체 최대값은 왼쪽 앞발 23.783mm였다. 185.351초에 지지력 제약이 처음 완화됐고 187.346초에 비허용 접촉이 13.08N으로 한계 10N을 넘었다. 왼쪽 앞 종아리와 계단 사이 최대 접촉력은 136.45N이었다. |
+
+조작 중 발 중심의 이동 한계는 5mm이며, 지지 중 접촉점의 누적 미끄러짐 한계는 10mm다. 힘 분배 계산에서 제약 완화 604회, 실패 8회가 있었고, 전복·구동기 포화·상태 초기화·시뮬레이터 외력은 없었다. [시행 설정과 물리 판정](../evidence/stair-corridor-20261121/local-repair/full/repeat/result.json)
 
 ## 50° 보행 대조와 60° 비교
 
@@ -18,16 +27,22 @@
 
 첫 측면 경로만 적용한 913.090초 바닥 출발 시행에서는 111.969초에 지지발 미끄러짐이 10mm를 넘었다. 143.321초에는 비허용 접촉력 59.46N이 기록됐고, 162.093초에 넘어졌다. 156회 중 22회 착지에서 예정한 발판에 필요한 하중이 실렸다. [913,090개 표본의 재판정](../evidence/stair-corridor-20261121/ablations/lateral-only/raw-check.json)
 
-추적 오차가 컸던 상승·하강 구간에서 몸통과 관절의 경로를 고친 뒤 모터 명령을 다시 감속했다. 최신 입력에는 53,020개 자세가 있다. 바뀐 44,324개 표본에서 정적 지지력을 다시 풀었고, 물리 재생에 쓰는 5ms 보간까지 포함해 192,594개 시각의 자세를 검사했다. 닫힌 레버까지의 최소 거리는 6.956mm, 발 위치의 최대 오차는 1.958mm, 비허용 표면의 관통은 0mm였다. 바닥에서 작업 자세에 이르는 89.6초와 156회 착지 일정의 발·발판 조합은 보존했다. [보행 입력과 속도](../evidence/stair-corridor-20261121/tracked/inputs.json) · [정역학](../evidence/stair-corridor-20261121/tracked/geometry.json) · [5ms 보간 검사](../evidence/stair-corridor-20261121/tracked/motor-geometry.json)
+정착 4초에 감속 경로와 지지 다리 보정을 더한 943.895초 시행을 두 번 재생했다. 두 기록에서 34개 공통 배열이 일치했다. 최초 위반은 111.851초의 지지발 미끄러짐이었다. 195.565초에는 오른쪽 앞 넓적다리가 놓아 준 레버에 63.23N으로 닿았고, 217.811초에 전복됐다. 156회 중 26회에서 지지 하중을 충족했다. [전 구간 측정](../evidence/stair-corridor-20261121/ablations/refined-control/measurements.json) · [두 기록의 대조](../evidence/stair-corridor-20261121/ablations/refined-control/reproduction.json)
+
+추적 오차가 컸던 상승·하강 구간에서 몸통과 관절의 경로를 고친 뒤 모터 명령을 다시 감속했다. 이 경로에는 53,020개 자세가 있다. 바뀐 44,324개 표본에서 정적 지지력을 다시 풀었고, 물리 재생에 쓰는 5ms 보간까지 포함해 192,594개 시각의 자세를 검사했다. 닫힌 레버까지의 최소 거리는 6.956mm, 발 위치의 최대 오차는 1.958mm, 비허용 표면의 관통은 0mm였다. 바닥에서 작업 자세에 이르는 89.6초와 156회 착지 일정의 발·발판 조합은 보존했다. [보행 입력과 속도](../evidence/stair-corridor-20261121/tracked/inputs.json) · [정역학](../evidence/stair-corridor-20261121/tracked/geometry.json) · [5ms 보간 검사](../evidence/stair-corridor-20261121/tracked/motor-geometry.json)
 
 같은 경로에서 닫힌 밸브 옆 상승과 하강을 해당 구간의 첫 자세에서 각각 시작했다. 208.895초 상승에서는 19개 중 6개 착지에서 예정한 지지 하중을 충족했고 도중에 넘어졌다. 225.170초 하강에서는 21개 착지 모두 지지했고 밸브는 90°를 유지했다. 비허용 접촉과 구동기 포화는 없었지만, 왼쪽 뒷발 미끄러짐이 18.303mm에 이르렀고 지지력 계산도 9회 실패했다. 두 시험 모두 1ms로 물리를 계산하고 10ms마다 자세·발판별 하중을 저장했다. [상승과 하강의 구간별 판정](../evidence/stair-corridor-20261121/tracked/segments/summary.json) · [구간 재생 코드](../evidence/stair-corridor-20261121/tracked/segments/replay.py)
+
+두 곳의 몸통 위치를 최대 2.0mm와 0.5mm 옮긴 경로에서는 손끝 가정 하중을 전 구간 0N으로 고정했다. 예비 파일에서 손끝 위치가 힘 입력 칸에 들어간 124개 행을 찾아 그 파일을 제외했다. 수정본은 5ms 모터 시각 188,199곳에서 레버와의 최소 간격 0.125mm, 발 위치 최대 오차 1.980mm를 기록했다. [입력과 정역학](../evidence/stair-corridor-20261121/local-repair/geometry.json) · [손끝 힘 검수](../evidence/stair-corridor-20261121/local-repair/input-review.json)
+
+이 경로에서 열린 손과 닫힌 레버로 상승·하강을 따로 시작해 착지 지지 19/19회와 21/21회를 얻었다. 1ms 물리 스텝 412,090개에서 패드 두 개와 기체의 다른 부위를 모두 관측해 레버 접촉 0건을 확인했다. 상승 때 왼쪽 앞 종아리가 계단에 최대 136.58N으로 닿았다. 지지발 미끄러짐은 상승 23.781mm, 하강 16.893mm였다. [구간 결과와 원시 기록](../evidence/stair-corridor-20261121/local-repair/segments/summary.json) · [스텝별 레버 접촉력 대조](../evidence/stair-corridor-20261121/local-repair/segments/contact-audit/summary.json)
 
 아래 명령은 50°의 최신 입력에서 발 목표와 참조 시각을 재구성하고, 원래 계단 제어기의 마찰 여유와 토크 한계로 하중을 다시 계산한다. 마지막 명령은 60°의 원래 경로와 수정 경로에서 각각 처음 한계를 넘긴 표본을 재현한다.
 
 ```powershell
 cd "$HOME/go2-wall-reach-lab"
 $report = Join-Path $env:TEMP ("stair-corridor-" + [guid]::NewGuid() + ".json")
-.venv/Scripts/python tools/check_stair_corridor.py evidence/stair-corridor-20261121/tracked/walk50.npz $report --motor-ticks --check-statics
+.venv/Scripts/python tools/check_stair_corridor.py evidence/stair-corridor-20261121/local-repair/walk50.npz $report --motor-ticks --check-statics
 .venv/Scripts/python evidence/stair-corridor-20261121/ship60/replay.py
 ```
 

@@ -1,40 +1,38 @@
-# T4 17조건 결과
+# 선박형 계단 17조건 평가 · 감속 구간을 넓힌 경로
 
-17개 조건은 물리행에서 `evidence/stair-corridor-20261121/tracked/walk50.npz` 보행 참조와 terminal overtravel 1.2°를 사용했다. 물리 baseline은 1ms이며, 2.5ms는 별도의 timestep 민감도 행이다. 14개 물리 행은 모두 through-task 범위이고, 3개 기하 행은 참조 생성 단계에서 중단됐다.
+물리 재생 14개 중 6개에서 두 패드로 밸브를 돌리고 5초 유지한 뒤 손을 떼는 조작(M1)이 통과했다. 보행(N1)까지 통과한 물리 조건은 0개였다. 나머지 3개 형상은 보행 경로를 만드는 단계에서 멈췄다.
 
-집계: 물리 실패 14건, 계획 실패 3건, 성공 0건.
+기준 조건은 경사 50°, 단 높이 190mm, 밸브 저항 10N·m다. 각 물리 재생은 바닥에서 출발해 밸브 조작 뒤 다음 보행 이송까지 이어진다. 모터 명령 주기는 5ms다. 물리 스텝은 기준 1ms이며, 2.5ms 민감도 행에서도 모터 주기는 5ms다. 팔의 회전 말기 목표에 1.2° 보정을 적용했다.
 
-| 조건 | 실행 | 정격 조작(M1) | N1 | 최초 실패 |
-|---|---:|---:|---:|---|
-| [기준 조건](scenes/nominal.png) | physical | PASS | FAIL | stance_slip_m 10.000016 mm (한계 ≤ 10.000000 mm) @ 111.768 s |
-| [선박형 경사 60°](scenes/slope_60.png) | planning | N/A | N/A | unexpected_overlap_m 0.684302 mm (한계 0.100000 mm) @ 13.600 s |
-| [단 높이 165 mm](scenes/rise_165.png) | planning | N/A | N/A | max_foot_ik_error_m 2.213606 mm (한계 2.000000 mm) @ 55.960 s |
-| [단 높이 200 mm](scenes/rise_200.png) | planning | N/A | N/A | max_foot_ik_error_m 6.968600 mm (한계 2.000000 mm) @ 34.520 s |
-| [발–계단 마찰 0.50](scenes/floor_mu_050.png) | physical | PASS | FAIL | stance_slip_m 10.000176 mm (한계 ≤ 10.000000 mm) @ 111.902 s |
-| [발–계단 마찰 0.80](scenes/floor_mu_080.png) | physical | PASS | FAIL | stance_slip_m 10.000115 mm (한계 ≤ 10.000000 mm) @ 111.865 s |
-| [밸브 저항 5 N·m](scenes/resistance_5.png) | physical | FAIL | FAIL | max_base_shift_m 10.051080 mm (한계 ≤ 10.000000 mm) @ 97.820 s |
-| [밸브 저항 15 N·m](scenes/resistance_15.png) | physical | FAIL | FAIL | max_base_shift_m 10.003112 mm (한계 ≤ 10.000000 mm) @ 99.781 s |
-| [레버 0.10 m](scenes/sensitivity_lever_m_0_1.png) | physical | FAIL | FAIL | pad_contact_loss_s 0.021 s (한계 ≤ 0.020 s) @ 97.758 s |
-| [레버 0.14 m](scenes/sensitivity_lever_m_0_14.png) | physical | PASS | FAIL | stance_slip_m 10.000196 mm (한계 ≤ 10.000000 mm) @ 110.644 s |
-| [패드 마찰 0.6](scenes/sensitivity_pad_mu_0_6.png) | physical | PASS | FAIL | stance_slip_m 10.000042 mm (한계 ≤ 10.000000 mm) @ 111.959 s |
-| [패드 마찰 1.0](scenes/sensitivity_pad_mu_1.png) | physical | FAIL | FAIL | angle_deg 89.660° (한계 90.000° ± 0.250°) @ 108.851 s |
-| [손가락 힘 한계 75 N](scenes/sensitivity_finger_force_limit_n_75.png) | physical | FAIL | FAIL | pad_contact_loss_s 0.021 s (한계 ≤ 0.020 s) @ 97.660 s |
-| [손가락 미끄럼 손실 15 N](scenes/sensitivity_finger_slide_frictionloss_n_15.png) | physical | PASS | FAIL | stance_slip_m 10.000139 mm (한계 ≤ 10.000000 mm) @ 111.785 s |
-| [팔 관절 한계 LIMS-EX](scenes/sensitivity_arm_limits_named_lims_ex_joint_limits.png) | physical | FAIL | FAIL | requested_torque_ratio 2.006× (한계 ≤ 1.000×) @ 97.601 s |
-| [물리 간격 2.5 ms](scenes/sensitivity_timestep_s_0_0025.png) | physical | FAIL | FAIL | start_angle_deg 0.394° (한계 절댓값 ≤ 0.250°) @ 97.602 s |
-| [접촉 임피던스 비 10](scenes/sensitivity_impratio_10.png) | physical | FAIL | FAIL | stance_slip_m 10.001475 mm (한계 ≤ 10.000000 mm) @ 4.197 s |
+| 조건 | 확인 범위 | 조작(M1) | 보행(N1) | 최초 위반 시각 | 측정값과 허용 범위 |
+|---|---|---|---|---:|---|
+| [기준 50° · 190mm · 10N·m](scenes/nominal.png) | 물리 재생 | 통과 | 미달 | 111.768초 | 지지발 미끄러짐 10.000016mm (허용 10mm 이하) |
+| [선박형 경사 60°](scenes/slope_60.png) | 경로 계획 | — | — | 13.600초 | 몸통과 3단의 겹침 0.684mm (허용 0.1mm 이하) |
+| [단 높이 165 mm](scenes/rise_165.png) | 경로 계획 | — | — | 55.960초 | 발 위치 오차 2.214mm (허용 2mm 이하) |
+| [단 높이 200 mm](scenes/rise_200.png) | 경로 계획 | — | — | 34.520초 | 발 위치 오차 6.969mm (허용 2mm 이하) |
+| [발–계단 마찰 0.50](scenes/floor_mu_050.png) | 물리 재생 | 통과 | 미달 | 111.902초 | 지지발 미끄러짐 10.000176mm (허용 10mm 이하) |
+| [발–계단 마찰 0.80](scenes/floor_mu_080.png) | 물리 재생 | 통과 | 미달 | 111.865초 | 지지발 미끄러짐 10.000115mm (허용 10mm 이하) |
+| [밸브 저항 5 N·m](scenes/resistance_5.png) | 물리 재생 | 미달 | 미달 | 97.820초 | 몸통 이동 10.051mm (허용 10mm 이하) |
+| [밸브 저항 15 N·m](scenes/resistance_15.png) | 물리 재생 | 미달 | 미달 | 99.781초 | 몸통 이동 10.003mm (허용 10mm 이하) |
+| [레버 0.10 m](scenes/sensitivity_lever_m_0_1.png) | 물리 재생 | 미달 | 미달 | 97.758초 | 패드 접촉 끊김 21.0ms (허용 20ms 이하) |
+| [레버 0.14 m](scenes/sensitivity_lever_m_0_14.png) | 물리 재생 | 통과 | 미달 | 110.644초 | 지지발 미끄러짐 10.000196mm (허용 10mm 이하) |
+| [패드 마찰 0.6](scenes/sensitivity_pad_mu_0_6.png) | 물리 재생 | 통과 | 미달 | 111.959초 | 지지발 미끄러짐 10.000042mm (허용 10mm 이하) |
+| [패드 마찰 1.0](scenes/sensitivity_pad_mu_1.png) | 물리 재생 | 미달 | 미달 | 108.851초 | 유지 중 밸브각 89.660° (허용 89.75~90.25°) |
+| [손가락 힘 한계 75 N](scenes/sensitivity_finger_force_limit_n_75.png) | 물리 재생 | 미달 | 미달 | 97.660초 | 패드 접촉 끊김 21.0ms (허용 20ms 이하) |
+| [손가락 미끄럼 손실 15 N](scenes/sensitivity_finger_slide_frictionloss_n_15.png) | 물리 재생 | 통과 | 미달 | 111.785초 | 지지발 미끄러짐 10.000139mm (허용 10mm 이하) |
+| [팔 관절 한계 LIMS-EX](scenes/sensitivity_arm_limits_named_lims_ex_joint_limits.png) | 물리 재생 | 미달 | 미달 | 97.601초 | 요청 토크 / 관절 한계 2.006배 (허용 1배 이하) |
+| [물리 간격 2.5 ms](scenes/sensitivity_timestep_s_0_0025.png) | 물리 재생 | 미달 | 미달 | 97.6025초 | 조작 시작각 0.394° (허용 절댓값 0.25° 이하) |
+| [접촉 임피던스 비 10](scenes/sensitivity_impratio_10.png) | 물리 재생 | 미달 | 미달 | 4.197초 | 지지발 미끄러짐 10.001475mm (허용 10mm 이하) |
 
-## 판정
+60°·190mm 고정 경로의 최초 위반은 13.600초에 일어난 몸통과 3단의 겹침이다. 몸통 자세를 바꾼 별도 탐색에서는 일곱 번째 착지까지 계획했고, 38.060초에 왼쪽 뒷발 위치 오차가 2.927mm가 됐다. 두 경우 모두 통합 물리 재생에 필요한 전 구간 경로를 얻는 단계에서 멈췄다. [60° 경로 탐색](../ship60/report.json)
 
-- `정격 조작(M1)`은 공식 `result.valve.verified` 판정을 그대로 사용한다. 별도 문자열 추정이나 부분 자세 안정성 판정을 섞지 않았다.
-- 물리 행은 M1을 통과해도 N1 누적 미끄러짐 10mm 한계를 넘으면 전체 실패다. nominal도 이 규칙에 따라 실패다.
-- 계획 단계에서 중단된 3개 기하 행은 물리 M1/N1에 도달하지 않았으므로 `N/A`로 표시했다.
-- 60° geometry 행은 고정 변환 경로가 13.6초에 몸통–3단 0.684mm 겹침으로 계획 실패했다.
-- 별도 60° 탐색은 7/156 착지까지 진행했지만 RL swing IK 2.927mm로 중단됐다. 이 진척은 geometry 행의 성공으로 대체하지 않는다.
-- raw 수GB는 복제하지 않았다. `replay-manifest.json`의 원본 경로, SHA-256, 명령으로 재검증한다.
-- 정식 v2 계획 실패 3건과 현재 코드 재실행 3건은 planner hash가 달라도 최초 위반 구간·시각·지표·수치가 모두 일치했다.
-- tracked 물리 원시는 공식 verifier 독립 재판정 14/14건이 저장 판정과 일치했다.
+물리 14개는 같은 제어 코드와 보행 입력을 사용했다. 각 원시 기록에서 조작·보행 판정을 다시 계산해 저장값과 대조했다. 물리 행의 그림은 최초 위반 한 스텝 전 자세이며, 계획 행의 그림은 겹침 또는 발 위치 오차가 발생한 자세다. [판정과 해시 검증](verification.json) · [조건별 원본과 해시](replay-manifest.json)
 
-fresh checkout 재현: [`replay.py`](replay.py) — `python evidence/stair-corridor-20261121/conditions-tracked/replay.py all --run-root .local/t4-conditions-tracked`
+저장소 루트에서 아래 명령을 실행하면 새 작업 폴더에 물리 재생, 원시 재판정, 17개 장면을 생성한다. 코드와 입력 보관 위치는 재생 도구에 명시했다. [재생 도구](replay.py)
 
-[구조화 표](table.json) · [고정 protocol](frozen-protocol.json) · [작은 재현 장면·결과](reproduction.json) · [재현 manifest](replay-manifest.json) · [무결성 검사](verification.json) · [최초 실패 그림](first-failures.svg)
+```powershell
+cd "$HOME/go2-wall-reach-lab"
+& ./.venv/Scripts/python.exe evidence/stair-corridor-20261121/conditions-tracked/replay.py all --run-root .local/t4-conditions-tracked
+```
+
+[구조화된 조건표](table.json) · [시험 조건](frozen-protocol.json) · [최초 위반 시각 비교](first-failures.svg)

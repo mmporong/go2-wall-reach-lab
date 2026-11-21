@@ -1,6 +1,8 @@
 """Reproduce, independently verify, and assess the tracked T4 condition table.
 
-Raw runs stay outside this evidence directory. A typical fresh-clone invocation is:
+Raw runs stay outside this evidence directory. The default walk input is
+``evidence/stair-corridor-20261121/tracked/walk50.npz``. A typical fresh-clone
+invocation (the run root may also be outside the repository) is:
 
     python evidence/stair-corridor-20261121/conditions-tracked/replay.py all \
         --run-root .local/t4-conditions-tracked
@@ -9,10 +11,11 @@ Raw runs stay outside this evidence directory. A typical fresh-clone invocation 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -64,11 +67,6 @@ def run(command: list[str]) -> None:
     subprocess.run(command, cwd=ROOT, check=True)
 
 
-def file_sha256(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
 def replay(run_root: Path, walk: Path) -> None:
     run_root.mkdir(parents=True, exist_ok=True)
     for case_id, overrides in CASES.items():
@@ -90,35 +88,32 @@ def replay(run_root: Path, walk: Path) -> None:
 def verify(run_root: Path, walk: Path) -> None:
     verification_root = run_root / "verification"
     verification_root.mkdir(parents=True, exist_ok=True)
-    for case_id in CASES:
-        source = run_root / case_id
-        if not (source / "result.json").exists():
-            raise SystemExit(f"missing completed replay: {source}")
-        output = verification_root / f"{case_id}.json"
-        if output.exists():
-            existing = json.loads(output.read_text(encoding="utf-8"))
-            raw_sha = file_sha256(source / "mission.npz")
-            scene_sha = file_sha256(source / "scene.json")
-            if (
-                existing.get("reproduced") is not True
-                or existing.get("raw_sha256") != raw_sha
-                or existing.get("scene_sha256") != scene_sha
-            ):
-                raise SystemExit(
-                    f"existing verification does not match current raw/scene: {case_id}"
-                )
-            print(f"reuse matching verification: {case_id}", flush=True)
-            continue
-        run(
-            [
-                sys.executable,
-                str(TOOLS / "verify_stair_replay.py"),
-                str(source),
-                str(output),
-                "--walk",
-                str(walk),
-            ]
-        )
+    with tempfile.TemporaryDirectory(prefix="fresh-", dir=verification_root) as temp:
+        temp_root = Path(temp)
+        for case_id in CASES:
+            source = run_root / case_id
+            if not (source / "result.json").exists():
+                raise SystemExit(f"missing completed replay: {source}")
+            output = verification_root / f"{case_id}.json"
+            fresh_output = temp_root / f"{case_id}.json"
+            run(
+                [
+                    sys.executable,
+                    str(TOOLS / "verify_stair_replay.py"),
+                    str(source),
+                    str(fresh_output),
+                    "--walk",
+                    str(walk),
+                ]
+            )
+            fresh = json.loads(fresh_output.read_text(encoding="utf-8"))
+            if output.exists():
+                existing = json.loads(output.read_text(encoding="utf-8"))
+                if existing != fresh:
+                    raise SystemExit(f"fresh verification differs from cached result: {case_id}")
+                print(f"fresh verification matches cache: {case_id}", flush=True)
+            else:
+                fresh_output.replace(output)
 
 
 def assess(run_root: Path, evidence_root: Path) -> None:
@@ -127,6 +122,13 @@ def assess(run_root: Path, evidence_root: Path) -> None:
         raise SystemExit(f"missing frozen protocol: {protocol}")
     assessment_root = run_root / "assessment"
     assessment_root.mkdir(parents=True, exist_ok=True)
+    planning_root = assessment_root / "planning"
+    planning_root.mkdir(parents=True, exist_ok=True)
+    planning = {}
+    for case_id, source in PLANNING.items():
+        destination = planning_root / source.name
+        shutil.copy2(source, destination)
+        planning[case_id] = destination
     command = [
         sys.executable,
         str(TOOLS / "assess_stair_conditions.py"),
@@ -134,7 +136,7 @@ def assess(run_root: Path, evidence_root: Path) -> None:
         "--output",
         str(assessment_root / "official-aggregate.json"),
         "--relative-to",
-        str(ROOT),
+        str(run_root),
         "--snapshot-dir",
         str(assessment_root / "scenes"),
     ]
@@ -143,7 +145,7 @@ def assess(run_root: Path, evidence_root: Path) -> None:
         if not result.exists():
             raise SystemExit(f"missing completed replay: {result.parent}")
         command += ["--run", f"{case_id}={result}"]
-    for case_id, failure in PLANNING.items():
+    for case_id, failure in planning.items():
         command += ["--run", f"{case_id}={failure}"]
     run(command)
 
