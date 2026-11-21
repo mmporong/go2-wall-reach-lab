@@ -2,6 +2,8 @@
 
 ## 지금 위치
 
+- 측면 보행 경로 53,020개 자세를 고정했다. 44,324개 변경 자세의 정역학과 5ms 모터 시각 192,594곳을 검사했다. 닫힌 레버 최소 거리 6.956mm, 발 위치 최대 오차 1.958mm였다. 첫 측면 경로를 적용한 대조에서는 22/156회 착지 지지와 162.093초 전복을 확인했다. [새 경로와 속도](evidence/stair-corridor-20261121/tracked/inputs.json) · [대조군 원시 재판정](evidence/stair-corridor-20261121/ablations/lateral-only/raw-check.json)
+
 - 50° 계단 바닥에서 시작한 129.750초 시험에서 10N·m 밸브의 양패드 회전, 5초 유지, 해제가 모두 통과했다. 유지 중 89.757~90.068°, 최대 발 이동 4.937mm, 몸통 이동 4.901mm였다. 같은 기록에서 왼쪽 뒷발의 누적 미끄러짐은 111.768초에 10mm를 넘어 보행은 미달했다. [조작과 보행 재판정](evidence/stair-corridor-20261121/floor-valve/raw-check.json) · [원시 34개 배열 대조](evidence/stair-corridor-20261121/floor-valve/same-source.json)
 
 - 밸브 없는 50°·190mm 기준은 동일한 모터 주기 5ms에서 물리 간격 1ms와 5ms 모두 156회 착지와 바닥 복귀를 통과했다. 선정한 60° 비교에서는 몸통 자세를 고쳐 기존 13.60초 3단 충돌을 넘겼고, 38.06초 왼쪽 뒷발 스윙에서 발 위치 오차 2.927mm로 계획 한계 2mm를 넘었다. [보행 대조 재판정](evidence/stair-corridor-20261121/walk-control/raw-check.json) · [60° 비교](evidence/stair-corridor-20261121/ship60/report.json)
@@ -49,7 +51,7 @@
 | T1 계단 왕복 N1 | 접촉 계획·토크 제어 왕복 통과 | 50°·19cm에서 착지 156회, 736.0초 연속 왕복, 상부 회전 179.91°, 최종 거리 28.2mm. [왕복 기록](docs/stair-transfer-50deg.md) |
 | T1 등반 학습 정책 | 목표 계단 미달 | `train/rbq_rb1_stairs.py`(`RBQ10RB1-Stairs`): 레인보우 공식 모델, RB1은 계단용 접는 자세로 고정, 레인보우 rbq10_trot 정책의 PD 게인·기본 자세. 1판(4,000회)은 모든 지형에서 0.06m/s로 서 있기만 함. 같은 로봇이 평지에서는 걸음(0.6m/s 명령에 0.56m/s). 2~5판에서 원인 넷을 고쳐 5판 5,000회 정책이 0.6m/s 직진 명령에서 닫힌 계단 13cm 오르막 82%·1.38m 상승, 열린 계단 11cm 오르막 92%·1.03m 상승, 내리막은 9cm까지(11cm부터 계단 앞에서 멈춤). 6판(열린 계단 아래 바닥)·7판(정체 벌점) 뒤 9,000회 정책은 닫힌 계단 13cm 오르막 98%·1.42m 상승, 15cm 74%·1.41m 상승, 11cm 내리막 두 종류 모두 내려감, 열린 계단 11cm 오르막 96%. 13cm 이상 내리막은 여전히 멈춤. 실패 장면 `evidence/t1-train/failures/`. 평가 `train/eval_stairs.py`, 장면 `train/snapshot_stairs.py`, 근거 `evidence/t1-train/`. 7판 CPU 교차 평가 `docs/stair-policy-sim2sim.md` |
 | T2 밸브 조작력 | 완료 | `docs/valve-capacity.md`. 90° 원호 판정(0.12m, 83.3N): Go2+D1 0/96, Go2+Z1 0/96, **RBQ-10+RB1 50° 74/96·60° 37/96**(최대 201N), 팔 토크를 LIMS-EX 값으로 낮춰도 73/96·46/96 |
-| T3 밸브 조작 | 작업 자세에서 정격 통과 | 50°·19cm 계단에서 두 패드로 10N·m 밸브를 잠갔다. 1ms에서 독립 2회, 5초 유지 90.066~90.068°, 발 이동 4.981mm, 해제 후 90.001°. 같은 명령의 5ms 시험은 실패했다. [두 패드 기록](evidence/stair-mission-20261121/grip-refinement/RESULTS.md) · [이상화한 핀 기준 시험](docs/stair-valve-50deg.md) |
+| T3 밸브 조작 | 바닥 출발 정격 통과 | 50°·19cm 계단에서 두 패드로 10N·m 밸브를 잠갔다. 바닥 출발 1ms 독립 2회에서 5초간 89.757~90.068° 유지, 발 이동 4.937mm, 패드 이탈 0초였다. 같은 구간에서 보행 미끄러짐은 10mm를 넘었다. [바닥 출발 재판정](evidence/stair-corridor-20261121/floor-valve/raw-check.json) · [작업 자세 출발과 5ms 비교](evidence/stair-mission-20261121/grip-refinement/RESULTS.md) |
 | T4 조건 평가 | 고정 제어기 17조건 평가 완료 | 60°·190mm를 포함한 세 형상이 보행 계획 단계에서 실패했다. 나머지 14조건은 바닥 출발 물리 재생에서 필수 조건을 위반했다. 미측정 0건. [변수별 수치와 재현 명령](docs/stair-contact-mission.md) · [첫 실패 장면 17개](evidence/stair-mission-20261121/conditions/physical-b/condition-results.json) |
 | T5 하중·영상 | 기준 임무 768초 검증 완료 | 관절 토크 최댓값 150.0N·m, 패드 전달 토크 10.753N·m, 전복 후 뒷발–바닥 반력 1,400.25N. 전체 영상 800프레임·첫 실패 확대 175프레임의 최대 시각 오차는 5ms였다. [하중표](evidence/stair-mission-20261121/full/first/full-trip.loads.csv) · [히트맵](evidence/stair-mission-20261121/full/first/full-trip.heatmap.html) · [영상 검증](evidence/stair-mission-20261121/full/first/full-trip.verify.json) |
 

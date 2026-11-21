@@ -16,12 +16,16 @@
 
 감속 구간에 14,027개 중간 자세를 추가하고 각 자세에서 네 발 위치를 다시 풀었다. 보행 시간이 906.645초인 새 경로는 원래 20ms 격자와 156회 착지 목표를 보존한다. 50,828개 표본에서 발 구와 계단 사이를 제외한 최대 겹침은 0mm, 닫힌 레버와의 최소 거리는 10.302mm, 최대 발 위치 오차는 1.942mm였다. 바뀐 42,132개 자세를 마찰계수 0.42의 지지력 제약으로 다시 풀었을 때 최대 관절 토크 비율은 0.623이었다. [보행 입력](../evidence/stair-corridor-20261121/refined/walk50.npz) · [기하와 정역학 재검사](../evidence/stair-corridor-20261121/refined/geometry.json)
 
-아래 명령은 50° 파일에서 발 목표와 참조 시각을 재구성하고, 원래 계단 제어기가 사용하는 마찰 여유와 토크 한계로 하중을 다시 계산한다. 두 번째 명령은 60°의 원래 경로와 수정 경로에서 각각 처음 한계를 넘긴 표본을 재현한다.
+첫 측면 경로만 적용한 913.090초 바닥 출발 시행에서는 111.969초에 지지발 미끄러짐이 10mm를 넘었다. 143.321초에는 비허용 접촉력 59.46N이 기록됐고, 162.093초에 넘어졌다. 156회 중 22회 착지에서 예정한 발판에 필요한 하중이 실렸다. [913,090개 표본의 재판정](../evidence/stair-corridor-20261121/ablations/lateral-only/raw-check.json)
+
+추적 오차가 컸던 상승·하강 구간에서 몸통과 관절의 경로를 고친 뒤 모터 명령을 다시 감속했다. 최신 입력에는 53,020개 자세가 있다. 바뀐 44,324개 표본에서 정적 지지력을 다시 풀었고, 물리 재생에 쓰는 5ms 보간까지 포함해 192,594개 시각의 자세를 검사했다. 닫힌 레버까지의 최소 거리는 6.956mm, 발 위치의 최대 오차는 1.958mm, 비허용 표면의 관통은 0mm였다. 바닥에서 작업 자세에 이르는 89.6초와 156회 착지 일정의 발·발판 조합은 보존했다. [보행 입력과 속도](../evidence/stair-corridor-20261121/tracked/inputs.json) · [정역학](../evidence/stair-corridor-20261121/tracked/geometry.json) · [5ms 보간 검사](../evidence/stair-corridor-20261121/tracked/motor-geometry.json)
+
+아래 명령은 50°의 최신 입력에서 발 목표와 참조 시각을 재구성하고, 원래 계단 제어기의 마찰 여유와 토크 한계로 하중을 다시 계산한다. 마지막 명령은 60°의 원래 경로와 수정 경로에서 각각 처음 한계를 넘긴 표본을 재현한다.
 
 ```powershell
 cd "$HOME/go2-wall-reach-lab"
 $report = Join-Path $env:TEMP ("stair-corridor-" + [guid]::NewGuid() + ".json")
-.venv/Scripts/python tools/check_stair_corridor.py evidence/stair-corridor-20261121/refined/walk50.npz $report --check-statics
+.venv/Scripts/python tools/check_stair_corridor.py evidence/stair-corridor-20261121/tracked/walk50.npz $report --motor-ticks --check-statics
 .venv/Scripts/python evidence/stair-corridor-20261121/ship60/replay.py
 ```
 

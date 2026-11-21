@@ -62,7 +62,7 @@ def check_statics(path: Path, nominal_path: Path) -> dict:
     }
 
 
-def check(walk_path: Path, nominal_path: Path = BASELINE) -> dict:
+def check(walk_path: Path, nominal_path: Path = BASELINE, *, motor_ticks: bool = False) -> dict:
     geometry, _, study, _, ends, anchor = route(50.0, 0.19)
     cfg = study["candidates"][4]
     m, d = stair_valve.build_grasp_scene(
@@ -146,6 +146,21 @@ def check(walk_path: Path, nominal_path: Path = BASELINE) -> dict:
             raise ValueError("Recorded foot targets differ from the fixed lateral placement rule")
         if not np.array_equal(poses[prefix], parent_poses[left[prefix]]):
             raise ValueError("The pre-manipulation walking poses changed")
+        checked = ~knot | np.any(poses != parent_poses[left], axis=1)
+        reference_rows = len(poses)
+        if motor_ticks:
+            # transition.execute interpolates the pose, then normalizes its quaternion.
+            ticks = np.arange(round(times[-1] / 0.005) + 1, dtype=float) * 0.005
+            i = np.searchsorted(times, ticks, side="right").clip(1, len(times) - 1) - 1
+            w = ((ticks - times[i]) / (times[i + 1] - times[i])).clip(0.0, 1.0)
+            poses = (1 - w[:, None]) * poses[i] + w[:, None] * poses[i + 1]
+            poses[:, 3:7] /= np.linalg.norm(poses[:, 3:7], axis=1, keepdims=True)
+            planned_feet = (1 - w[:, None, None]) * planned_feet[i] + w[
+                :, None, None
+            ] * planned_feet[i + 1]
+            parent_times = np.interp(ticks, times, parent_times)
+            prefix = parent_times <= ends[anchor][0] + 1e-8
+            times = ticks
         n = len(poses)
         errors = np.empty(n)
         obstacles = np.zeros(n)
@@ -162,8 +177,7 @@ def check(walk_path: Path, nominal_path: Path = BASELINE) -> dict:
                 if (a in toe_set and b in terrain) or (b in toe_set and a in terrain):
                     continue
                 obstacles[i] = max(obstacles[i], -float(c.dist))
-        checked = ~knot | np.any(poses != parent_poses[left], axis=1)
-        return {
+        report = {
             "scope": "kinematic walking samples before and after manipulation",
             "walking_sha256": file_sha256(walk_path),
             "parent_walk_sha256": file_sha256(nominal_path),
@@ -189,6 +203,21 @@ def check(walk_path: Path, nominal_path: Path = BASELINE) -> dict:
                 and np.all(gaps[~prefix] >= 0.0)
             ),
         }
+        if motor_ticks:
+            violation = (
+                (errors > transition.IK_TOLERANCE_M) | (obstacles > 0.0001) | (~prefix & (gaps < 0))
+            )
+            failed = np.flatnonzero(violation)
+            report.update(
+                scope=(
+                    "walking reference interpolated at every 5 ms motor tick "
+                    "including both endpoints"
+                ),
+                reference_pose_count=reference_rows,
+                rejected_ticks=int(len(failed)),
+                first_rejected_walk_time_s=float(times[failed[0]]) if len(failed) else None,
+            )
+        return report
 
 
 def main():
@@ -197,8 +226,13 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--nominal", type=Path, default=BASELINE)
     parser.add_argument("--check-statics", action="store_true")
+    parser.add_argument(
+        "--motor-ticks",
+        action="store_true",
+        help="Check the commanded interpolation at every 5 ms motor tick",
+    )
     args = parser.parse_args()
-    result = check(args.walk, args.nominal)
+    result = check(args.walk, args.nominal, motor_ticks=args.motor_ticks)
     if args.check_statics:
         result["statics"] = check_statics(args.walk, args.nominal)
         result["verified"] = result["verified"] and result["statics"]["verified"]
