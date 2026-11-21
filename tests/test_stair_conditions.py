@@ -186,6 +186,27 @@ def test_partial_top_level_success_is_not_whole_mission_success(tmp_path):
     assert report["conditions"][0]["outcome"] == "pending"
 
 
+def test_through_task_walk_and_valve_pass_is_success(tmp_path):
+    result = _write(
+        tmp_path / "result.json",
+        {
+            "extent": "through-task",
+            "outcome": "success",
+            "walking": {"verified": True},
+            "valve": {"verified": True},
+        },
+    )
+
+    report = conditions.aggregate(
+        _protocol(),
+        [result],
+        relative_to=tmp_path,
+        assigned_ids={result: "nominal"},
+    )
+
+    assert report["conditions"][0]["outcome"] == "success"
+
+
 def test_run_assignment_binds_category_to_one_result(tmp_path):
     result = _write(tmp_path / "arbitrary-name" / "result.json", {"outcome": "success"})
 

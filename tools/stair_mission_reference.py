@@ -58,6 +58,12 @@ def scheduled_landings(cache, ends, anchor, slope, rise):
     profile = str(cache["footprint_profile"])
     if profile != CORRIDOR_PROFILE or (slope, rise) != (50.0, 0.19):
         raise ValueError("Unknown walking footprint profile or unsupported stair geometry")
+    if "tip" in cache:
+        tip = np.asarray(cache["tip"])
+        if tip.shape != (len(cache["time"]), 3) or np.any(tip != 0.0):
+            raise ValueError(
+                "The unloaded corridor requires an Nx3 prescribed tip force of exactly zero"
+            )
     nominal = np.asarray(cache["reference_time"], dtype=float)
     clock = np.asarray(cache["time"], dtype=float)
     if (

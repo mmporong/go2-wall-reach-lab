@@ -81,3 +81,36 @@ def test_refined_clock_preserves_every_original_knot_and_landing(monkeypatch):
         scheduled_landings(
             {**cache, "reference_time": missing, "time": missing}, ends, anchor, 50.0, 0.19
         )
+
+
+def test_corridor_schedule_rejects_a_nonzero_assumed_tip_force(monkeypatch):
+    monkeypatch.syspath_prepend("tools")
+    from stair_mission_reference import CORRIDOR_PROFILE, scheduled_landings
+    from stair_mission_route import route
+
+    _, _, _, _, ends, anchor = route(50.0, 0.19)
+    clock = np.arange(round(ends[-1][0] / 0.02) + 1) * 0.02
+    cache = {
+        "footprint_profile": CORRIDOR_PROFILE,
+        "reference_time": clock,
+        "time": clock,
+        "tip": np.zeros((len(clock), 3)),
+    }
+    scheduled_landings(cache, ends, anchor, 50.0, 0.19)
+    cache["tip"][4, 1] = 0.1
+    with pytest.raises(ValueError, match="prescribed tip force"):
+        scheduled_landings(cache, ends, anchor, 50.0, 0.19)
+
+
+def test_replant_profile_adds_one_physical_landing_and_shifts_the_route(monkeypatch):
+    monkeypatch.syspath_prepend("tools")
+    from stair_mission_control_profile import REPLANT_SECONDS, replant_landings
+    from stair_mission_route import route
+
+    _, _, _, _, ends, anchor = route(50.0, 0.19)
+    updated = replant_landings(ends)
+    assert len(updated) == len(ends) + 1
+    assert updated[16][0] == pytest.approx(81.6)
+    assert updated[16][2] == "RL"
+    assert updated[anchor + 1][0] == pytest.approx(ends[anchor][0] + REPLANT_SECONDS)
+    assert updated[-1][0] == pytest.approx(ends[-1][0] + REPLANT_SECONDS)

@@ -875,6 +875,9 @@ def execute(
     task_contact_pairs: tuple[tuple[str, str], ...] = (),
     stance_xy_spring_n_per_m: float = 0.0,
     stance_xy_spring_active_s: tuple[float, float] | None = None,
+    stance_slip_spring_n_per_m: float = 0.0,
+    stance_slip_spring_active_s: tuple[float, float] | None = None,
+    stance_slip_spring_legs: tuple[str, ...] = (),
     walking_control=None,
 ) -> tuple[dict, dict]:
     """Run the sampled plan in contact physics.
@@ -902,6 +905,9 @@ def execute(
     A positive `stance_xy_spring_n_per_m` adds ``-J_xy.T K e_xy`` to grounded leg
     motor commands only during `stance_xy_spring_active_s`. The default zero gain
     leaves the prior controller path unchanged.
+    A positive `stance_slip_spring_n_per_m` applies ``-J.T K integrated_slip`` only
+    to the named grounded legs and interval. It changes motor commands while leaving
+    the measured contact-point slip state untouched.
     A walking controller may replace the eighteen requested motor torques on a servo tick.
     Its distribution status contributes to the same per-step and cumulative solver audit.
     """
@@ -916,6 +922,20 @@ def execute(
         if stance_xy_spring_active_s is None:
             raise ValueError("A stance XY spring interval is required for a positive gain")
         stance_xy_spring = StanceXYSpring(stance_xy_spring_n_per_m, *stance_xy_spring_active_s)
+    if stance_slip_spring_n_per_m:
+        values = (stance_slip_spring_n_per_m, *(stance_slip_spring_active_s or ()))
+        if (
+            stance_slip_spring_active_s is None
+            or any(not np.isfinite(value) for value in values)
+            or stance_slip_spring_n_per_m <= 0
+            or stance_slip_spring_active_s[0] < 0
+            or stance_slip_spring_active_s[1] < stance_slip_spring_active_s[0]
+            or not stance_slip_spring_legs
+            or not set(stance_slip_spring_legs) <= set(LEGS)
+        ):
+            raise ValueError("Stance slip spring settings are invalid")
+    slip_spring_force_n = 0.0
+    slip_spring_joint_nm = 0.0
     actuator_stride = 1
     if actuation_period_s is not None:
         ratio = actuation_period_s / model.opt.timestep
@@ -1109,6 +1129,20 @@ def execute(
                         command[cols] += stance_xy_spring.correction(
                             model, data, feet_ids[k], velocity[cols], t
                         )
+                    if (
+                        stance_slip_spring_n_per_m
+                        and leg in stance_slip_spring_legs
+                        and stance_slip_spring_active_s[0] <= t <= stance_slip_spring_active_s[1]
+                    ):
+                        force = stance_slip_spring_n_per_m * slid[k]
+                        correction = -(foot_jacobian[:, velocity[cols]].T @ force)
+                        command[cols] += correction
+                        slip_spring_force_n = max(
+                            slip_spring_force_n, float(np.linalg.norm(force))
+                        )
+                        slip_spring_joint_nm = max(
+                            slip_spring_joint_nm, float(np.max(np.abs(correction)))
+                        )
                 else:
                     command[cols] += SWING_GAIN_SCALE * (
                         kp[cols] * (swing_target[cols] - q[cols])
@@ -1237,6 +1271,15 @@ def execute(
         summary["walking_control"] = walking_control.describe()
     if stance_xy_spring is not None:
         summary["stance_xy_spring"] = stance_xy_spring.details()
+    if stance_slip_spring_n_per_m:
+        summary["stance_slip_spring"] = {
+            "gain_n_per_m": stance_slip_spring_n_per_m,
+            "active_s": list(stance_slip_spring_active_s),
+            "legs": list(stance_slip_spring_legs),
+            "application": "physical stance motor command only: -J.T K integrated_slip",
+            "maximum_spring_force_n": slip_spring_force_n,
+            "maximum_joint_correction_nm": slip_spring_joint_nm,
+        }
     return summary, {key: np.array(value) for key, value in log.items()}
 
 

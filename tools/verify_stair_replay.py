@@ -9,7 +9,17 @@ import mujoco
 import numpy as np
 from render_stair_mission import build_model
 from replay_stair_mission import SHIFT_SECONDS
-from replay_stair_sequence import evaluate_sequence
+from replay_stair_sequence import MAX_FOOT_XY_ERROR_M, evaluate_sequence, measure_milestone
+from stair_mission_control_profile import (
+    REPLANT_AFTER_LANDING,
+    REPLANT_LEG,
+    REPLANT_SECONDS,
+    RL_REPLANT_PROFILE,
+    SLIP_SPRING_ACTIVE_S,
+    SLIP_SPRING_GAIN_N_PER_M,
+    STANCE_SPRING_GAIN_N_PER_M,
+    TERMINAL_OVERTRAVEL_DEG,
+)
 from stair_mission_reference import verified_landings
 from stair_mission_route import route
 from stair_mission_trace import measured_walk
@@ -103,6 +113,36 @@ def verify(folder, walk=None):
         )
     elif walk is not None:
         raise ValueError("This recording did not fingerprint its walking reference")
+    control_profile = manifest.get("control_profile")
+    if control_profile is not None:
+        expected_profile = {
+            "name": RL_REPLANT_PROFILE,
+            "trigger_landing_index": REPLANT_AFTER_LANDING,
+            "trigger_time_s": 78.8,
+            "trigger_leg": "RR",
+            "replant_leg": REPLANT_LEG,
+            "replant_time_s": 78.8 + REPLANT_SECONDS,
+            "duration_s": REPLANT_SECONDS,
+            "slip_spring_gain_n_per_m": SLIP_SPRING_GAIN_N_PER_M,
+            "slip_spring_active_s": list(SLIP_SPRING_ACTIVE_S),
+            "slip_spring_leg": REPLANT_LEG,
+            "terminal_overtravel_deg": TERMINAL_OVERTRAVEL_DEG,
+            "stance_spring_gain_n_per_m": STANCE_SPRING_GAIN_N_PER_M,
+        }
+        if any(control_profile.get(key) != value for key, value in expected_profile.items()):
+            raise ValueError("Recorded RL replant profile differs from the frozen definition")
+        trigger_t, stance, trigger_leg = ends[REPLANT_AFTER_LANDING]
+        if trigger_leg != "RR" or abs(trigger_t - 78.8) > 1e-8:
+            raise ValueError("The recorded route lacks the frozen RL replant trigger")
+        ends = [
+            (time_s + (REPLANT_SECONDS if index > REPLANT_AFTER_LANDING else 0.0), state, leg)
+            for index, (time_s, state, leg) in enumerate(ends)
+        ]
+        ends.insert(
+            REPLANT_AFTER_LANDING + 1,
+            (trigger_t + REPLANT_SECONDS, stance, REPLANT_LEG),
+        )
+        anchor += 1
     model, data = build_model(manifest)
     metadata = official["audit"]
     dt = manifest["timestep_s"]
@@ -198,6 +238,44 @@ def verify(folder, walk=None):
             )
             report["walking"] = walking
             comparisons["walking"] = walking == official.get("walking")
+        if control_profile is not None:
+            profile_landing = extended[REPLANT_AFTER_LANDING + 1]
+            trigger_time_s = expected_profile["trigger_time_s"]
+            replant_time_s = expected_profile["replant_time_s"]
+            frames = (log["time"] >= trigger_time_s) & (log["time"] < replant_time_s)
+            leg_index = 2
+            start = int(np.flatnonzero(log["time"] < trigger_time_s)[-1])
+            physical_replant = {
+                "original_scheduled_landings": len(extended) - 1,
+                "auxiliary_replant_landings": 1,
+                "total_scheduled_landings": len(extended),
+                "minimum_total_replant_leg_load_n": float(
+                    loads[frames, leg_index].sum(axis=1).min()
+                ),
+                "maximum_foot_lift_m": float(
+                    log["feet"][frames, leg_index, 2].max()
+                    - log["feet"][start, leg_index, 2]
+                ),
+                "released_from_support": bool(
+                    loads[frames, leg_index].sum(axis=1).min() < 1.0
+                ),
+                "relanding": measure_milestone({**log, "extra": loads}, geo, *profile_landing),
+            }
+            physical_replant["verified"] = bool(
+                physical_replant["released_from_support"]
+                and physical_replant["maximum_foot_lift_m"] > 0.0
+                and physical_replant["relanding"]["support"]["all_expected_feet_ge_1n"]
+                and physical_replant["relanding"]["terminal_foot_xy_error_m"]
+                <= MAX_FOOT_XY_ERROR_M
+            )
+            physical_replant = json.loads(json.dumps(physical_replant))
+            report["control_profile"] = {
+                "name": RL_REPLANT_PROFILE,
+                "physical_replant": physical_replant,
+            }
+            comparisons["control_profile_physics"] = (
+                physical_replant == official.get("control_profile", {}).get("physical_replant")
+            )
         if extent != "approach":
             valve = mission_verdict.evaluate_valve(trace, metadata)
             report["valve"] = valve

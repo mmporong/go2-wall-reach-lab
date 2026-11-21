@@ -118,6 +118,11 @@ def _outcome(payload: Mapping[str, Any]) -> str:
         return aliases[stated.lower()]
     if extent == "full" and (payload.get("mission") or {}).get("verified") is True:
         return "success"
+    if extent == "through-task" and all(
+        (payload.get(component) or {}).get("verified") is True
+        for component in ("walking", "valve")
+    ):
+        return "success"
 
     valve = payload.get("valve")
     if isinstance(valve, Mapping) and valve.get("verified") is False:

@@ -7,8 +7,14 @@ import json
 from pathlib import Path
 
 import numpy as np
-from replay_stair_sequence import evaluate_sequence
+from replay_stair_sequence import MAX_FOOT_XY_ERROR_M, evaluate_sequence, measure_milestone
 from replay_stair_transfer import TIMESTEP_S
+from stair_mission_control_profile import (
+    RL_REPLANT_PROFILE,
+    SLIP_SPRING_ACTIVE_S,
+    SLIP_SPRING_GAIN_N_PER_M,
+    apply_replant,
+)
 from stair_mission_limits import configure_mission_torque_limits
 from stair_mission_reference import CORRIDOR_PROFILE, describe_reference, scheduled_landings
 from stair_mission_route import load, planner_source_hashes, route, sample_walk, source_hashes
@@ -34,6 +40,7 @@ SOURCE_PATHS = (
     "tools/replay_stair_mission.py",
     "tools/stair_mission_route.py",
     "tools/stair_mission_reference.py",
+    "tools/stair_mission_control_profile.py",
     "tools/stair_mission_trace.py",
     "tools/replay_stair_sequence.py",
     "src/go2_wall/grasp_motion.py",
@@ -219,6 +226,12 @@ def run(args):
         raise ValueError(
             "Corridor feedback requires the post-manipulation portion of the lateral walk"
         )
+    control_profile = None
+    if getattr(args, "control_profile", None) == RL_REPLANT_PROFILE:
+        walk, ends, control_profile = apply_replant(geometry, segments, ends, walk)
+        anchor += 1
+        if windows is not None:
+            windows += control_profile["duration_s"]
     track, phase, command, saved, new_ends, details, arm_command, feedback = make_mission(
         geometry, seq, study, segments, ends, anchor, walk, args, settings
     )
@@ -278,6 +291,8 @@ def run(args):
     }
     if walking_reference is not None:
         manifest["walking_reference"] = walking_reference
+    if control_profile is not None:
+        manifest["control_profile"] = control_profile
     if walking_control:
         manifest["walking_control"] = walking_control.describe()
     write_json(args.out / "scene.json", manifest)
@@ -320,6 +335,13 @@ def run(args):
         task_contact_pairs=PAD_PAIRS,
         stance_xy_spring_n_per_m=args.stance_spring_gain_n_per_m,
         stance_xy_spring_active_s=stance_spring_active_s,
+        stance_slip_spring_n_per_m=(
+            SLIP_SPRING_GAIN_N_PER_M if control_profile is not None else 0.0
+        ),
+        stance_slip_spring_active_s=(
+            SLIP_SPRING_ACTIVE_S if control_profile is not None else None
+        ),
+        stance_slip_spring_legs=(("RL",) if control_profile is not None else ()),
         walking_control=walking_control,
     )
     stages = [phase(t) for t in log["time"]]
@@ -357,6 +379,49 @@ def run(args):
         "scene_sha256": manifest_hash,
         "raw_sha256": raw_hash,
     }
+    if control_profile is not None:
+        replant_time_s = control_profile["replant_time_s"]
+        trigger_time_s = control_profile["trigger_time_s"]
+        profile_landing = new_ends[control_profile["trigger_landing_index"] + 1]
+        frames = (log["time"] >= trigger_time_s) & (log["time"] < replant_time_s)
+        leg_index = 2
+        start = int(np.flatnonzero(log["time"] < trigger_time_s)[-1])
+        replant_log = {**log, "extra": loads}
+        physical_replant = {
+            "original_scheduled_landings": len(new_ends) - 1,
+            "auxiliary_replant_landings": 1,
+            "total_scheduled_landings": len(new_ends),
+            "minimum_total_replant_leg_load_n": float(
+                loads[frames, leg_index].sum(axis=1).min()
+            ),
+            "maximum_foot_lift_m": float(
+                log["feet"][frames, leg_index, 2].max() - log["feet"][start, leg_index, 2]
+            ),
+            "released_from_support": bool(loads[frames, leg_index].sum(axis=1).min() < 1.0),
+            "relanding": measure_milestone(replant_log, geometry, *profile_landing),
+        }
+        physical_replant["verified"] = bool(
+            physical_replant["released_from_support"]
+            and physical_replant["maximum_foot_lift_m"] > 0.0
+            and physical_replant["relanding"]["support"]["all_expected_feet_ge_1n"]
+            and physical_replant["relanding"]["terminal_foot_xy_error_m"]
+            <= MAX_FOOT_XY_ERROR_M
+        )
+        result["control_profile"] = {
+            **control_profile,
+            "physical_replant": physical_replant,
+        }
+        if not physical_replant["verified"]:
+            failure = {
+                "stage": "prewalk",
+                "time_s": replant_time_s,
+                "metric": "physical_replant",
+                "measured": False,
+                "limit": "released, positive measured lift, and reloaded within 0.035 m",
+            }
+            result["walking"]["verified"] = False
+            result["walking"]["failures"].append(failure)
+            result["walking"]["first_failure"] = failure
     if feedback is not None:
         result["arm_feedback"] = feedback.details()
     if args.extent != "approach":
@@ -392,6 +457,8 @@ def run(args):
             observed_failures,
             key=lambda f: (f["time_s"] is None, f["time_s"] if f["time_s"] is not None else 0),
         )
+    else:
+        result["outcome"] = "success"
     write_json(args.out / "result.json", result)
     print(
         f"{len(stages)} physics steps, {metrics['seconds']:.2f}s, "
@@ -409,7 +476,7 @@ def main():
     parser.add_argument("--extent", choices=("approach", "through-task", "full"), default="full")
     parser.add_argument("--gain", type=float, default=2.5)
     parser.add_argument("--motion-seconds", type=float, default=8.75)
-    parser.add_argument("--timestep", type=float, default=0.005)
+    parser.add_argument("--timestep", type=float)
     parser.add_argument("--impratio", type=float)
     parser.add_argument("--arm-limits", choices=("rb1", "lims-ex"), default="rb1")
     parser.add_argument("--capture-loads", action="store_true")
@@ -427,6 +494,7 @@ def main():
     )
     parser.add_argument("--stance-spring-gain-n-per-m", type=float, default=0.0)
     parser.add_argument("--extra-settle-seconds", type=float, default=0.0)
+    parser.add_argument("--control-profile", choices=(RL_REPLANT_PROFILE,))
     for field in (
         "slope_deg",
         "rise_m",
@@ -449,6 +517,17 @@ def main():
         parser.error("Stance spring requires a task extent")
     if not np.isfinite(args.extra_settle_seconds) or args.extra_settle_seconds < 0:
         parser.error("Extra settle duration must be finite and non-negative")
+    if args.control_profile == RL_REPLANT_PROFILE:
+        if args.walk is None or args.extent == "approach":
+            parser.error("The RL replant profile requires a through-task or full walk")
+        args.motion_seconds = 9.0
+        args.timestep = 0.001 if args.timestep is None else args.timestep
+        args.jaw_load_bias_m = 0.0005
+        args.stance_spring_gain_n_per_m = 2500.0
+        args.extra_settle_seconds = 0.0
+        args.terminal_overtravel_deg = 1.3
+    elif args.timestep is None:
+        args.timestep = 0.005
     run(args)
 
 
