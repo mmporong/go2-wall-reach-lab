@@ -40,11 +40,15 @@ def movie_info(video):
     return json.loads(output)["streams"][0]
 
 
-def check_walking_captions(subtitle, labels, times, raw, *, required=False):
-    """Check the walking measurements printed alongside each physical timestamp."""
+def nearest_samples(labels, times):
     after = np.minimum(np.searchsorted(times, labels), len(times) - 1)
     before = np.maximum(after - 1, 0)
-    closest = np.where(abs(times[after] - labels) < abs(times[before] - labels), after, before)
+    return np.where(abs(times[after] - labels) < abs(times[before] - labels), after, before)
+
+
+def check_walking_captions(subtitle, labels, times, raw, *, required=False):
+    """Check the walking measurements printed alongside each physical timestamp."""
+    closest = nearest_samples(labels, times)
     checks = {}
     for title, key, scale, decimals in (
         ("지금까지 최대 지지발 미끄러짐", "stance_slip_m", 1000.0, 3),
@@ -87,6 +91,20 @@ def verify(run_dir, video, speed, start=None, *, require_walking_captions=False)
         walking_captions = check_walking_captions(
             subtitle, labels, times, data, required=require_walking_captions
         )
+        stress_count = 0
+        if manifest.get("valve_operation") == "open":
+            from stair_stress_heatmap import stress_series
+
+            rows, frames = np.unique(nearest_samples(labels, times), return_inverse=True)
+            sample = {
+                key: data[key][rows]
+                for key in ("time_s", "stage", "qpos", "rb1_mount_wrench_world")
+            }
+            values = stress_series(sample)["von_mises_mpa"][frames]
+            captions = re.findall(r"가정 장착판 등가응력 ([0-9.]+)MPa", subtitle)
+            if captions != [f"{value:.2f}" for value in values]:
+                raise ValueError("Mount stress captions differ from the recorded wrench and pose")
+            stress_count = len(captions)
         limits = np.asarray(manifest.get("joint_limits_nm", torque_limits("rb1")))
         forces = np.linalg.norm(data["foot_surface_force_world_n"][mask], axis=-1)
         torque = np.abs(data["torque_nm"][mask])
@@ -156,6 +174,7 @@ def verify(run_dir, video, speed, start=None, *, require_walking_captions=False)
         "duration_s": float(info["duration"]),
         "max_caption_time_error_s": float(frame_error.max()),
         **({"walking_caption_samples": walking_captions} if walking_captions else {}),
+        **({"mount_stress_caption_samples": stress_count} if stress_count else {}),
         "physical_seconds_per_frame": speed / fps,
         "sha256": {p.name: digest(p) for p in files},
     }

@@ -401,6 +401,7 @@ def _subtitles(
     end: float,
     speed: float,
     walking_metrics: bool = False,
+    mount_stress=None,
 ) -> None:
     times = mission["time_s"]
     stages = stage_labels(mission["stage"], manifest)
@@ -422,7 +423,12 @@ def _subtitles(
         "[Events]",
         "Format: Layer, Start, End, Style, Text",
     ]
-    extent = {"approach": "접근 구간", "through-task": "조작 구간 포함", "full": "전체 재생"}
+    extent = {
+        "approach": "접근 구간",
+        "through-task": "조작 구간 포함",
+        "full": "전체 재생",
+        "open-at-station": "밸브 개방 후 발판 정지",
+    }
     title = extent.get(manifest.get("extent"), "물리 재생")
     if start > times[0] or end < times[-1]:
         title = "구간 발췌"
@@ -448,6 +454,9 @@ def _subtitles(
             )
         if walking_metrics and "unexpected_contact_force_n" in mission:
             text += f"\\N비허용 접촉력 {mission['unexpected_contact_force_n'][index]:.2f}N"
+        if mount_stress is not None:
+            values, scale = mount_stress
+            text += f"\\N가정 장착판 등가응력 {values[index]:.2f}MPa · 장착점 색 0~{scale:g}MPa"
         subtitle_start = _clock(frame / FPS)
         subtitle_end = _clock((frame + 1) / FPS)
         lines.append(f"Dialogue: 0,{subtitle_start},{subtitle_end},Box,{text}")
@@ -470,9 +479,30 @@ def render_video(
     model.vis.global_.offwidth, model.vis.global_.offheight = WIDTH, HEIGHT
     model.vis.headlight.ambient[:] = [0.5, 0.5, 0.5]
     renderer = mujoco.Renderer(model, HEIGHT, WIDTH)
-    targets = _heat_targets(model)
+    mount_stress = None
+    targets = []
+    if manifest.get("valve_operation") == "open":
+        from stair_stress_heatmap import add_mount_marker, stress_series
+
+        from go2_wall.robot import load_parameters
+
+        scale = float(load_parameters()["aluminum_6061_t6_yield_mpa"]["value"])
+        mount_stress = (stress_series(mission)["von_mises_mpa"], scale)
+        for name in ("stringerL", "stringerR"):
+            model.geom(name).rgba[3] = 0.16
+    else:
+        targets = _heat_targets(model)
     subtitle = output.with_suffix(".ass")
-    _subtitles(subtitle, manifest, mission, start, end, speed, walking_metrics=follow_base)
+    _subtitles(
+        subtitle,
+        manifest,
+        mission,
+        start,
+        end,
+        speed,
+        walking_metrics=follow_base,
+        mount_stress=mount_stress,
+    )
     encoder = _encoder(output, subtitle)
     camera = mujoco.MjvCamera()
     settings = manifest["settings"]
@@ -495,6 +525,10 @@ def render_video(
             model.geom_rgba[geoms] = _rgba(_colour(float(ratio[index, joint]), 1.0))
         mujoco.mj_forward(model, data)
         renderer.update_scene(data, camera)
+        if mount_stress is not None:
+            add_mount_marker(
+                renderer.scene, data.body("RB1_Base").xpos, mount_stress[0][index], mount_stress[1]
+            )
         encoder.stdin.write(renderer.render().tobytes())
     encoder.stdin.close()
     code = encoder.wait()
