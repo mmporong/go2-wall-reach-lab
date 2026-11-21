@@ -92,6 +92,8 @@ def make_mission(geometry, sequence, study, segments, ends, anchor, walk, args, 
             from go2_wall.stair_open_balance import OpeningStanceControl
 
             saved["base_pose"] = OpeningStanceControl.work_pose(saved["base_pose"])
+            for leg in ("RL", "RR"):
+                saved["feet_xyz_m"][leg][0] -= OpeningStanceControl.REAR_OFFSET_M
     saved["handle_length_m"] = case["handle_length_m"]
     anchor_t, stance, _ = ends[anchor]
     boundary = int(np.argmin(np.abs(walk["time"] - anchor_t)))
@@ -218,7 +220,7 @@ def run(args):
     if args.extent == "open-at-station":
         files = (*files, "src/go2_wall/open_valve_grasp.py", "tools/stair_open_station.py")
         if getattr(args, "opening_stance_feedback", False):
-            files = (*files, "src/go2_wall/stair_open_balance.py")
+            files = (*files, "src/go2_wall/stair_open_balance.py", "tools/stair_open_approach.py")
     versions = source_hashes(files)
     protocol = load(PROTOCOL)
     settings = dict(
@@ -264,6 +266,16 @@ def run(args):
     if use_feedback and (windows is None or args.extent == "approach"):
         raise ValueError(
             "Corridor feedback requires the post-manipulation portion of the lateral walk"
+        )
+    opening_approach = None
+    if getattr(args, "opening_stance_feedback", False):
+        from stair_open_approach import approach_with_rear_foot_offset
+
+        from go2_wall.stair_open_balance import OpeningStanceControl
+
+        feet = study["candidates"][4]["feet_xyz_m"]
+        walk, ends, opening_approach = approach_with_rear_foot_offset(
+            geometry, segments, ends, anchor, walk, feet, OpeningStanceControl.REAR_OFFSET_M
         )
     control_profile = None
     if getattr(args, "control_profile", None) == RL_REPLANT_PROFILE:
@@ -336,6 +348,8 @@ def run(args):
     }
     if walking_reference is not None:
         manifest["walking_reference"] = walking_reference
+    if opening_approach is not None:
+        manifest["opening_approach"] = opening_approach
     if control_profile is not None:
         manifest["control_profile"] = control_profile
     if walking_control:
@@ -561,6 +575,8 @@ def main():
         args.opening_stance_feedback = opening
     if args.opening_stance_feedback and not opening:
         parser.error("Opening stance feedback requires the open-at-station endpoint")
+    if args.opening_stance_feedback and args.control_profile:
+        parser.error("The two profiles prescribe different rear-foot landings")
     for name, standard, at_station in (
         ("motion_seconds", 8.75, 9.0),
         ("jaw_load_bias_m", 0.0, 0.0005),

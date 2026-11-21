@@ -169,6 +169,8 @@ def verify(folder, walk=None):
         candidate = opening_candidate(installed)
         stance_settings = manifest.get("walking_control")
         if stance_settings is not None:
+            from stair_open_approach import rear_foot_reference
+
             from go2_wall.stair_open_balance import OpeningStanceControl
 
             grip_start = (
@@ -180,6 +182,16 @@ def verify(folder, walk=None):
                     "Recorded opening stance controller differs from its dated profile"
                 )
             candidate["base_pose"] = OpeningStanceControl.work_pose(candidate["base_pose"])
+            _, ends, approach = rear_foot_reference(
+                geo,
+                segments,
+                ends,
+                anchor,
+                installed["feet_xyz_m"],
+                OpeningStanceControl.REAR_OFFSET_M,
+            )
+            if manifest.get("opening_approach") != approach:
+                raise ValueError("Replanned working-tread footsteps differ from the recording")
         if (
             manifest.get("valve_operation") != "open"
             or metadata.get("valve_operation") != "open"

@@ -8,18 +8,20 @@ from .statics import joint_names
 class OpeningStanceControl:
     """Brace the four loaded legs at their measured angles when the fingers engage."""
 
-    NAME = "opening_stance_joint_feedback_v1"
+    NAME = "opening_stance_rear_foot_v2"
+    REAR_OFFSET_M = 0.040
 
     @staticmethod
     def work_pose(pose):
         result = list(pose)
         result[1] -= 0.016
+        result[2] -= 0.005
         return result
 
     def __init__(self, model, positioning_start_s, grip_start_s):
         self.positioning_start_s = positioning_start_s
         self.grip_start_s = grip_start_s
-        self.base_position_scale = 1.5
+        self.base_position_scale = 2.0
         self.base_rotation_scale = 2.0
         self.kp_nm_per_rad = 100.0
         self.kd_nm_s_per_rad = 3.0

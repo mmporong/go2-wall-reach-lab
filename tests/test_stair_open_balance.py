@@ -22,7 +22,7 @@ def test_opening_feedback_uses_measured_angles_and_changes_only_leg_torques():
         return controller.command(model, data, None, 0, 0, stance, None, now, torque)[0]
 
     assert controller.base_feedback_scales(1.9) == (1, 1)
-    assert controller.base_feedback_scales(2.0) == (1.5, 2.0)
+    assert controller.base_feedback_scales(2.0) == (2.0, 2.0)
     assert command(4.9) is torque
     assert command(5.0, (False, True, True, True)) is torque
     data.qpos[7] = 0.5
@@ -39,5 +39,22 @@ def test_opening_feedback_uses_measured_angles_and_changes_only_leg_torques():
 
 def test_centered_work_target_preserves_the_installed_pose():
     pose = [0.58, 0.03, 1.12, 0.61]
-    assert OpeningStanceControl.work_pose(pose) == pytest.approx([0.58, 0.014, 1.12, 0.61])
+    assert OpeningStanceControl.work_pose(pose) == pytest.approx([0.58, 0.014, 1.115, 0.61])
     assert pose == [0.58, 0.03, 1.12, 0.61]
+
+
+def test_rear_retargeting_changes_only_the_scheduled_rear_landing(monkeypatch):
+    monkeypatch.syspath_prepend("tools")
+    from stair_open_approach import rear_landing_stance
+
+    feet = {"RL": [0.382, 0.19, 0.60], "RR": [0.382, -0.19, 0.60]}
+    stance = {
+        "FL": ([0.701, 0.19, 0.98], "floor"),
+        "RL": (feet["RL"], "floor"),
+        "RR": ([0.223, -0.19, 0.41], "floor"),
+    }
+    shifted = rear_landing_stance(stance, feet, 0.04)
+    np.testing.assert_allclose(shifted["RL"][0], [0.342, 0.19, 0.60])
+    for leg in ("FL", "RR"):
+        np.testing.assert_array_equal(shifted[leg][0], stance[leg][0])
+    assert feet["RL"][0] == 0.382

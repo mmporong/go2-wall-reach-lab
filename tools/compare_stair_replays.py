@@ -22,6 +22,7 @@ SCENE_FIELDS = (
     "motion",
     "planner_source_sha256",
     "walking_control",
+    "opening_approach",
     "valve_operation",
     "station_base_pose",
     "post_retract_station_s",
