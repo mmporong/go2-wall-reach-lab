@@ -10,7 +10,6 @@ from .robot import ARM_JOINTS, LEGS
 from .statics import joint_names, solve_static, torque_limits
 
 PAD_CENTRE_BEHIND_TIP_M = 0.035
-JAW_LOAD_BIAS_M = 0.0
 PREGRASP_CLEARANCE_M = 0.08
 RELEASE_CLEARANCE_M = 0.08
 OPEN_FINGER_M = 0.04
@@ -42,7 +41,9 @@ def handle_frame(saved: dict, angle_deg: float) -> tuple[np.ndarray, np.ndarray,
     return point, tangent, radial
 
 
-def grasp_site_target(saved: dict, angle_deg: float) -> tuple[np.ndarray, np.ndarray]:
+def grasp_site_target(
+    saved: dict, angle_deg: float, jaw_load_bias_m: float = 0.0
+) -> tuple[np.ndarray, np.ndarray]:
     """Place the pad centre on the handle with the jaw axis along the valve tangent.
 
     The gripper's long axis points across the stair width. This keeps the wrist beside the
@@ -52,21 +53,26 @@ def grasp_site_target(saved: dict, angle_deg: float) -> tuple[np.ndarray, np.nda
     gripper_axis = np.array([0.0, -1.0, 0.0])
     lateral = np.cross(gripper_axis, tangent)
     rotation = np.column_stack((tangent, lateral, gripper_axis))
-    tip = point + PAD_CENTRE_BEHIND_TIP_M * gripper_axis + JAW_LOAD_BIAS_M * tangent
+    tip = point + PAD_CENTRE_BEHIND_TIP_M * gripper_axis + jaw_load_bias_m * tangent
     return tip, rotation
 
 
 def clear_site_target(
-    saved: dict, angle_deg: float, clearance_m: float = PREGRASP_CLEARANCE_M
+    saved: dict,
+    angle_deg: float,
+    clearance_m: float = PREGRASP_CLEARANCE_M,
+    jaw_load_bias_m: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return an open-jaw pose clear of the valve plane across the stair width."""
-    tip, rotation = grasp_site_target(saved, angle_deg)
+    tip, rotation = grasp_site_target(saved, angle_deg, jaw_load_bias_m)
     return tip + np.array([0.0, clearance_m, 0.0]), rotation
 
 
-def pregrasp_site_target(saved: dict) -> tuple[np.ndarray, np.ndarray]:
+def pregrasp_site_target(
+    saved: dict, jaw_load_bias_m: float = 0.0
+) -> tuple[np.ndarray, np.ndarray]:
     """Return the clear approach pose at the valve's initial angle."""
-    return clear_site_target(saved, 0.0)
+    return clear_site_target(saved, 0.0, jaw_load_bias_m=jaw_load_bias_m)
 
 
 class GraspArmTargetCommand:
@@ -79,12 +85,14 @@ class GraspArmTargetCommand:
         target_deg: float,
         motion_s: float,
         hold_target_deg: float | None = None,
+        jaw_load_bias_m: float = 0.0,
     ) -> None:
         self.saved = saved
         self.boundaries = boundaries
         self.target_deg = target_deg
         self.hold_target_deg = target_deg if hold_target_deg is None else hold_target_deg
         self.motion_s = motion_s
+        self.jaw_load_bias_m = jaw_load_bias_m
         self.previous: np.ndarray | None = None
         self.samples = 0
         self.correction_limited_steps = 0
@@ -106,28 +114,39 @@ class GraspArmTargetCommand:
             start = self.boundaries["approach"]
             align_s = self.boundaries["grip_start"] - start
             fraction = transition.smooth((time_s - start) / align_s)
-            pregrasp_position, rotation = pregrasp_site_target(self.saved)
-            grasp_position, _ = grasp_site_target(self.saved, 0.0)
+            pregrasp_position, rotation = pregrasp_site_target(
+                self.saved, self.jaw_load_bias_m
+            )
+            grasp_position, _ = grasp_site_target(self.saved, 0.0, self.jaw_load_bias_m)
             return (1.0 - fraction) * pregrasp_position + fraction * grasp_position, rotation
         if stage == operation:
             start = self.boundaries["operate_motion_start"]
             fraction = transition.smooth((time_s - start) / self.motion_s)
-            return grasp_site_target(self.saved, self.target_deg * fraction)
+            return grasp_site_target(
+                self.saved, self.target_deg * fraction, self.jaw_load_bias_m
+            )
         if stage == "settle":
             start = self.boundaries["operate"]
             duration = self.boundaries["settle"] - start
             fraction = transition.smooth((time_s - start) / duration)
             angle_deg = (1.0 - fraction) * self.target_deg + fraction * self.hold_target_deg
-            return grasp_site_target(self.saved, angle_deg)
+            return grasp_site_target(self.saved, angle_deg, self.jaw_load_bias_m)
         if stage == "hold":
-            return grasp_site_target(self.saved, self.hold_target_deg)
+            return grasp_site_target(
+                self.saved, self.hold_target_deg, self.jaw_load_bias_m
+            )
         if stage == "release":
             start = self.boundaries["hold"]
             duration = self.boundaries["release_clear_end"] - start
             fraction = transition.smooth((time_s - start) / duration)
-            grasp_position, rotation = grasp_site_target(self.saved, self.hold_target_deg)
+            grasp_position, rotation = grasp_site_target(
+                self.saved, self.hold_target_deg, self.jaw_load_bias_m
+            )
             clear_position, _ = clear_site_target(
-                self.saved, self.hold_target_deg, RELEASE_CLEARANCE_M
+                self.saved,
+                self.hold_target_deg,
+                RELEASE_CLEARANCE_M,
+                self.jaw_load_bias_m,
             )
             return (1.0 - fraction) * grasp_position + fraction * clear_position, rotation
         return None
@@ -225,10 +244,11 @@ def make_arm_target_command(
     target_deg: float,
     motion_s: float,
     hold_target_deg: float | None = None,
+    jaw_load_bias_m: float = 0.0,
 ) -> GraspArmTargetCommand:
     """Create the arm-target callback accepted by ``transition.execute``."""
     return GraspArmTargetCommand(
-        saved, boundaries, target_deg, motion_s, hold_target_deg
+        saved, boundaries, target_deg, motion_s, hold_target_deg, jaw_load_bias_m
     )
 
 
@@ -296,13 +316,14 @@ def solve_grasp_arc(
     data: mujoco.MjData,
     saved: dict,
     angles_deg: Sequence[float],
+    jaw_load_bias_m: float = 0.0,
 ) -> dict:
     """Solve a continuous contact pose sequence from the current arm seed."""
     targets = []
     position_errors = []
     rotation_errors = []
     for angle in angles_deg:
-        position, rotation = grasp_site_target(saved, float(angle))
+        position, rotation = grasp_site_target(saved, float(angle), jaw_load_bias_m)
         target, position_error, rotation_error = solve_site_pose(
             model, data, position, rotation
         )
@@ -398,6 +419,15 @@ def _boundaries(target_deg: float, motion_s: float, durations: dict[str, float])
     return boundaries
 
 
+def _sample_times(duration_s: float) -> np.ndarray:
+    """Sample the 20 ms grid and retain an exact non-grid endpoint."""
+    count = int(np.floor(duration_s / transition.SAMPLE_S + 1e-9))
+    times = np.arange(count + 1) * transition.SAMPLE_S
+    if duration_s - times[-1] > 1e-9:
+        times = np.r_[times, duration_s]
+    return times
+
+
 def make_grasp_track(
     model: mujoco.MjModel,
     data: mujoco.MjData,
@@ -408,6 +438,7 @@ def make_grasp_track(
     motion_s: float,
     resistance_nm: float,
     durations_s: dict[str, float] | None = None,
+    jaw_load_bias_m: float = 0.0,
 ) -> tuple[dict, dict]:
     """Build a fixed-stance approach, contact operation, release, and retract track."""
     durations = {**DEFAULT_DURATIONS_S, **(durations_s or {})}
@@ -439,7 +470,7 @@ def make_grasp_track(
     base_qpos = data.qpos.copy()
     stow = np.array([stow_source[name] for name in ARM_JOINTS])
     data.qpos[arm_addresses] = saved["arm_joint_targets_rad"][0]
-    pregrasp_position, pregrasp_rotation = pregrasp_site_target(saved)
+    pregrasp_position, pregrasp_rotation = pregrasp_site_target(saved, jaw_load_bias_m)
     pregrasp, pregrasp_position_error, pregrasp_rotation_error = solve_site_pose(
         model, data, pregrasp_position, pregrasp_rotation
     )
@@ -448,7 +479,7 @@ def make_grasp_track(
         command_target_deg,
         max(9, int(np.ceil(command_target_deg / 2.5)) + 1),
     )
-    arc = solve_grasp_arc(model, data, saved, angles)
+    arc = solve_grasp_arc(model, data, saved, angles, jaw_load_bias_m)
     hold_arm = np.array(
         [
             np.interp(hold_target_deg, arc["angles_deg"], column)
@@ -456,7 +487,7 @@ def make_grasp_track(
         ]
     )
     clear_position, clear_rotation = clear_site_target(
-        saved, hold_target_deg, RELEASE_CLEARANCE_M
+        saved, hold_target_deg, RELEASE_CLEARANCE_M, jaw_load_bias_m
     )
     retreat, retreat_position_error, retreat_rotation_error = solve_site_pose(
         model, data, clear_position, clear_rotation
@@ -478,8 +509,7 @@ def make_grasp_track(
             f"{retreat_position_error:.6f} m, {retreat_rotation_error:.6f} rad"
         )
 
-    count = int(round(boundaries["duration"] / transition.SAMPLE_S))
-    times = np.arange(count + 1) * transition.SAMPLE_S
+    times = _sample_times(boundaries["duration"])
     rows = {
         "time": [],
         "qpos": [],
@@ -573,6 +603,7 @@ def make_grasp_track(
     track["phase"] = track["stage"].copy()
     metadata = {
         "boundaries_s": boundaries,
+        "track_duration_s": float(times[-1]),
         "target_deg": target_deg,
         "command_target_deg": command_target_deg,
         "hold_target_deg": hold_target_deg,
@@ -586,6 +617,7 @@ def make_grasp_track(
         "retreat_position_error_m": retreat_position_error,
         "retreat_rotation_error_rad": retreat_rotation_error,
         "pad_centre_behind_tip_m": PAD_CENTRE_BEHIND_TIP_M,
+        "jaw_load_bias_m": jaw_load_bias_m,
         "closing_axis": "handle_tangent",
         "stage_alias": "phase is an exact alias of stage",
     }

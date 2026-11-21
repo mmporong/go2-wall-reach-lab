@@ -70,6 +70,9 @@ def run(
     pad_mu: float,
     slide_loss_n: float,
     open_hand_control: bool = False,
+    jaw_load_bias_m: float = 0.0,
+    stance_spring_gain_n_per_m: float = 0.0,
+    extra_settle_s: float = 0.0,
 ) -> dict:
     saved = {**study["candidates"][candidate], "resistance_nm": resistance_nm}
     model, data = stair_valve.build_grasp_scene(
@@ -94,6 +97,10 @@ def run(
         target_deg=target_deg,
         motion_s=motion_s,
         resistance_nm=resistance_nm,
+        jaw_load_bias_m=jaw_load_bias_m,
+        durations_s={
+            "settle": grasp_motion.DEFAULT_DURATIONS_S["settle"] + extra_settle_s
+        },
     )
     stance = {
         leg: (np.asarray(saved["feet_xyz_m"][leg]), "floor") for leg in LEGS
@@ -108,6 +115,7 @@ def run(
         planned["command_target_deg"],
         motion_s,
         planned["hold_target_deg"],
+        jaw_load_bias_m,
     )
 
     def command(time_s: float, position_m: float, velocity_mps: float) -> float:
@@ -137,6 +145,8 @@ def run(
         task_contact_pairs=stair_mission_trace.PAD_PAIRS,
         arm_target_command=arm_command,
         actuation_period_s=TIMESTEP_S,
+        stance_xy_spring_n_per_m=stance_spring_gain_n_per_m,
+        stance_xy_spring_active_s=(boundaries["contact"], boundaries["hold"]),
     )
     stages = [
         grasp_motion.stage_at(float(time), boundaries, boundaries["operation_name"])
@@ -169,6 +179,9 @@ def run(
         "open_hand_falsification" if open_hand_control else "closed_loop_two_pad_grasp"
     )
     metadata["actuation_period_s"] = TIMESTEP_S
+    metadata["jaw_load_bias_m"] = jaw_load_bias_m
+    metadata["stance_spring_gain_n_per_m"] = stance_spring_gain_n_per_m
+    metadata["extra_settle_s"] = extra_settle_s
     metadata["source_sha256_lf"] = source_sha256_lf()
     return {
         "candidate": candidate,
@@ -179,6 +192,9 @@ def run(
         "stage_alias": "phase is an exact alias of stage",
         "actuation_period_s": TIMESTEP_S,
         "physics_timestep_s": timestep,
+        "jaw_load_bias_m": jaw_load_bias_m,
+        "stance_spring_gain_n_per_m": stance_spring_gain_n_per_m,
+        "extra_settle_s": extra_settle_s,
         "source_sha256_lf": metadata["source_sha256_lf"],
         "plan": json_ready(planned),
         "controller_metrics": metrics,
@@ -203,6 +219,9 @@ def main() -> None:
     parser.add_argument("--pad-mu", type=float, default=0.8)
     parser.add_argument("--slide-loss-n", type=float, default=30.0)
     parser.add_argument("--open-hand-control", action="store_true")
+    parser.add_argument("--jaw-load-bias-m", type=float, default=0.0)
+    parser.add_argument("--stance-spring-gain-n-per-m", type=float, default=0.0)
+    parser.add_argument("--extra-settle-seconds", type=float, default=0.0)
     args = parser.parse_args()
     if args.out.exists():
         parser.error(f"Output already exists: {args.out}")
@@ -218,6 +237,15 @@ def main() -> None:
         parser.error("Resistance, durations, gains, timestep, force and friction must be positive")
     if not np.isfinite(args.slide_loss_n) or args.slide_loss_n < 0:
         parser.error("Slide loss must be finite and non-negative")
+    if not np.isfinite(args.jaw_load_bias_m):
+        parser.error("Jaw load bias must be finite")
+    if (
+        not np.isfinite(args.stance_spring_gain_n_per_m)
+        or args.stance_spring_gain_n_per_m < 0
+    ):
+        parser.error("Stance spring gain must be finite and non-negative")
+    if not np.isfinite(args.extra_settle_seconds) or args.extra_settle_seconds < 0:
+        parser.error("Extra settle duration must be finite and non-negative")
     result = run(
         read(args.study),
         read(args.geometry),
@@ -231,6 +259,9 @@ def main() -> None:
         pad_mu=args.pad_mu,
         slide_loss_n=args.slide_loss_n,
         open_hand_control=args.open_hand_control,
+        jaw_load_bias_m=args.jaw_load_bias_m,
+        stance_spring_gain_n_per_m=args.stance_spring_gain_n_per_m,
+        extra_settle_s=args.extra_settle_seconds,
     )
     save(args.out, result)
     print(

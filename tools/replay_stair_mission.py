@@ -111,6 +111,11 @@ def make_mission(geometry, sequence, study, segments, ends, anchor, walk, args, 
         target_deg=90.0,
         motion_s=args.motion_seconds,
         resistance_nm=10.0,
+        jaw_load_bias_m=args.jaw_load_bias_m,
+        durations_s={
+            "settle": grasp_motion.DEFAULT_DURATIONS_S["settle"]
+            + args.extra_settle_seconds
+        },
     )
     boundaries = details["boundaries_s"]
     during = float(task_track["time"][-1])
@@ -148,7 +153,9 @@ def make_mission(geometry, sequence, study, segments, ends, anchor, walk, args, 
             t - start_task, pos, vel, boundaries=boundaries, force_limit_n=case["finger_force_n"]
         )
 
-    feedback = grasp_motion.make_arm_target_command(saved, boundaries, 90.0, args.motion_seconds)
+    feedback = grasp_motion.make_arm_target_command(
+        saved, boundaries, 90.0, args.motion_seconds, jaw_load_bias_m=args.jaw_load_bias_m
+    )
 
     def arm_command(t, model, data, nominal_arm):
         if start_task <= t < finish_task:
@@ -194,6 +201,14 @@ def run(args):
     track, phase, command, saved, new_ends, details, arm_command, feedback = make_mission(
         geometry, seq, study, segments, ends, anchor, walk, args, settings
     )
+    stance_spring_active_s = None
+    if details:
+        boundaries = details["boundaries_s"]
+        start_task = ends[anchor][0] + SHIFT_SECONDS
+        stance_spring_active_s = (
+            start_task + boundaries["contact"],
+            start_task + boundaries["hold"],
+        )
     model, data = stair_valve.build_grasp_scene(
         settings["slope_deg"],
         settings["rise_m"],
@@ -222,6 +237,10 @@ def run(args):
         "actuation_period_s": TIMESTEP_S,
         "impratio": args.impratio or float(model.opt.impratio),
         "gain": args.gain,
+        "jaw_load_bias_m": args.jaw_load_bias_m,
+        "stance_spring_gain_n_per_m": args.stance_spring_gain_n_per_m,
+        "stance_spring_active_s": stance_spring_active_s,
+        "extra_settle_s": args.extra_settle_seconds,
         "arm_limits": args.arm_limits,
         "joint_limits_nm": limits.tolist(),
         "anchor_time_s": ends[anchor][0],
@@ -264,6 +283,8 @@ def run(args):
         arm_target_command=arm_command,
         actuation_period_s=TIMESTEP_S,
         task_contact_pairs=PAD_PAIRS,
+        stance_xy_spring_n_per_m=args.stance_spring_gain_n_per_m,
+        stance_xy_spring_active_s=stance_spring_active_s,
     )
     stages = [phase(t) for t in log["time"]]
     trace, loads = trace_arrays(model, log, stages, settings["floor_mu"])
@@ -356,6 +377,9 @@ def main():
     parser.add_argument("--impratio", type=float)
     parser.add_argument("--arm-limits", choices=("rb1", "lims-ex"), default="rb1")
     parser.add_argument("--capture-loads", action="store_true")
+    parser.add_argument("--jaw-load-bias-m", type=float, default=0.0)
+    parser.add_argument("--stance-spring-gain-n-per-m", type=float, default=0.0)
+    parser.add_argument("--extra-settle-seconds", type=float, default=0.0)
     for field in (
         "slope_deg",
         "rise_m",
@@ -370,6 +394,17 @@ def main():
     args = parser.parse_args()
     if args.out.exists():
         parser.error(f"Output exists: {args.out}")
+    if not np.isfinite(args.jaw_load_bias_m):
+        parser.error("Jaw load bias must be finite")
+    if (
+        not np.isfinite(args.stance_spring_gain_n_per_m)
+        or args.stance_spring_gain_n_per_m < 0
+    ):
+        parser.error("Stance spring gain must be finite and non-negative")
+    if args.extent == "approach" and args.stance_spring_gain_n_per_m > 0:
+        parser.error("Stance spring requires a task extent")
+    if not np.isfinite(args.extra_settle_seconds) or args.extra_settle_seconds < 0:
+        parser.error("Extra settle duration must be finite and non-negative")
     run(args)
 
 
