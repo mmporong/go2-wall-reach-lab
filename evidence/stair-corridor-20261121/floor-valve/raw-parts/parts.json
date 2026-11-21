@@ -1,0 +1,22 @@
+{
+  "name": "mission.npz",
+  "bytes": 104240041,
+  "sha256": "7e5d6052a8cfcdbcb006ed6e3bf1bc79a543c3313b2c6c4dab3142fc3df5b87a",
+  "parts": [
+    {
+      "name": "mission.npz.001",
+      "bytes": 50331648,
+      "sha256": "04bff07e3bc8f205bca2d8331824712dff257b9f8591537dcdd813d17d244fbb"
+    },
+    {
+      "name": "mission.npz.002",
+      "bytes": 50331648,
+      "sha256": "d682a0bc6385efca0879d53f60b4f91963f3bd3d5cf6018638dc84cea170dbd3"
+    },
+    {
+      "name": "mission.npz.003",
+      "bytes": 3576745,
+      "sha256": "95f332b2c66e41d19d4d42f26cd921c0591ea3d874372d4c89d11233a7f24744"
+    }
+  ]
+}

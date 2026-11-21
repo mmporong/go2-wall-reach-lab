@@ -4,6 +4,10 @@
 
 ## 50° 보행 대조와 60° 비교
 
+바닥에서 작업 자세까지 걸어온 뒤 10N·m 밸브를 다룬 129.750초 시행에서 처음으로 두 패드 조작 판정을 통과했다. 팔의 회전 말기 계획각을 92.6°로 두고 2초 동안 유지 자세의 91.4°로 되돌렸다. 실제 힌지는 5초 동안 89.757~90.068°를 유지했다. 패드 이탈 0초, 최대 발 이동 4.937mm, 몸통 이동 4.901mm였다. 해제 뒤에도 관찰한 이 시험에서 왼쪽 뒷발은 111.768초에 보행 미끄러짐 한계인 10mm를 넘었고 최대 13.312mm에 도달했다. 조작 중 발 중심 이동과 착지 뒤 발바닥 접촉점의 누적 미끄러짐은 각각 원래 정의로 계산했다. 독립 실행 두 건에서 1ms 원시 표본 129,750개와 34개 배열이 바이트 단위로 일치했다. [판정](../evidence/stair-corridor-20261121/floor-valve/raw-check.json) · [밸브와 보행 원시 데이터](../evidence/stair-corridor-20261121/floor-valve/raw-parts/parts.json) · [뒷발의 누적 이동 방향](../evidence/stair-corridor-20261121/floor-valve/rl-slip.json)
+
+같은 바닥 접근과 조작 명령을 사용한 별도 시행에서 하중을 1ms마다 기록했다. 94.00~121.84초 영상에는 두 패드의 접촉부터 해제·팔 회수까지 담았다. 이 구간의 최대 지지력은 왼쪽 앞발 248.41N, 팔 장착부의 최대 굽힘·비틀림 모멘트 크기는 28.03N·m였다. 영상 349프레임의 시각과 하중표의 네 극값을 원시 기록과 대조했다. 이 시행은 조작 뒤 측면 보행 경로를 따른다. [조작 영상](../evidence/stair-corridor-20261121/floor-valve/rated-operation.mp4) · [하중 히트맵](../evidence/stair-corridor-20261121/floor-valve/rated-operation.heatmap.html) · [원시 시각 대조](../evidence/stair-corridor-20261121/floor-valve/rated-operation.verify.json)
+
 같은 50°·190mm 보행 참조와 5ms 모터 주기로 밸브 없는 계단을 두 번 재생했다. 물리 간격 1ms와 5ms 모두 736초간 156회 착지 하중, 상부 회전, 바닥 복귀를 충족했다. 마지막 0.5초 동안 출발점과의 최대 수평 거리는 각각 28.21mm와 28.25mm였다. [원시 지지 하중 재판정](../evidence/stair-corridor-20261121/walk-control/raw-check.json)
 
 60°·190mm에서는 기존 참조의 몸통과 3단이 13.60초에 0.684mm 겹쳤다. 선택한 몸통 경로는 그 구간을 통과하고 일곱 번째 착지까지 계획할 수 있었다. 38.06초에 왼쪽 뒷발을 들면서 발 위치 오차가 2.927mm에 이르러 2mm 허용치를 넘었다. 탐색한 몸통 자세 4,374개 중 13개가 성긴 표본에서 하중 이송과 스윙을 충족했지만, 어느 후보도 20ms 간격의 연속 검사를 통과하지 못했다. [자세 탐색](../evidence/stair-corridor-20261121/ship60/swing_pose_search.json) · [두 경계의 재현 코드](../evidence/stair-corridor-20261121/ship60/replay.py)
