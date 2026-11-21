@@ -15,6 +15,45 @@
 
 111.768초의 기록은 네 다리 중 가장 큰 미끄러짐을 담는다. 원래 경로에서 별도로 수행한 129.750초 시험과 전 구간 기록의 34개 배열이 124.850초까지 같았다. 그 단기 시험 전부에서 왼쪽 앞발, 오른쪽 앞발, 오른쪽 뒷발의 최대값은 각각 9.288mm, 8.027mm, 9.541mm였다. 최초로 10mm를 넘은 다리는 왼쪽 뒷발로 확인됐다. [발별 최댓값과 두 기록의 대조](../evidence/stair-corridor-20261121/local-repair/full/slip-attribution.json)
 
+## 50°에서 재디딤이 왕복에 미친 영향
+
+같은 계단과 수정 보행 경로에서 왼쪽 뒷발의 재디딤과 유지 후 모터 보정을 추가했다. 두 제어 모두 밸브에 10N·m 부하를 전달하고 90° 부근에서 5초 유지한 뒤 손을 놓았다. 보행 기준은 지지발 누적 미끄러짐 10mm, 비허용 접촉력 10N이고, 조작 중 발 중심 이동 한계는 5mm다.
+
+| 50° 전 구간의 실측 | 왕복한 경로 | 재디딤을 더한 경로 |
+|---|---:|---:|
+| 기록 길이 | 976.240초 | 979.040초 |
+| 5초 유지각 | 89.757~90.068° | 89.766~90.068° |
+| 조작 중 최대 발 중심 이동 | 4.937mm | 4.945mm |
+| 지지발 미끄러짐 첫 10mm 초과 | 111.768초, 유지 중 | 127.831초, 보행 재개 후 |
+| 지지 하중을 충족한 원래 착지 | 156/156 | 24/156 |
+| 같은 단에 추가한 재디딤 | 없음 | 1/1 |
+| 상부 회전과 바닥 복귀 | 179.926° 회전 후 안정 정지 | 190.881초에 전복 |
+| 엄격한 통합 판정 | 미달 | 미달 |
+
+재디딤 시험은 밸브 해제 뒤 0.5초간 두 패드가 떨어져 있는지 확인한 후 남은 859.937초 동안 레버 재접촉력이 0N이었다. 보행 중에는 189.597초에 몸통 추종 오차가 30mm를 넘었다. 190.830초에 왼쪽 뒷발과 왼쪽 앞 종아리가 부딪혀 575.24N이 걸렸고, 51ms 뒤에 전복됐다. 191.010초에는 몸통이 바닥에 닿아 14.04kN이 기록됐다. 마지막 0.5초의 시작점 수평 오차는 최대 3.886m였다. [전 구간 측정](../evidence/stair-corridor-20261121/replant/full/measurements.json) · [기록 상태에서 복원한 접촉쌍](../evidence/stair-corridor-20261121/replant/full/contact-geometry.json)
+
+전복 뒤 191.071초에 오른쪽 앞 종아리 축이 150N·m에 이르렀다. 이 실패 시행의 팔 장착부 최대 모멘트는 247.656초의 441.79N·m, 발·바닥 간 최대 반력은 248.272초의 1,878.59N이었다. 전체 영상 980프레임과 첫 미끄러짐·전복 영상 각 200프레임의 시각, 미끄러짐, 비허용 접촉력을 원시 기록과 대조했다. [전체 영상](../evidence/stair-corridor-20261121/replant/full/first/route-follow.mp4) · [첫 미끄러짐](../evidence/stair-corridor-20261121/replant/full/first/first-violation.mp4) · [전복 전후 8초](../evidence/stair-corridor-20261121/replant/full/first/fall-follow.mp4) · [하중 히트맵](../evidence/stair-corridor-20261121/replant/full/first/route-follow.heatmap.html) · [발판·관절 하중표](../evidence/stair-corridor-20261121/replant/full/first/route-follow.loads.csv)
+
+왕복할 수 있는 976.240초 경로를 후속 시험의 기준으로 삼는다. 이 경로의 남은 과제는 밸브 유지 중 왼쪽 뒷발의 누적 미끄러짐을 10mm 안에 두고, 상승 시 왼쪽 앞 종아리가 계단 측면 지지대에 가하는 힘을 10N 안으로 줄이며, 힘 분배 제약 완화와 계산 실패 없이 왕복 두 건을 재현하는 것이다.
+
+## 재디딤 뒤 첫 보행 전환
+
+오른쪽 뒷발이 닿은 뒤 78.8초에 왼쪽 뒷발을 들어 같은 발판을 다시 짚었다. 추가 착지 1회와 원래 경로의 착지 156회를 따로 센다. 왼쪽 뒷발 하중은 0N까지 내려갔고, 발이 51.470mm 올라간 뒤 81.6초에 46.60N으로 다시 지지했다. 목표와 실제 발 중심의 수평 차이는 0.815mm였다. 유지 종료 뒤에는 이 다리의 모터에 3,075N/m로 접촉점 변위를 보정했다. [재디딤 원시 재판정](../evidence/stair-corridor-20261121/replant/short-control/frozen-verification.json) · [네 이득의 비교](../evidence/stair-corridor-20261121/replant/short-control/README.md)
+
+같은 재디딤·팔 명령으로 바닥에서 출발해 작업 다음 착지까지 재생한 결과다. 세 시행의 CPU 수치 연산은 한 스레드로 고정했다. 조작 중 발 중심 이동 한계는 5mm, 보행 중 지지 접촉점의 누적 미끄러짐 한계는 10mm다.
+
+| 보행 입력 | 계단 옆 보행 보정 | 밸브 판정 | 보행 판정 | 왼쪽 뒷발 최대 누적 미끄러짐 | 첫 위반 |
+|---|---|---|---|---:|---|
+| 원래 경로 | 끔 | 통과 | 통과 | 9.968mm | 132.550초까지 없음 |
+| 수정 경로 | 끔 | 통과 | 미달 | 11.219mm | 129.694초, 미끄러짐 |
+| 수정 경로 | 켬 | 미달 | 미달 | 12.804mm | 127.831초, 미끄러짐 |
+
+보행 보정을 끈 두 입력의 공통 34개 배열은 127.650초까지 같았다. 수정 경로에서 보정을 켜고 끈 두 시행은 127.655초까지 같았다. 보정을 켠 시행도 16개 회전 구간과 5초 유지를 충족했지만 복귀 중 힘 분배 제약을 19회 완화해 밸브 판정의 연속성 기준을 벗어났다. 같은 입력을 수치 연산 스레드 수의 기본 설정으로 재생하면 첫 미끄러짐은 127.791초였다. [네 시행의 소스·원시 해시·최초 분기](../evidence/stair-corridor-20261121/replant/transfer-comparison.json) · [보정을 끈 시행](../evidence/stair-corridor-20261121/replant/no-corridor/raw-check.json) · [보정을 켠 시행](../evidence/stair-corridor-20261121/replant/matched-through-task/raw-check.json)
+
+보정을 켠 127.831초의 표본에서 왼쪽 뒷발은 3단에 210.488N을 실었고 마찰 사용률은 0.291이었다. 네 발에 하중이 남아 있었고 비허용 접촉력은 0N이었다. 이 시점은 유지 종료 후 11.181초, 양패드 하중과 간격이 해제 기준에 든 첫 표본에서 9.227초 뒤다. 시행 당시의 제어 코드 14개와 모델 자산 18개를 별도 디렉터리에 복원해 바닥에서 다시 시작해도 135,715개 물리 표본의 원시 파일, 장면, 판정이 바이트 단위로 일치했다. [고정 소스에서의 재현](../evidence/stair-corridor-20261121/replant/matched-through-task/source-replay.json)
+
+같은 재디딤 제어와 단일 스레드 설정에서 기준·변형·민감도 17조건을 검사했다. 물리 재생 14건에서 조작과 보행의 엄격한 판정은 각각 0/14였다. 세 가지 계단 형상은 경로 생성에서 멈췄다. 접촉 솔버의 마찰 임피던스 비를 10으로 바꾼 시행에서는 4.197초에 지지발이 10.0015mm 미끄러졌고 51.747초에 비허용 접촉력이 575.29N에 이르렀다. 81.600초에는 왼쪽 뒷발 재디딤이 실패했다. 당시 기록기가 앞세운 사건은 전체 요약에서 51.747초, 보행 요약에서 81.600초였다. 수정한 기록기로 새로 계산해 135,715개 표본이 담긴 같은 원시 파일을 얻었고 첫 실패가 4.197초로 보고됐다. [17조건과 실패 장면](../evidence/stair-corridor-20261121/conditions-replant/RESULTS.md) · [CPU 스레드 설정별 대조](../evidence/stair-corridor-20261121/conditions-replant/COMPARISON.md) · [기록기 수정 전후의 물리 재생](../evidence/stair-corridor-20261121/replant/first-failure-order.json)
+
 ## 50° 보행 대조와 60° 비교
 
 바닥에서 작업 자세까지 걸어온 뒤 10N·m 밸브를 다룬 129.750초 시행에서 처음으로 두 패드 조작 판정을 통과했다. 팔의 회전 말기 계획각을 92.6°로 두고 2초 동안 유지 자세의 91.4°로 되돌렸다. 실제 힌지는 5초 동안 89.757~90.068°를 유지했다. 패드 이탈 0초, 최대 발 이동 4.937mm, 몸통 이동 4.901mm였다. 해제 뒤에도 관찰한 이 시험에서 왼쪽 뒷발은 111.768초에 보행 미끄러짐 한계인 10mm를 넘었고 최대 13.312mm에 도달했다. 조작 중 발 중심 이동과 착지 뒤 발바닥 접촉점의 누적 미끄러짐은 각각 원래 정의로 계산했다. 독립 실행 두 건에서 1ms 원시 표본 129,750개와 34개 배열이 바이트 단위로 일치했다. [판정](../evidence/stair-corridor-20261121/floor-valve/raw-check.json) · [밸브와 보행 원시 데이터](../evidence/stair-corridor-20261121/floor-valve/raw-parts/parts.json) · [뒷발의 누적 이동 방향](../evidence/stair-corridor-20261121/floor-valve/rl-slip.json)
@@ -211,6 +250,63 @@ $arguments = @('--walk',"$src/$relative/local-repair/walk50.npz",'--extent','ful
 & $py "$src/tools/replay_stair_mission.py" "$trial/first" @arguments --capture-loads
 & $py "$src/tools/replay_stair_mission.py" "$trial/repeat" @arguments
 & $py "$src/tools/compare_stair_replays.py" "$trial/first" "$trial/repeat" "$trial/comparison.json" --require-same-source --allow-load-observer
+```
+
+## 재디딤 전 구간의 원시 기록과 재생
+
+독립 검수에서 밸브의 부하 회전·유지·해제와 같은 단 재디딤을 확인했다. 두 전 구간 모두 보행과 통합 기준은 미달이었다. 원격 커밋과 일치하는 Git 객체 37개에서 복원한 두 기록을 각각 다시 판정했고, 최초 실패 시각부터 마지막 예정 착지까지 원본 판정과 일치했다. [독립 검수](../evidence/stair-corridor-20261121/replant/full/independent-review.json) · [Git 조각·복원 후 재판정](../evidence/stair-corridor-20261121/replant/full/archive-review.json)
+
+두 CPU 프로세스가 바닥에서 시작해 각각 979,040개 시점을 기록했다. 공통 배열 34개가 전부 일치했다. 구조 하중 6개를 더 관측한 첫 원본은 1,817,100,836바이트이며 37조각으로 저장했다. 반복 원본은 670,097,686바이트다. 두 번째 파일을 복원할 때는 공통 배열의 압축 데이터를 그대로 복사한 뒤 ZIP 중앙 디렉터리를 갱신한다. 재압축으로 달라졌던 반복 파일의 SHA-256이 이 방식으로 독립 원본과 일치했다. 다음 명령은 두 파일을 임시 디렉터리에 복원하고 보행 입력 해시와 마지막 착지까지 다시 판정한다. [입력·기록 해시](../evidence/stair-corridor-20261121/replant/full/inputs.json) · [공통 배열 대조](../evidence/stair-corridor-20261121/replant/full/reproduction.json)
+
+```powershell
+cd "$HOME/go2-wall-reach-lab"
+$py = (Resolve-Path '.venv/Scripts/python.exe').Path
+$suite = 'evidence/stair-corridor-20261121'
+$full = "$suite/replant/full"
+$walk = "$suite/local-repair/walk50.npz"
+$trial = Join-Path $env:TEMP ('rbq-replant-' + [guid]::NewGuid())
+$info = Get-Content -Raw "$full/inputs.json" | ConvertFrom-Json
+foreach ($run in 'first','repeat') {
+    New-Item -ItemType Directory -Path "$trial/$run" | Out-Null
+    Copy-Item -LiteralPath "$full/$run/scene.json","$full/$run/result.json" -Destination "$trial/$run"
+}
+& $py tools/stair_trace_parts.py restore "$full/first/raw-parts" "$trial/first/mission.npz"
+& $py tools/stair_trace_parts.py restore-without-loads "$trial/first/mission.npz" "$trial/repeat/mission.npz" --sha256 $info.raw[1].sha256
+foreach ($run in 'first','repeat') {
+    & $py tools/verify_stair_replay.py "$trial/$run" "$trial/$run/verdict.json" --walk $walk --require-full-endpoint
+}
+```
+
+물리를 새로 계산하려면 같은 터미널에서 다음 명령을 실행한다. Git에서 시행 당시의 코드와 입력을 꺼내고, 저장소에 이미 준비된 RBQ 자산을 사용한다. 두 번째 실행도 바닥 초기 자세에서 시작한다.
+
+```powershell
+$repo = (Get-Location).Path
+$tree = Join-Path $trial 'source'
+$sourceList = (Get-Content -Raw "$suite/local-repair/inputs.json" | ConvertFrom-Json).frozen_source_reproduction.input_data
+$paths = @($sourceList) + @($walk,"$suite/tracked/low-control/loaded.json.gz")
+git archive --format=zip -o "$trial/source.zip" $info.controller_commit -- @paths
+Expand-Archive -LiteralPath "$trial/source.zip" -DestinationPath $tree
+New-Item -ItemType Directory -Path "$tree/.assets" | Out-Null
+Copy-Item -LiteralPath "$repo/.assets/rbq" -Destination "$tree/.assets/rbq" -Recurse
+$env:PYTHONPATH = "$tree/src"
+$env:OPENBLAS_NUM_THREADS = '1'
+$env:MKL_NUM_THREADS = '1'
+$env:OMP_NUM_THREADS = '1'
+$env:CUDA_VISIBLE_DEVICES = '-1'
+Push-Location $tree
+try {
+    $settings = @('--extent','full','--walk',$walk,'--corridor-feedback','--control-profile','rl-mid-replant-k3075-v1',
+        '--low-run',"$suite/tracked/low-control/loaded.json.gz")
+    & $py tools/replay_stair_mission.py "$trial/sim-first" @settings --capture-loads
+    & $py tools/replay_stair_mission.py "$trial/sim-repeat" @settings
+    & $py tools/compare_stair_replays.py "$trial/sim-first" "$trial/sim-repeat" "$trial/physics-comparison.json" --require-same-source --allow-load-observer
+    foreach ($i in 0,1) {
+        $folder = @('sim-first','sim-repeat')[$i]
+        if ((Get-FileHash -LiteralPath "$trial/$folder/mission.npz").Hash -ne $info.raw[$i].sha256) { throw "원시 기록 불일치 $folder" }
+    }
+} finally {
+    Pop-Location
+}
 ```
 
 ## 768초 기준 임무 재현

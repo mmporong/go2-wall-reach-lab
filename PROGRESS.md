@@ -2,6 +2,8 @@
 
 ## 지금 위치
 
+- 50°에서 두 경로를 각각 두 번 끝까지 재생했다. 기존 경로는 976.240초 동안 156/156회 착지와 상부 회전·바닥 복귀를 마쳤고, 111.768초 왼쪽 뒷발의 첫 미끄러짐으로 엄격한 판정은 미달했다. 재디딤 경로에서는 첫 미끄러짐이 127.831초에 발생했다. 190.830초에 왼쪽 뒷발과 왼쪽 앞 종아리가 575.24N으로 충돌했고 190.881초에 전복됐다. 979.040초 기록에서 원래 착지 24/156회와 보조 착지 1/1회가 지지됐다. 두 재디딤 시행의 공통 물리 배열 34개가 모두 일치했다. [두 경로의 왕복 결과](docs/stair-contact-mission.md#50에서-재디딤이-왕복에-미친-영향) · [전복 전후 8초](evidence/stair-corridor-20261121/replant/full/first/fall-follow.mp4)
+
 - 재디딤 제어를 단일 스레드 CPU에서 비교한 17조건 중 14개는 작업 뒤 첫 착지까지 물리를 재생했고, 3개는 계단 경로 생성에서 멈췄다. 물리 14건의 엄격한 조작·보행 판정은 각각 0/14였다. 접촉 솔버의 마찰 임피던스 비가 10인 시행에서 원시 기록의 첫 위반은 4.197초 미끄러짐이었다. 51.747초 접촉력 초과와 81.600초 재착지 실패의 순서까지 원래 기록과 대조했다. [조건별 측정과 실패 장면](evidence/stair-corridor-20261121/conditions-replant/RESULTS.md) · [스레드 설정 대조](evidence/stair-corridor-20261121/conditions-replant/COMPARISON.md)
 
 - 976.240초 왕복 두 건의 공통 물리 배열 34개가 전부 일치했다. 구조 하중을 포함한 첫 기록 1,960,454,163바이트를 Git에 저장한 39조각에서 복원했고, 반복 시행의 원본도 SHA-256까지 재현했다. 최대 비허용 접촉은 198.941초에 왼쪽 앞 종아리와 계단 왼쪽 측면 지지대 사이에서 발생했다. 기체를 따라가는 영상에는 977프레임 각각의 지지발 미끄러짐과 비허용 접촉력을 표시했다. [976초 영상](evidence/stair-corridor-20261121/local-repair/full/first/route-follow.mp4) · [자막과 원시 시각 대조](evidence/stair-corridor-20261121/local-repair/full/first/route-follow.verify.json) · [원시 기록 복원과 재계산](docs/stair-contact-mission.md#976240초-연속-재생과-원시-기록-복원)
@@ -68,13 +70,16 @@
 | T1 등반 학습 정책 | 목표 계단 미달 | `train/rbq_rb1_stairs.py`(`RBQ10RB1-Stairs`): 레인보우 공식 모델, RB1은 계단용 접는 자세로 고정, 레인보우 rbq10_trot 정책의 PD 게인·기본 자세. 1판(4,000회)은 모든 지형에서 0.06m/s로 서 있기만 함. 같은 로봇이 평지에서는 걸음(0.6m/s 명령에 0.56m/s). 2~5판에서 원인 넷을 고쳐 5판 5,000회 정책이 0.6m/s 직진 명령에서 닫힌 계단 13cm 오르막 82%·1.38m 상승, 열린 계단 11cm 오르막 92%·1.03m 상승, 내리막은 9cm까지(11cm부터 계단 앞에서 멈춤). 6판(열린 계단 아래 바닥)·7판(정체 벌점) 뒤 9,000회 정책은 닫힌 계단 13cm 오르막 98%·1.42m 상승, 15cm 74%·1.41m 상승, 11cm 내리막 두 종류 모두 내려감, 열린 계단 11cm 오르막 96%. 13cm 이상 내리막은 여전히 멈춤. 실패 장면 `evidence/t1-train/failures/`. 평가 `train/eval_stairs.py`, 장면 `train/snapshot_stairs.py`, 근거 `evidence/t1-train/`. 7판 CPU 교차 평가 `docs/stair-policy-sim2sim.md` |
 | T2 밸브 조작력 | 완료 | `docs/valve-capacity.md`. 90° 원호 판정(0.12m, 83.3N): Go2+D1 0/96, Go2+Z1 0/96, **RBQ-10+RB1 50° 74/96·60° 37/96**(최대 201N), 팔 토크를 LIMS-EX 값으로 낮춰도 73/96·46/96 |
 | T3 밸브 조작 | 바닥 출발 정격 통과 | 50°·19cm 계단에서 두 패드로 10N·m 밸브를 잠갔다. 바닥 출발 1ms 독립 2회에서 5초간 89.757~90.068° 유지, 발 이동 4.937mm, 패드 이탈 0초였다. 같은 구간에서 보행 미끄러짐은 10mm를 넘었다. [바닥 출발 재판정](evidence/stair-corridor-20261121/floor-valve/raw-check.json) · [작업 자세 출발과 5ms 비교](evidence/stair-mission-20261121/grip-refinement/RESULTS.md) |
-| T4 조건 평가 | 고정 제어기 17조건 평가 완료 | 60°·190mm를 포함한 세 형상이 보행 계획 단계에서 실패했다. 나머지 14조건은 바닥 출발 물리 재생에서 필수 조건을 위반했다. 미측정 0건. [변수별 수치와 재현 명령](docs/stair-contact-mission.md) · [첫 실패 장면 17개](evidence/stair-mission-20261121/conditions/physical-b/condition-results.json) |
-| T5 하중·영상 | 기준 임무 768초 검증 완료 | 관절 토크 최댓값 150.0N·m, 패드 전달 토크 10.753N·m, 전복 후 뒷발–바닥 반력 1,400.25N. 전체 영상 800프레임·첫 실패 확대 175프레임의 최대 시각 오차는 5ms였다. [하중표](evidence/stair-mission-20261121/full/first/full-trip.loads.csv) · [히트맵](evidence/stair-mission-20261121/full/first/full-trip.heatmap.html) · [영상 검증](evidence/stair-mission-20261121/full/first/full-trip.verify.json) |
+| T4 조건 평가 | 재디딤 제어 17조건 측정 완료 | 물리 14건은 작업 뒤 첫 착지까지 엄격한 조작·보행 기준에 미달했다. 60°·190mm 등 세 형상은 경로 생성에서 멈췄다. 스레드 설정을 바꾼 14건도 같은 판정이었다. [조건표와 재현 명령](evidence/stair-corridor-20261121/conditions-replant/RESULTS.md) |
+| T5 하중·영상 | 976.240초와 979.040초 두 구성 검증 완료 | 왕복 경로의 최대 관절 토크는 118.44N·m였다. 재디딤 경로에서는 전복 뒤 150.0N·m가 기록됐다. 전체 영상 각 977·980프레임의 시각과 하중을 대조했다. [왕복 경로 하중](evidence/stair-corridor-20261121/local-repair/full/first/route-follow.loads.csv) · [재디딤 경로 하중](evidence/stair-corridor-20261121/replant/full/first/route-follow.loads.csv) · [전복 장면 검증](evidence/stair-corridor-20261121/replant/full/first/fall-follow.verify.json) |
+| 50° 통합 임무 | 물리 왕복 달성, 엄격한 기준 미달 | 976.240초 경로가 156회 착지 후 바닥으로 복귀했다. 재디딤 경로는 첫 미끄러짐이 늦어졌으나 190.881초에 전복됐다. [경로별 수치와 남은 기준](docs/stair-contact-mission.md#50에서-재디딤이-왕복에-미친-영향) |
 
 ## 남은 개선
 
 | 항목 | 이유 | 근거 |
 |---|---|---|
+| 50° 왕복 중 지지발 미끄러짐 | 156회 착지 경로의 왼쪽 뒷발이 밸브 유지 중 111.768초에 10mm를 넘었다. 같은 단 재디딤만으로는 수정 경로의 다음 보행 전환을 통과하지 못했다. | [첫 미끄러짐 확인](evidence/stair-corridor-20261121/local-repair/full/slip-attribution.json) · [세 전환 조건 비교](evidence/stair-corridor-20261121/replant/transfer-comparison.json) |
+| 50° 상승 중 왼쪽 앞 종아리의 측면 간격 | 왕복 경로에서 계단 왼쪽 측면 지지대와의 접촉이 187.346초에 10N을 넘고 198.941초에 136.45N에 이르렀다. | [접촉 형상과 하중](evidence/stair-corridor-20261121/local-repair/full/contact-geometry.json) |
 | 팔 접기 자세 최적화 | 오르는 동안 팔 J2 5.8N·m. 공개 URDF 한계(3.33N·m) 기준으로는 오르기부터 넘는다 | `docs/loads-results.md` |
 | 낮은 마찰 대응 | 마찰 0.5 이하에서 벽 발 29~76mm 미끄러짐 | `docs/conditions-results.md` |
 | 레버 각도 정밀도 | 팔 PD 강성 부족으로 계획보다 10° 더 내려감 | `docs/lever-results.md` |

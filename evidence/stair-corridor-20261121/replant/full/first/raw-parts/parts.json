@@ -1,0 +1,192 @@
+{
+  "name": "mission.npz",
+  "bytes": 1817100836,
+  "sha256": "b86c249c84e93a852f73d58ccdae1366acec49eac984a338223ab8557b000f11",
+  "parts": [
+    {
+      "name": "mission.npz.001",
+      "bytes": 50331648,
+      "sha256": "8f974dc0cc6f7ff3175660afb32e0f30b9fcf4ee2f9ca07c062814f1fb12acb4"
+    },
+    {
+      "name": "mission.npz.002",
+      "bytes": 50331648,
+      "sha256": "c0602d29d68c6661a48bb131425b1e4beb1678077ccbcd612053806b0077f0d5"
+    },
+    {
+      "name": "mission.npz.003",
+      "bytes": 50331648,
+      "sha256": "ddde972dacfdebc085ddfc1789475b6a4b98ac44c335847761294d224d7eb892"
+    },
+    {
+      "name": "mission.npz.004",
+      "bytes": 50331648,
+      "sha256": "a7648159ae2bc956d2910112e1f300c5b68d440445075869a9bf5eb4288b48b0"
+    },
+    {
+      "name": "mission.npz.005",
+      "bytes": 50331648,
+      "sha256": "929d5d72ff4249c3401d64bd0e737208d04ce815cee9382faaba940cc077341d"
+    },
+    {
+      "name": "mission.npz.006",
+      "bytes": 50331648,
+      "sha256": "51fda3f39dd5f4a6b871e275e3585f1cb13fc8a77247ce498dd6a6aaff582637"
+    },
+    {
+      "name": "mission.npz.007",
+      "bytes": 50331648,
+      "sha256": "5fe273f2da9f59aafb802b7f62070a0c6f81697f797ed1ead783ffaad7a3dcea"
+    },
+    {
+      "name": "mission.npz.008",
+      "bytes": 50331648,
+      "sha256": "a51f4145de95199ed9e6043806ce62dcb5a3ce178fe058ec31636d1c38f7dcf3"
+    },
+    {
+      "name": "mission.npz.009",
+      "bytes": 50331648,
+      "sha256": "887dafc3ca230a2f2f719d2b9aed1731aa84dab1e9302423ec65acead27ff101"
+    },
+    {
+      "name": "mission.npz.010",
+      "bytes": 50331648,
+      "sha256": "41be3f630c57e9e2b63feb80b94b737839e70c23b595ac2235b930c2659770eb"
+    },
+    {
+      "name": "mission.npz.011",
+      "bytes": 50331648,
+      "sha256": "372d6d1e92d98e53b02fca0f3851e8b6990ee3875f272479e5e0b4b95b39055d"
+    },
+    {
+      "name": "mission.npz.012",
+      "bytes": 50331648,
+      "sha256": "8db3e5f6656ef028cd258b4b5c1a13b2aea9adc8dd8b0fce09343c3e704bc83c"
+    },
+    {
+      "name": "mission.npz.013",
+      "bytes": 50331648,
+      "sha256": "e56102edc8a43dbb3d8b62bca2229f8f494372b661cc812a3b2feb541165abae"
+    },
+    {
+      "name": "mission.npz.014",
+      "bytes": 50331648,
+      "sha256": "d1a48b3e24580694323149a60b4837ab22d6e9e5e63569a29ec8565b388bb819"
+    },
+    {
+      "name": "mission.npz.015",
+      "bytes": 50331648,
+      "sha256": "3be678c9f2fa58ce105bee6c83f9af79433c27852feb5fcdd5294b072a076ce5"
+    },
+    {
+      "name": "mission.npz.016",
+      "bytes": 50331648,
+      "sha256": "c8855c13a5a6a104ec55a6f3f916a2ad5ea6d54c9f47e6f58ac856f17f72ee65"
+    },
+    {
+      "name": "mission.npz.017",
+      "bytes": 50331648,
+      "sha256": "c787357a8725d2c8e9380924d13a082badd7d5a131ceffc9bb1fd54126712d1b"
+    },
+    {
+      "name": "mission.npz.018",
+      "bytes": 50331648,
+      "sha256": "fa6b16479e85d491f2b76300f6717fda7b7dfde96e0b877c9bd8a81bb39ac61d"
+    },
+    {
+      "name": "mission.npz.019",
+      "bytes": 50331648,
+      "sha256": "2f81c5ae00e7f0a1e57655f94fe770b9e55c202515e1f8aee31fb6d3a9e315a4"
+    },
+    {
+      "name": "mission.npz.020",
+      "bytes": 50331648,
+      "sha256": "7dccd141477a6f420d4da8c9e5a78ccdc0c9a8af67cf6b0c22e875473992ef70"
+    },
+    {
+      "name": "mission.npz.021",
+      "bytes": 50331648,
+      "sha256": "c68c290817802122ca5516b13469364c617916aa8c628b053a0a27fa37f2c134"
+    },
+    {
+      "name": "mission.npz.022",
+      "bytes": 50331648,
+      "sha256": "264d17550f736bf726ff6c492074c57cd8391cd676fa7e818aa169663f72c6f2"
+    },
+    {
+      "name": "mission.npz.023",
+      "bytes": 50331648,
+      "sha256": "691d52df2a35c09c2e87301be7617245ad9f7abc9b5bdbd28928b039a67b8af1"
+    },
+    {
+      "name": "mission.npz.024",
+      "bytes": 50331648,
+      "sha256": "af51cae4b0bff3d037b42d469e1df7d52fae85d37a6546e95031dcbee99b9222"
+    },
+    {
+      "name": "mission.npz.025",
+      "bytes": 50331648,
+      "sha256": "85776ef804c9d5db27a5b99490c68d5d03a2ab9acf7cd3ab5ca5b54d02cde3f1"
+    },
+    {
+      "name": "mission.npz.026",
+      "bytes": 50331648,
+      "sha256": "e14b07b3a74bc187395db6ae66eed8f217cd59cfef659a0d86cff3af60f34871"
+    },
+    {
+      "name": "mission.npz.027",
+      "bytes": 50331648,
+      "sha256": "4bce8fc359e18cb2993c658795f0fac84e0591784c123aef5c6acbb068ab8194"
+    },
+    {
+      "name": "mission.npz.028",
+      "bytes": 50331648,
+      "sha256": "103cf00d48a87095dc3001c5f56d51c2fab30f25a27baae2a144812e78bc3fe5"
+    },
+    {
+      "name": "mission.npz.029",
+      "bytes": 50331648,
+      "sha256": "d3ff58d3b5face4d7dd035814426d11ecb5e4221d82b20b655b6ba5eff51f606"
+    },
+    {
+      "name": "mission.npz.030",
+      "bytes": 50331648,
+      "sha256": "71147b1cf8d086022b916888c00a1544e1430ecd2d1d3efd9d71d896b84bb112"
+    },
+    {
+      "name": "mission.npz.031",
+      "bytes": 50331648,
+      "sha256": "0e6f492603891b52f92a47a2e4c2788177b152a77e245e18a345eb1154af1502"
+    },
+    {
+      "name": "mission.npz.032",
+      "bytes": 50331648,
+      "sha256": "2c8f300197733e4c348143343762c66e749f2003711136c64ff7f73bd6d8fa7a"
+    },
+    {
+      "name": "mission.npz.033",
+      "bytes": 50331648,
+      "sha256": "9ed7c40acb477b1777b203af60d3eaa477b4bb81a6032cdda812a38ec0eff04b"
+    },
+    {
+      "name": "mission.npz.034",
+      "bytes": 50331648,
+      "sha256": "d4b964cd3f065a5b932e12d79cb7168739b20b7c884cb4d73fc8cd2e38f020d6"
+    },
+    {
+      "name": "mission.npz.035",
+      "bytes": 50331648,
+      "sha256": "441ff64f7d93a3bbdecf07f44be797730ef277af9a923fb5e6d90f5125347e0f"
+    },
+    {
+      "name": "mission.npz.036",
+      "bytes": 50331648,
+      "sha256": "39e34647b157f1b02ac0a9316a62f3cb395103f413c7beebbc9c6f34570fbd27"
+    },
+    {
+      "name": "mission.npz.037",
+      "bytes": 5161508,
+      "sha256": "e5cca1a49186c99dbc969bc41b41d0418487a0f7928f0948eb4e3f0c6ae0d192"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import hashlib
+import zipfile
 
 import numpy as np
 import pytest
@@ -70,6 +71,53 @@ def test_restore_without_loads_reproduces_independent_npz_bytes(tmp_path, monkey
         assert np.signbit(result["time_s"][0])
     with pytest.raises(FileExistsError):
         restore_without_loads(loaded, restored, expected)
+
+
+@pytest.mark.parametrize("zip64_limit", [None, 256])
+def test_restore_copies_interleaved_compressed_members(tmp_path, monkeypatch, zip64_limit):
+    monkeypatch.syspath_prepend("tools")
+    from stair_trace_parts import restore_without_loads
+
+    if zip64_limit is not None:
+        monkeypatch.setattr(zipfile, "ZIP64_LIMIT", zip64_limit)
+    loaded, original, restored = (tmp_path / name for name in ("all.npz", "lean.npz", "out.npz"))
+    samples = np.arange(16000, dtype=np.float64)
+    sensors = sorted(LOAD_CHANNELS)
+    names = [sensors[0], "time_s", *sensors[1:], "qpos"]
+    for archive_path, keys in ((loaded, names), (original, ["time_s", "qpos"])):
+        with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
+            archive.comment = b"trace"
+            for key in keys:
+                with archive.open(key + ".npy", "w", force_zip64=True) as member:
+                    target = samples if key in {"time_s", "qpos"} else samples[:100]
+                    np.lib.format.write_array(member, target, allow_pickle=False)
+    expected = hashlib.sha256(original.read_bytes()).hexdigest()
+    restore_without_loads(loaded, restored, expected)
+    assert restored.read_bytes() == original.read_bytes()
+
+
+def test_restore_rejects_object_arrays_and_corrupted_member_bytes(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend("tools")
+    from stair_trace_parts import restore_without_loads
+
+    loaded, restored = tmp_path / "all.npz", tmp_path / "out.npz"
+    sensors = {name: [0.0] for name in sorted(LOAD_CHANNELS)}
+    np.savez(loaded, sample=np.array([None], dtype=object), **sensors)
+    with pytest.raises(ValueError, match="Object dtypes"):
+        restore_without_loads(loaded, restored, "0" * 64)
+    assert not restored.exists()
+
+    np.savez(loaded, sample=np.arange(2000), **sensors)
+    with zipfile.ZipFile(loaded) as archive:
+        last_byte = archive.infolist()[1].header_offset - 1
+    with loaded.open("r+b") as stream:
+        stream.seek(last_byte)
+        changed = bytes([stream.read(1)[0] ^ 1])
+        stream.seek(last_byte)
+        stream.write(changed)
+    with pytest.raises(zipfile.BadZipFile, match="CRC"):
+        restore_without_loads(loaded, restored, "0" * 64)
+    assert not restored.exists()
 
 
 def test_restore_without_loads_rejects_missing_channel_and_wrong_digest(tmp_path, monkeypatch):
