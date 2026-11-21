@@ -1,16 +1,26 @@
 """Replay a contact-only RB1 grasp and passive stair-valve operation."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
 import stair_mission_trace
-from replay_stair_transfer import expected_surfaces
+from replay_stair_transfer import TIMESTEP_S, expected_surfaces
 
 from go2_wall import grasp_motion, stair_valve, transition
 from go2_wall.robot import LEGS
 from go2_wall.statics import torque_limits
+
+SOURCE_FILES = (
+    "src/go2_wall/grasp_motion.py",
+    "tools/replay_contact_valve.py",
+    "src/go2_wall/transition.py",
+    "src/go2_wall/gripper_control.py",
+    "src/go2_wall/stair_valve.py",
+    "src/go2_wall/mission_verdict.py",
+)
 
 
 def read(path: Path) -> dict:
@@ -34,6 +44,16 @@ def json_ready(value):
     if isinstance(value, (list, tuple)):
         return [json_ready(item) for item in value]
     return value
+
+
+def source_sha256_lf() -> dict[str, str]:
+    """Hash the control and verdict sources after normalizing line endings to LF."""
+    root = Path(__file__).resolve().parents[1]
+    hashes = {}
+    for relative in SOURCE_FILES:
+        normalized = (root / relative).read_text(encoding="utf-8").replace("\r\n", "\n")
+        hashes[relative] = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+    return hashes
 
 
 def run(
@@ -83,7 +103,11 @@ def run(
     )
     boundaries = planned["boundaries_s"]
     arm_command = grasp_motion.make_arm_target_command(
-        saved, boundaries, planned["command_target_deg"], motion_s
+        saved,
+        boundaries,
+        planned["command_target_deg"],
+        motion_s,
+        planned["hold_target_deg"],
     )
 
     def command(time_s: float, position_m: float, velocity_mps: float) -> float:
@@ -112,10 +136,11 @@ def run(
         finger_actuator=stair_valve.GRIPPER_ACTUATOR,
         task_contact_pairs=stair_mission_trace.PAD_PAIRS,
         arm_target_command=arm_command,
+        actuation_period_s=TIMESTEP_S,
     )
     stages = [
         grasp_motion.stage_at(float(time), boundaries, boundaries["operation_name"])
-        for time in log["physics_time_s"]
+        for time in log["time"]
     ]
     trace, tread_loads = stair_mission_trace.trace_arrays(
         model, log, stages, stair_valve.FLOOR_MU
@@ -143,6 +168,8 @@ def run(
     metadata["control_source"] = (
         "open_hand_falsification" if open_hand_control else "closed_loop_two_pad_grasp"
     )
+    metadata["actuation_period_s"] = TIMESTEP_S
+    metadata["source_sha256_lf"] = source_sha256_lf()
     return {
         "candidate": candidate,
         "target_deg": target_deg,
@@ -150,6 +177,9 @@ def run(
         "foot_order": LEGS,
         "foot_treads": treads,
         "stage_alias": "phase is an exact alias of stage",
+        "actuation_period_s": TIMESTEP_S,
+        "physics_timestep_s": timestep,
+        "source_sha256_lf": metadata["source_sha256_lf"],
         "plan": json_ready(planned),
         "controller_metrics": metrics,
         "metadata": json_ready(metadata),

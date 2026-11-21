@@ -10,6 +10,12 @@
 - **정격** 시험에서 5~85°를 5°씩 나눈 16개 구간 전부에 양패드로 저항을 이긴 표본이 있다. 이 조건에 해당하는 1,281개 표본의 패드 전달 토크는 9.99985~10.00027N·m, 접선 방향 합력은 80.93~84.83N이었다. 접선력은 두 패드가 레버에 가한 힘 벡터를 접선 방향으로 투영해 계산했다. 동일한 장면을 별도 프로세스에서 재생해 종전 계측과 공통인 원시 배열 39개가 모두 일치하는지 확인했다. [토크·접선력·접촉 위치](../evidence/stair-mission-20261121/conditions/physical-b/nominal/through-task/raw-check.json) · [두 재생의 원시 배열 대조](../evidence/stair-mission-20261121/conditions/physical-b/nominal/through-task/matched-five-ms.json)
 - **첫 접촉 이탈과 해제**를 원시 기록에서 다시 판정했다. 97.600초의 위·아래 패드 법선력은 94.66N과 15.43N이었다. 아래 패드는 97.605초부터 145ms 연속 1N 미만이었다. 97.625초에 허용치 20ms를 처음 넘었다. 5초 유지 시작 시 밸브각은 88.997°였다. 113.605초부터 손을 놓았고, 두 패드가 모두 5mm 이상 떨어진 115.175초에는 87.095°, 기록이 끝난 126.50초에는 69.409°였다. [25,300스텝 재판정](../evidence/stair-mission-20261121/conditions/physical-a/nominal/through-task/raw-check.json) · [하중과 영상 시각 대조](../evidence/stair-mission-20261121/conditions/physical-b/nominal/through-task/pad-loss.verify.json)
 
+조건표에 사용한 제어기로 저부하와 열린 손 대조도 다시 실행했다. 명령을 보낸 시각으로 단계를 구분하면 1N·m에서 양패드가 0.395초 연속 접촉했고 21.660° 회전했다. 열린 손의 양패드 파지 시간은 0초였다. 옛 단독 재생기는 물리 스텝 종료 시각으로 단계명을 붙였다. 두 기록에서 각각 경계 표본 4개의 단계명이 달라지며 저부하 통과와 대조군 실패 판정은 같다. [같은 제어기의 원시 기록](../evidence/stair-mission-20261121/conditions/physical-b/low-control/results.json) · [명령 시각 재판정](../evidence/stair-mission-20261121/conditions/physical-b/low-control/aligned-clock.json)
+
+### 해제 뒤 각도와 물리 스텝
+
+작업 자세에서 시작한 별도 시험은 같은 코드, 10N·m 힌지, 5ms 구동 주기로 물리 스텝만 바꿨다. 5ms와 2.5ms에서는 두 패드가 떨어진 뒤 밸브가 허용 각도를 벗어났다. 1ms에서는 손을 뗀 뒤 5.784초 동안 각도가 유지됐고 마지막 값은 90.001°였다. 회전·유지 중 패드 이탈 시간은 0초였다. 다만 유지 첫 표본이 89.613°로 허용 하한 89.75°보다 낮았고, 최대 발 이동 5.129mm도 한계 5mm를 넘었다. 이 세 시행은 모두 정격 판정에서 실패했다. [세 시간 간격의 원시 기록과 판정](../evidence/stair-mission-20261121/grip-c/results.json)
+
 ## 50°와 60°를 포함한 조건 비교
 
 경사 비교는 사용자가 선택한 60° 선박형 계단에서 단 높이를 190mm로 유지했다. 각 행에서 변수 하나만 바꿨다. 동일한 계획기에서 세 형상은 기하 검사를 통과하지 못했다. 나머지 14개는 각각 새 CPU 프로세스로 바닥에서 시작했고, 모두 작업 직후까지의 연속 재생에서 이미 필수 조건을 위반했다. 이 제어기의 전체 임무 성공은 **0/17**이다. 성공·실패가 맞닿은 두 조건이 없어 전환 경계의 범위는 산출하지 않았다. [조건별 입력·최초 실패·장면 17개](../evidence/stair-mission-20261121/conditions/physical-b/condition-results.json)
@@ -36,6 +42,8 @@
 | 접촉 솔버 마찰 임피던스 비 10 | 4.195초 | 추정 지지발 미끄러짐 10.0023mm. 허용 10mm |
 
 기준 물리 스텝은 5ms다. 2.5ms 시험에서도 18축과 손가락의 명령은 5ms 동안 유지했다. 시계열에서 두 명령 갱신 사이의 값이 같은지 검사했다. RB1 축별 한계와 패드 마찰계수에는 모델 가정이 들어가며, 60° 결과는 이번에 고정한 보행 경로 생성 규칙에 대한 판정이다. [시간 간격 재판정](../evidence/stair-mission-20261121/conditions/physical-b/sensitivity_timestep_s_0_0025/through-task/raw-check.json) · [모델 한계 출처](valve-capacity.md)
+
+물리 스텝이 5ms인 13개 조건은 계측 코드를 바꾸기 전후 두 프로세스에서 공통 원시 배열이 모두 일치했다. 2.5ms 물리 스텝에서 구동기까지 2.5ms마다 갱신한 예비 시행은 시작각이 0.373°였다. 조건표에는 5ms 동안 명령을 유지해 얻은 0.275°를 사용했다. [13조건 원시 대조와 제어 주기 영향](../evidence/stair-mission-20261121/conditions/physical-b/fixed-rate-crosscheck.json)
 
 ## 재현
 
