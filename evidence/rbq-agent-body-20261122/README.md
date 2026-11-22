@@ -58,6 +58,8 @@ PPO를 양쪽 모두 끈 비교에서 학습한 계수는 엄격 성공률을 75
 
 실패 기록을 받은 에이전트는 첫 후보로 초기 계수를 시험했다. 작업 자세 0/3, 차체 충돌 2건이어서 거절하고, 두 번째 후보인 학습 계수와 PPO 출력 제거 조합을 채택했다. 초기 진단을 가린 모델은 첫 시도에 접촉 보조를 꺼서 3번 충돌한 뒤 두 번째에 같은 조합을 채택했다. 두 팔 모두 실제로 두 후보를 시험했다. 물리 결과를 확인해 재시도하는 절차와 프롬프트에 실패 관측을 넣는 효과는 구분해 읽어야 한다. [실제 제안과 거절·채택 영수증](validated-repair/summary.json) · [새 출발 조건 공개 전 고정한 선택](repair-confirmation/selection-freeze.json)
 
+네 번째 독립 시험에서는 동일한 출발점 12곳에서 수정 전 단일 제안과 수정 후 채택 제어를 비교했다. 두 설정 모두 12/12번 작업 자세에 도달하고 차체 충돌은 0건이었다. 전체 임무는 단일 제안 0/12에서 검증형 복구 10/12로 늘었다. 쌍별 차이는 +83.3%p였고 보수적인 95% 구간은 +16.9~+98.6%p, 양측 정확 McNemar p값은 0.001953이었다. 두 탈락은 보행 중 발 미끄러짐이 처음으로 10.118mm와 10.022mm에 이르렀을 때였다. 고정 100% 접촉 보조와 초기 진단을 가린 에이전트도 같은 10건을 통과했다. 이 시험에서 확인된 에이전트의 역할은 실패한 제안을 거절하고 실효성 있는 제어를 물리 시험으로 골라 채택하는 것이다. 프롬프트에 실패 관측을 추가한 경우의 성공률 차이는 0%p였다. [12개 출발 조건의 쌍별 결과](repair-confirmation/results.json) · [72회 물리 시험의 엄격 판정](repair-confirmation/strict.json)
+
 ## 동작 중 응력 표시
 
 첫 보류 시행의 실제 몸통 위치·관절 속도·모터 출력을 물리 기록에서 읽어 매 영상 프레임의 하중을 다시 구했다. 차체에서는 깊이와 메시 식별자로 현재 카메라에 보이는 차체 표면을 찾고, 네 고관절과 RB1 장착부의 하중 추정값을 몸통 좌표에서 공간 보간했다. 다리와 팔의 18개 링크에는 6축 반력과 가정 단면으로 계산한 등가응력을 표시한다. 범례는 차체 0–80MPa, 다리와 팔 0–20MPa로 고정했다. 색은 파랑에서 청록·초록·노랑·빨강 순으로 변한다. 재료·벽 두께·장착판 치수를 가정했으므로 유한요소 응력장이나 실물 설계 허용치로 사용할 수 없다. [단면·색상·시점별 하중](heatmap/link-stress.json)
@@ -99,4 +101,14 @@ foreach ($split in @('holdout','confirmation')) {
     & $py tools/triage_rbq_host_ab.py "$e/frozen-ppo" $cases "$out/$split-native.json" --candidates no_intervention phase_25 edge_slow_rule --expected-cases-sha256 $hash
 }
 & $py tools/verify_rbq_agent_study.py $e
+```
+
+보상 정책의 학습 전후·PPO 제거 비교는 같은 시범과 CPU 번들을 사용한다. 네 번째 독립 시험은 첫 프롬프트와 두 번째 제안의 선택을 모두 고정한 뒤 여섯 가지 제어를 실행했다. 위에서 만든 입력으로 물리를 다시 실행하거나, 보관된 판정에서 마지막 줄만 실행해 쌍별 성공률을 다시 계산할 수 있다. [학습 비교 재현 명령](reward-policy/README.md)
+
+```powershell
+$repair = "$e/repair-confirmation"
+$hash = (Get-Content -Raw "$repair/protocol.json" | ConvertFrom-Json).case_set_sha256
+& $py train/rbq_reward_residual.py evaluate "$nom/scene.json" "$out/servo.npz" "$e/frozen-ppo/t1-v8-cpu-9100" "$repair/cases.json" "$out/repair-physics.json" --policy "$e/reward-policy/training.json" --state-dir "$out/repair-states" --expected-cases-sha256 $hash --workers 6
+& $py tools/score_rbq_agent_cohort.py "$nom/scene.json" "$out/judge.npz" $walk "$repair/strict-input.json" "$out/repair-states" "$out/repair-strict.json" --workers 6
+& $py tools/summarize_rbq_reward_confirmation.py verify $e
 ```

@@ -58,6 +58,19 @@ def evaluate(directory):
     frozen = read(folder / "selection-freeze.json")
     require(frozen == selection(directory), "frozen assignments differ from the actual proposals")
     cases = read(folder / "cases.json")
+    seen_seeds = set()
+    for prior in (
+        "articulated/holdout-cases.json",
+        "articulated/confirmation-cases.json",
+        "reward-policy/holdout-cases.json",
+    ):
+        earlier = {c["joint_seed"] for c in read(directory / prior)}
+        require(not seen_seeds.intersection(earlier), "earlier evaluation sets overlap")
+        seen_seeds.update(earlier)
+    require(
+        not seen_seeds.intersection(c["joint_seed"] for c in cases),
+        "new recovery comparison reuses a prior case seed",
+    )
     physics_path = folder / "physics.json"
     physics = read(physics_path)
     mode_names = protocol["unchanged_controls"]
@@ -91,7 +104,7 @@ def evaluate(directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("freeze", "prepare-strict", "summarize"))
+    parser.add_argument("operation", choices=("freeze", "prepare-strict", "summarize", "verify"))
     parser.add_argument("evidence", type=Path)
     args = parser.parse_args()
     if args.operation == "freeze":
@@ -179,7 +192,13 @@ def main():
         },
         "paired_validated_observed_vs": comparisons,
     }
-    write_new(folder / "results.json", result)
+    result_path = folder / "results.json"
+    if args.operation == "verify":
+        require(
+            read(result_path) == result, "published paired result differs from the raw verdicts"
+        )
+    else:
+        write_new(result_path, result)
     print("PASS" if passed else "NO GAIN", result["groups"])
     return 0 if passed else 1
 

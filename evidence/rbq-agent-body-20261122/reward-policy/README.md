@@ -85,48 +85,50 @@ authority parameters.
 
 ## Reproduction
 
-Run these commands from the repository root after creating the target scratch
-directories. They use the post-evaluation public copy of the once-sealed cases
-and write new outputs without replacing the recorded evidence.
+First restore the demonstration and generate the servo and judge inputs using the
+[main reproduction steps](../README.md#재현). From the repository root, use the
+published CPU bundle and case manifest with those inputs.
 
 ```powershell
+Set-Location "$HOME/go2-wall-reach-lab"
+New-Item -ItemType Directory -Force .omx\reproduce-rbq-agent-body\reward | Out-Null
 .venv\Scripts\python.exe -u train\rbq_reward_residual.py evaluate `
-  .omx\stair-open-20261122\open-final-a\scene.json `
-  .omx\rbq-agent-body-dev\expert-servo.npz `
-  .omx\t1-v8-cpu-9100 `
+  evidence\stair-open-20261122\nominal\scene.json `
+  .omx\reproduce-rbq-agent-body\servo.npz `
+  evidence\rbq-agent-body-20261122\frozen-ppo\t1-v8-cpu-9100 `
   evidence\rbq-agent-body-20261122\reward-policy\holdout-cases.json `
-  .omx\rbq-agent-body-dev\reward\reproduce-holdout-evaluation.json `
+  .omx\reproduce-rbq-agent-body\reward\reproduce-holdout-evaluation.json `
   --policy evidence\rbq-agent-body-20261122\reward-policy\training.json `
-  --state-dir .omx\rbq-agent-body-dev\reward\reproduce-holdout-states `
+  --state-dir .omx\reproduce-rbq-agent-body\reward\reproduce-holdout-states `
   --expected-cases-sha256 f0d31ec70f45427d4164e23ac82358120b0f83ca12eaa4bab50b6eacaa0c4a3d `
   --workers 12
 
 .venv\Scripts\python.exe -u tools\rbq_initial_no_ppo.py `
-  .omx\stair-open-20261122\open-final-a\scene.json `
-  .omx\rbq-agent-body-dev\expert-servo.npz `
-  .omx\t1-v8-cpu-9100 `
+  evidence\stair-open-20261122\nominal\scene.json `
+  .omx\reproduce-rbq-agent-body\servo.npz `
+  evidence\rbq-agent-body-20261122\frozen-ppo\t1-v8-cpu-9100 `
   evidence\rbq-agent-body-20261122\reward-policy\holdout-cases.json `
-  .omx\rbq-agent-body-dev\reward\reproduce-initial-no-ppo-evaluation.json `
-  --state-dir .omx\rbq-agent-body-dev\reward\reproduce-initial-no-ppo-states `
+  .omx\reproduce-rbq-agent-body\reward\reproduce-initial-no-ppo-evaluation.json `
+  --state-dir .omx\reproduce-rbq-agent-body\reward\reproduce-initial-no-ppo-states `
   --expected-cases-sha256 f0d31ec70f45427d4164e23ac82358120b0f83ca12eaa4bab50b6eacaa0c4a3d `
   --workers 12
 
 .venv\Scripts\python.exe -u tools\score_rbq_agent_cohort.py `
-  .omx\stair-open-20261122\open-final-a\scene.json `
-  .omx\rbq-agent-body-dev\reference-cache.npz `
+  evidence\stair-open-20261122\nominal\scene.json `
+  .omx\reproduce-rbq-agent-body\judge.npz `
   evidence\stair-mission-20261121\full\walk50.npz `
   evidence\rbq-agent-body-20261122\reward-policy\holdout-strict-input.json `
-  .omx\rbq-agent-body-dev\reward\reproduce-holdout-states `
-  .omx\rbq-agent-body-dev\reward\reproduce-holdout-strict.json `
+  .omx\reproduce-rbq-agent-body\reward\reproduce-holdout-states `
+  .omx\reproduce-rbq-agent-body\reward\reproduce-holdout-strict.json `
   --workers 12
 
 .venv\Scripts\python.exe -u tools\score_rbq_agent_cohort.py `
-  .omx\stair-open-20261122\open-final-a\scene.json `
-  .omx\rbq-agent-body-dev\reference-cache.npz `
+  evidence\stair-open-20261122\nominal\scene.json `
+  .omx\reproduce-rbq-agent-body\judge.npz `
   evidence\stair-mission-20261121\full\walk50.npz `
   evidence\rbq-agent-body-20261122\reward-policy\initial-no-ppo-strict-input.json `
-  .omx\rbq-agent-body-dev\reward\reproduce-initial-no-ppo-states `
-  .omx\rbq-agent-body-dev\reward\reproduce-initial-no-ppo-strict.json `
+  .omx\reproduce-rbq-agent-body\reward\reproduce-initial-no-ppo-states `
+  .omx\reproduce-rbq-agent-body\reward\reproduce-initial-no-ppo-strict.json `
   --workers 12
 ```
 
