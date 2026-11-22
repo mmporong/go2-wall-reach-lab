@@ -86,6 +86,10 @@ def inspect_cohort(directory, split, protocol, freeze):
         require(cohort[field] == freeze[field], "acting controller changed after selection")
     require(cohort["clock_s"] == freeze["clock_s"], "clock changed")
     require(scored["study_sha256"] == file_sha(cohort_path), "judge belongs to a different trial")
+    require(scored["scoring_source_sha256"] == freeze["scoring_source_sha256"],
+            "physical verdict changed after selection")
+    require(set(native["groups"]) == {"no_intervention", "phase_25", "edge_slow_rule"},
+            "native policy controls are incomplete")
     require(
         native["checkpoint_sha256"] == protocol["actor_checkpoint_sha256"], "checkpoint changed"
     )
