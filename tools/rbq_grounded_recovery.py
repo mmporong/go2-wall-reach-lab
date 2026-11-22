@@ -277,13 +277,13 @@ def selection_prompt(catalog: dict, facts: dict, attempted: list[str], available
         "attempted_interventions": attempted,
         "public_facts": facts,
         "native_agent_scope": "hold_only_no_registered_native_probe",
-        "citation_mode": "return fact IDs; the host binds exact values",
+        "citation_mode": "return one mechanics fact ID and one observation fact ID",
     }
     return (
         "Choose one available candidate from the public packet. Return JSON only. "
-        "Cite at least two exact public fact IDs, including the selected candidate mechanics "
-        "and a runtime receipt when one is available. Candidate success data are disclosed only "
-        "after "
+        "Return that candidate's mechanics fact ID and one runtime observation fact ID when "
+        "available; use null only when no observation is available. Candidate success data are "
+        "disclosed only after "
         "selection.\n"
         + json.dumps(packet, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     )
@@ -356,6 +356,9 @@ def run(
         )
         scoped_facts = available_facts(facts, available)
         candidate_facts = candidate_fact_map(catalog, available)
+        observation_facts = sorted(
+            fact_id for fact_id in scoped_facts if fact_id.startswith("receipt:")
+        )
         prompt = selection_prompt(catalog, scoped_facts, attempted, available)
         base = {
             "label": label,
@@ -365,7 +368,9 @@ def run(
         try:
             provider = call(
                 [{"role": "user", "content": prompt}],
-                recovery.proposal_schema(available, scoped_facts, candidate_facts),
+                recovery.typed_proposal_schema(
+                    available, scoped_facts, candidate_facts, observation_facts
+                ),
             )
         except Exception as exc:
             failure_path = out_dir / f"{label}-provider-failure.json"
@@ -388,8 +393,8 @@ def run(
         }
         try:
             raw = provider_decision(provider)
-            bound = recovery.bind_fact_ids(
-                raw, scoped_facts, available, candidate_facts
+            bound = recovery.bind_typed_proposal(
+                raw, scoped_facts, available, candidate_facts, observation_facts
             )
         except Exception as exc:
             return {
@@ -468,7 +473,7 @@ def run(
         observed_facts.update(receipt_facts(receipt))
 
     result = {
-        "schema": "rbq_grounded_recovery_v2",
+        "schema": "rbq_grounded_recovery_v3",
         "model": MODEL,
         "source_commit_required_before_live_run": True,
         "source_bindings": {
@@ -495,10 +500,10 @@ def run(
         "original_agent_boundary": {
             "native_action": "hold",
             "registered_native_probe_used": False,
-            "id_citation_mode": True,
-            "validation_api": "rl_triage.active_diagnosis.validate_decision",
+            "synthetic_native_ranking_created": False,
+            "typed_id_citation_mode": True,
             "fact_flattening_api": "rl_triage.active_diagnosis.receipt_facts",
-            "recovery_api": "rl_triage.grounded_recovery",
+            "recovery_api": "rl_triage.grounded_recovery.bind_typed_proposal",
             "recovery_source": recovery_source_binding(),
         },
         "baseline_receipt": baseline,

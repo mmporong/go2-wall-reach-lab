@@ -84,20 +84,23 @@ def write_inputs(tmp_path):
     return development_path, catalog_path, sources
 
 
-def proposal(candidate_id, fact_ids):
-    candidate_fact = next(
-        fact_id for fact_id in fact_ids if fact_id.startswith(f"candidate:{candidate_id}:")
+def proposal(candidate_id, schema):
+    branch = next(
+        row
+        for row in schema["oneOf"]
+        if row["properties"]["candidate_id"]["const"] == candidate_id
     )
-    receipt_fact = next((fact_id for fact_id in fact_ids if fact_id.startswith("receipt:")), None)
-    claims = [candidate_fact, receipt_fact or "host:development_case_count"]
+    properties = branch["properties"]
+    mechanics = properties["mechanics_fact_id"]["enum"][0]
+    observation = properties["observation_fact_id"]["enum"][0]
     return {
         "model": "fixture",
         "message": {
             "content": json.dumps(
                 {
                     "candidate_id": candidate_id,
-                    "ranking": list(R.recovery.PL.MECHANISMS),
-                    "claim_ids": claims,
+                    "mechanics_fact_id": mechanics,
+                    "observation_fact_id": observation,
                     "reason": "fixture",
                 }
             )
@@ -113,13 +116,7 @@ def test_loop_reveals_only_proposed_results_and_adopts_second_candidate(tmp_path
         calls.append(messages)
         choices = ["no_intervention", "phase_25", "contact_gated_reference"]
         candidate_id = choices[len(calls) - 1]
-        branch = next(
-            row
-            for row in schema["oneOf"]
-            if row["properties"]["candidate_id"]["const"] == candidate_id
-        )
-        fact_ids = branch["properties"]["claim_ids"]["items"]["enum"]
-        return proposal(candidate_id, fact_ids)
+        return proposal(candidate_id, schema)
 
     out = tmp_path / "out"
     result = R.run(development_path, catalog_path, sources, out, "unused", chat=chat)
@@ -133,7 +130,7 @@ def test_loop_reveals_only_proposed_results_and_adopts_second_candidate(tmp_path
     assert not (out / "step-02-physics-receipt.json").exists()
     assert json.loads((out / "summary.json").read_text())["efficacy_claim_supported"] is False
     assert all(
-        step["proposal"]["native_decision"]["action"] == "hold"
+        step["proposal"]["native_diagnosis"]["action"] == "hold"
         for step in result["trace"]
     )
     first_prompt = calls[1][0]["content"]
@@ -148,17 +145,22 @@ def test_id_citation_binds_exact_source_values_and_rejects_unknown_ids():
     }
     raw = {
         "candidate_id": "phase_25",
-        "ranking": list(R.recovery.PL.MECHANISMS),
-        "claim_ids": list(facts),
+        "mechanics_fact_id": "candidate:phase_25:mechanics.phase_offset",
+        "observation_fact_id": "receipt:baseline:body_collision_count",
         "reason": "source grounded",
     }
     candidate_facts = {"phase_25": ["candidate:phase_25:mechanics.phase_offset"]}
-    bound = R.recovery.bind_fact_ids(raw, facts, ["phase_25"], candidate_facts)
-    assert bound["claims"] == [{"id": fact_id, "value": value} for fact_id, value in facts.items()]
-    assert bound["native_decision"]["action"] == "hold"
-    raw["claim_ids"] = ["missing", "candidate:phase_25:mechanics.phase_offset"]
-    with pytest.raises(ValueError, match="unknown"):
-        R.recovery.bind_fact_ids(raw, facts, ["phase_25"], candidate_facts)
+    observations = ["receipt:baseline:body_collision_count"]
+    bound = R.recovery.bind_typed_proposal(
+        raw, facts, ["phase_25"], candidate_facts, observations
+    )
+    assert [citation["value"] for citation in bound["citations"]] == [25, 3]
+    assert bound["native_diagnosis"]["action"] == "hold"
+    raw["observation_fact_id"] = "missing"
+    with pytest.raises(ValueError, match="not an authorized"):
+        R.recovery.bind_typed_proposal(
+            raw, facts, ["phase_25"], candidate_facts, observations
+        )
 
 
 def test_candidate_receipt_uses_work_stance_and_collision_only_for_adoption():
@@ -198,13 +200,7 @@ def test_invalid_ablation_does_not_block_valid_observed_arm(tmp_path):
         if calls == 1:
             return {"model": "fixture", "message": {"content": json.dumps({"bad": True})}}
         candidate_id = "contact_gated_reference"
-        branch = next(
-            row
-            for row in schema["oneOf"]
-            if row["properties"]["candidate_id"]["const"] == candidate_id
-        )
-        fact_ids = branch["properties"]["claim_ids"]["items"]["enum"]
-        return proposal(candidate_id, fact_ids)
+        return proposal(candidate_id, schema)
 
     result = R.run(
         development_path, catalog_path, sources, tmp_path / "out", "unused", chat=chat
