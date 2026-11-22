@@ -402,6 +402,7 @@ def _subtitles(
     speed: float,
     walking_metrics: bool = False,
     mount_stress=None,
+    body_stress=None,
 ) -> None:
     times = mission["time_s"]
     stages = stage_labels(mission["stage"], manifest)
@@ -419,6 +420,8 @@ def _subtitles(
             "Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV"
         ),
         ("Style: Box,Malgun Gothic,25,&H00FFFFFF,&H00000000,&H60000000,0,3,2,0,7,24,24,20"),
+        ("Style: LegendName,Malgun Gothic,16,&H00FFFFFF,&H00000000,&H60000000,0,3,1,0,9,0,0,0"),
+        ("Style: LegendTick,Malgun Gothic,15,&H00FFFFFF,&H00000000,&H60000000,0,3,1,0,8,0,0,0"),
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Text",
@@ -433,33 +436,62 @@ def _subtitles(
     if start > times[0] or end < times[-1]:
         title = "구간 발췌"
     for frame, index in enumerate(video_samples(times, start, end, speed)):
-        torque = np.abs(mission["torque_nm"][index]).max()
-        bending = mission["joint_off_axis_bending_nm"][index].max()
-        hinge = mission["hinge_friction_torque_nm"][index]
-        pad = mission["pad_closing_torque_nm"][index]
-        upper, lower = mission["pad_normal_force_n"][index]
         stage = STAGES_KO.get(stages[index], stages[index])
-        text = (
-            f"{title} {end - start:.1f}초 · {speed:g}× 재생 · {stage} "
-            f"· 원시각 {times[index]:.3f}s\\N"
-            f"최대 축 토크 {torque:.1f}N·m  최대 한계 사용률 {ratio[index].max() * 100:.1f}%\\N"
-            f"최대 비축 굽힘 {bending:.1f}N·m\\N"
-            f"발판 반력 {foot[index]:.1f}N  밸브 {mission['valve_angle_deg'][index]:.2f}°\\N"
-            f"힌지 {hinge:.2f}N·m  패드 {pad:.2f}N·m\\N"
-            f"패드 법선력  위 {upper:.1f}N  아래 {lower:.1f}N"
-        )
-        if walking_metrics and "stance_slip_m" in mission:
-            text += (
-                f"\\N지금까지 최대 지지발 미끄러짐 {mission['stance_slip_m'][index] * 1000:.3f}mm"
+        if body_stress is not None:
+            values, _, _ = body_stress
+            link = int(np.argmax(values[index]))
+            text = (
+                f"{title} · {stage} · 원시각 {times[index]:.3f}s · {speed:g}×\\N"
+                f"사지 가정 단면 최대 {JOINT_NAMES[link]} {values[index, link]:.2f}MPa"
+                f" · 발판 {foot[index]:.1f}N · 밸브 {mission['valve_angle_deg'][index]:.2f}°\\N"
+                "차체 실제 메시 픽셀 · 4고관절+별도 장착판 가정의 5점 공간보간 추정"
             )
-        if walking_metrics and "unexpected_contact_force_n" in mission:
-            text += f"\\N비허용 접촉력 {mission['unexpected_contact_force_n'][index]:.2f}N"
-        if mount_stress is not None:
-            values, scale = mount_stress
-            text += f"\\N가정 장착판 등가응력 {values[index]:.2f}MPa · 장착점 색 0~{scale:g}MPa"
+        else:
+            torque = np.abs(mission["torque_nm"][index]).max()
+            bending = mission["joint_off_axis_bending_nm"][index].max()
+            hinge = mission["hinge_friction_torque_nm"][index]
+            pad = mission["pad_closing_torque_nm"][index]
+            upper, lower = mission["pad_normal_force_n"][index]
+            text = (
+                f"{title} {end - start:.1f}초 · {speed:g}× 재생 · {stage} "
+                f"· 원시각 {times[index]:.3f}s\\N"
+                f"최대 축 토크 {torque:.1f}N·m  "
+                f"최대 한계 사용률 {ratio[index].max() * 100:.1f}%\\N"
+                f"최대 비축 굽힘 {bending:.1f}N·m\\N"
+                f"발판 반력 {foot[index]:.1f}N  "
+                f"밸브 {mission['valve_angle_deg'][index]:.2f}°\\N"
+                f"힌지 {hinge:.2f}N·m  패드 {pad:.2f}N·m\\N"
+                f"패드 법선력  위 {upper:.1f}N  아래 {lower:.1f}N"
+            )
+            if walking_metrics and "stance_slip_m" in mission:
+                text += (
+                    f"\\N지금까지 최대 지지발 미끄러짐 "
+                    f"{mission['stance_slip_m'][index] * 1000:.3f}mm"
+                )
+            if walking_metrics and "unexpected_contact_force_n" in mission:
+                text += f"\\N비허용 접촉력 {mission['unexpected_contact_force_n'][index]:.2f}N"
+            if mount_stress is not None:
+                values, scale = mount_stress
+                text += (
+                    f"\\N가정 장착판 등가응력 {values[index]:.2f}MPa "
+                    f"· 장착점 색 0~{scale:g}MPa"
+                )
         subtitle_start = _clock(frame / FPS)
         subtitle_end = _clock((frame + 1) / FPS)
         lines.append(f"Dialogue: 0,{subtitle_start},{subtitle_end},Box,{text}")
+    if body_stress is not None:
+        finish = _clock((end - start) / speed)
+        prefix = f"Dialogue: 1,0:00:00.00,{finish}"
+        lines.append(f"{prefix},LegendName,{{\\pos(920,661)}}차체 MPa")
+        lines.append(f"{prefix},LegendName,{{\\pos(920,691)}}사지 MPa")
+        for x, chassis, limb in zip(
+            (930, 1010, 1091, 1171, 1251),
+            (0, 20, 40, 60, 80),
+            (0, 5, 10, 15, 20),
+            strict=True,
+        ):
+            lines.append(f"{prefix},LegendTick,{{\\pos({x},641)}}{chassis}")
+            lines.append(f"{prefix},LegendTick,{{\\pos({x},671)}}{limb}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -472,6 +504,7 @@ def render_video(
     speed: float = 1.0,
     valve_view: bool = False,
     follow_base: bool = False,
+    body_stress: bool = False,
 ) -> None:
     model, data = build_model(manifest)
     if mission["qpos"].shape[1] != model.nq:
@@ -480,8 +513,50 @@ def render_video(
     model.vis.headlight.ambient[:] = [0.5, 0.5, 0.5]
     renderer = mujoco.Renderer(model, HEIGHT, WIDTH)
     mount_stress = None
+    body_values = None
+    chassis_values = None
+    body_helpers = None
     targets = []
-    if manifest.get("valve_operation") == "open":
+    base_geoms = []
+    finger_geoms = []
+    if body_stress:
+        from stair_body_stress import (
+            CHASSIS_MPA_SCALE,
+            MPA_SCALE,
+            chassis_source_series,
+            colour_chassis_pixels,
+            link_geom_targets,
+            link_stress_series,
+            paint_fixed_legend,
+            rainbow_rgb,
+        )
+
+        values = link_stress_series(mission)
+        body_values = values["equivalent_mpa"]
+        chassis_values = chassis_source_series(mission, body_values)
+        body_helpers = (
+            MPA_SCALE,
+            CHASSIS_MPA_SCALE,
+            colour_chassis_pixels,
+            paint_fixed_legend,
+            rainbow_rgb,
+        )
+        targets = link_geom_targets(model)
+        for geoms in targets:
+            model.geom_matid[geoms] = -1
+        base_body = model.body("base").id
+        base_geoms = [
+            index for index in range(model.ngeom) if model.geom_bodyid[index] == base_body
+        ]
+        for name in ("RB1_finger_upper", "RB1_finger_lower"):
+            body = model.body(name).id
+            finger_geoms.extend(
+                index for index in range(model.ngeom) if model.geom_bodyid[index] == body
+            )
+        model.geom_matid[finger_geoms] = -1
+        for name in ("stringerL", "stringerR"):
+            model.geom(name).rgba[3] = 0.16
+    elif manifest.get("valve_operation") == "open":
         from stair_stress_heatmap import add_mount_marker, stress_series
 
         from go2_wall.robot import load_parameters
@@ -502,6 +577,7 @@ def render_video(
         speed,
         walking_metrics=follow_base,
         mount_stress=mount_stress,
+        body_stress=(body_values, body_helpers[0], body_helpers[1]) if body_stress else None,
     )
     encoder = _encoder(output, subtitle)
     camera = mujoco.MjvCamera()
@@ -516,25 +592,76 @@ def render_video(
         camera.distance, camera.azimuth, camera.elevation = 2.45, 65, -20
     times = mission["time_s"]
     ratio = torque_ratios(manifest, mission)
-    for index in video_samples(times, start, end, speed):
+    samples = video_samples(times, start, end, speed)
+    surface_checks = []
+    check_frames = set()
+    if body_stress and follow_base:
+        check_frames = {
+            int(np.argmin(np.abs(times[samples] - target)))
+            for target in (35.205, 66.242)
+            if times[samples[0]] <= target <= times[samples[-1]]
+        }
+    for frame_number, index in enumerate(samples):
         data.qpos[:] = mission["qpos"][index]
         data.qvel[:] = mission["qvel"][index]
         if follow_base:
             camera.lookat[:] = data.qpos[:3]
         for joint, geoms in enumerate(targets):
-            model.geom_rgba[geoms] = _rgba(_colour(float(ratio[index, joint]), 1.0))
+            if body_stress:
+                model.geom_rgba[geoms, :3] = body_helpers[4](body_values[index, joint])
+                model.geom_rgba[geoms, 3] = 1.0
+            else:
+                model.geom_rgba[geoms] = _rgba(_colour(float(ratio[index, joint]), 1.0))
+        if body_stress:
+            model.geom_rgba[finger_geoms, :3] = body_helpers[4](body_values[index, -1])
+            model.geom_rgba[finger_geoms, 3] = 1.0
         mujoco.mj_forward(model, data)
         renderer.update_scene(data, camera)
         if mount_stress is not None:
             add_mount_marker(
                 renderer.scene, data.body("RB1_Base").xpos, mount_stress[0][index], mount_stress[1]
             )
-        encoder.stdin.write(renderer.render().tobytes())
+        frame = renderer.render().copy()
+        if body_stress:
+            renderer.enable_segmentation_rendering()
+            segmentation = renderer.render().copy()
+            renderer.disable_segmentation_rendering()
+            renderer.enable_depth_rendering()
+            depth = renderer.render().copy()
+            renderer.disable_depth_rendering()
+            metrics = body_helpers[2](
+                frame,
+                segmentation,
+                depth,
+                renderer.scene.camera[0],
+                data.body("base"),
+                tuple(base_geoms),
+                chassis_values[index],
+            )
+            if frame_number in check_frames:
+                surface_checks.append({"time_s": float(times[index]), **metrics})
+            body_helpers[3](frame)
+        encoder.stdin.write(frame.tobytes())
     encoder.stdin.close()
     code = encoder.wait()
     renderer.close()
     if code:
         raise RuntimeError(f"ffmpeg exited with {code}")
+    if body_stress:
+        surface = {
+            "method": "MuJoCo geom segmentation plus depth reprojected to base-local coordinates",
+            "base_geom_ids": base_geoms,
+            "added_overlay_geoms": 0,
+            "samples": surface_checks,
+        }
+        if len(surface_checks) == 2:
+            surface["visible_mean_change_mpa"] = abs(
+                surface_checks[1]["visible_mean_mpa"]
+                - surface_checks[0]["visible_mean_mpa"]
+            )
+        output.with_suffix(".surface.json").write_text(
+            json.dumps(surface, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
 
 
 def main() -> None:
@@ -556,6 +683,11 @@ def main() -> None:
         "--follow-base", action="store_true", help="keep the robot in frame from floor to platform"
     )
     parser.add_argument("--speed", type=float, default=1.0, help="video speed; default: 1")
+    parser.add_argument(
+        "--body-stress",
+        action="store_true",
+        help="colour chassis, leg and arm surfaces by conditional six-axis link stress",
+    )
     args = parser.parse_args()
     manifest, mission = load_run(args.run_dir)
     start = float(mission["time_s"][0] if args.start is None else args.start)
@@ -584,7 +716,15 @@ def main() -> None:
         table.writerows(load_rows(manifest, view))
     if not args.no_video:
         render_video(
-            manifest, mission, output, start, end, args.speed, args.valve_view, args.follow_base
+            manifest,
+            mission,
+            output,
+            start,
+            end,
+            args.speed,
+            args.valve_view,
+            args.follow_base,
+            args.body_stress,
         )
 
 

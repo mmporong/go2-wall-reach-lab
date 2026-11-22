@@ -1,0 +1,27 @@
+{
+  "method": "MuJoCo geom segmentation plus depth reprojected to base-local coordinates",
+  "base_geom_ids": [
+    14,
+    15
+  ],
+  "added_overlay_geoms": 0,
+  "samples": [
+    {
+      "time_s": 35.201,
+      "mesh_pixel_count": 14685,
+      "unique_20mpa_colour_bands": 4,
+      "visible_min_mpa": 2.169916238892667,
+      "visible_max_mpa": 65.99959559810996,
+      "visible_mean_mpa": 21.453122824639653
+    },
+    {
+      "time_s": 66.241,
+      "mesh_pixel_count": 13862,
+      "unique_20mpa_colour_bands": 2,
+      "visible_min_mpa": 1.6382620953125462,
+      "visible_max_mpa": 23.636768381421046,
+      "visible_mean_mpa": 7.93674969045131
+    }
+  ],
+  "visible_mean_change_mpa": 13.516373134188342
+}

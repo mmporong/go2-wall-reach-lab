@@ -86,10 +86,14 @@ def inspect_cohort(directory, split, protocol, freeze):
         require(cohort[field] == freeze[field], "acting controller changed after selection")
     require(cohort["clock_s"] == freeze["clock_s"], "clock changed")
     require(scored["study_sha256"] == file_sha(cohort_path), "judge belongs to a different trial")
-    require(scored["scoring_source_sha256"] == freeze["scoring_source_sha256"],
-            "physical verdict changed after selection")
-    require(set(native["groups"]) == {"no_intervention", "phase_25", "edge_slow_rule"},
-            "native policy controls are incomplete")
+    require(
+        scored["scoring_source_sha256"] == freeze["scoring_source_sha256"],
+        "physical verdict changed after selection",
+    )
+    require(
+        set(native["groups"]) == {"no_intervention", "phase_25", "edge_slow_rule"},
+        "native policy controls are incomplete",
+    )
     require(
         native["checkpoint_sha256"] == protocol["actor_checkpoint_sha256"], "checkpoint changed"
     )
@@ -183,6 +187,67 @@ def inspect_cohort(directory, split, protocol, freeze):
     }, {c["joint_seed"] for c in cases}
 
 
+def check_trial_video(directory, freeze, *, valve_view=False):
+    folder = directory / "articulated"
+    heatmap = directory / "heatmap"
+    first_case = read(folder / "holdout-cases.json")[0]["case_id"]
+    (trial,) = [
+        row
+        for row in read(folder / "holdout.json")["trials"]
+        if row["case_id"] == first_case and row["candidate_id"] == freeze["adopted_candidate"]
+    ]
+    clip = "agent-holdout-valve" if valve_view else "agent-holdout"
+    bill = read(heatmap / f"{clip}.receipt.json")
+    require(
+        bill["case_id"] == first_case
+        and bill["candidate_id"] == trial["candidate_id"]
+        and bill["state_sha256"] == trial["state_sha256"]
+        and bill["scene_sha256"] == freeze["scene_sha256"]
+        and bill["selection_sha256"] == file_sha(directory / "selection-freeze.json")
+        and bill["reference_sha256"] == read(folder / "holdout-strict.json")["reference_sha256"],
+        "video was not rendered from the frozen choice's first held-out physical trial",
+    )
+    for suffix, field in (
+        ("mp4", "video_sha256"),
+        ("ass", "subtitle_sha256"),
+        ("surface.json", "surface_sha256"),
+    ):
+        require(
+            file_sha(heatmap / f"{clip}.{suffix}") == bill[field],
+            "changed movie or metadata",
+        )
+    indices = bill["frame_state_indices"]
+    frames = (heatmap / f"{clip}.ass").read_text(encoding="utf-8-sig")
+    first_index = round(bill["start_s"] / freeze["clock_s"]["physics"]) - 1 if valve_view else 0
+    require(
+        len(indices) == sum(line.startswith("Dialogue: 0,") for line in frames.splitlines())
+        and indices == sorted(set(indices))
+        and indices[0] == first_index
+        and indices[-1] <= bill["terminal_state_index"] == bill["state_count"] - 1
+        and math.isclose(bill["end_s"], trial["simulated_s"], abs_tol=1e-6)
+        and math.isclose(bill["final_valve_deg"], trial["final_valve_angle_deg"], abs_tol=1e-4),
+        "movie captions, states and terminal measurements differ",
+    )
+    surface = read(heatmap / f"{clip}.surface.json")
+    require(surface["added_overlay_geoms"] == 0, "video uses added geometry")
+    if not valve_view and bill["end_s"] > 67:
+        require(
+            len(surface["samples"]) == 2
+            and surface["visible_mean_change_mpa"] > 0
+            and all(
+                s["mesh_pixel_count"] > 0 and s["unique_20mpa_colour_bands"] >= 2
+                for s in surface["samples"]
+            ),
+            "moving chassis surface load was not resolved",
+        )
+    return {
+        "case_id": first_case,
+        "frames": len(indices),
+        "state_sha256": bill["state_sha256"],
+        "video_sha256": bill["video_sha256"],
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("evidence", type=Path)
@@ -191,6 +256,10 @@ def main():
     directory = args.evidence
     protocol = read(directory / "protocol.json")
     freeze = read(directory / "selection-freeze.json")
+    require(freeze["protocol_sha256"] == file_sha(directory / "protocol.json"), "changed protocol")
+    bundle = directory / "frozen-ppo" / "t1-v8-cpu-9100"
+    for name, expected in freeze["ppo_bundle_hashes"].items():
+        require(file_sha(bundle / name) == expected, f"changed frozen CPU bundle file {name}")
     decision_file = directory / freeze["decision_relpath"]
     require(file_sha(decision_file) == freeze["decision_sha256"], "changed agent proposal")
     decision = read(decision_file)
@@ -228,6 +297,8 @@ def main():
         "adopted_candidate": freeze["adopted_candidate"],
         "best_fixed": best,
         "heatmap_verified_against_metadata": True,
+        "selected_trial_video": check_trial_video(directory, freeze),
+        "selected_trial_valve_video": check_trial_video(directory, freeze, valve_view=True),
         "cohorts": results,
     }
     if args.output:
