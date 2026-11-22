@@ -1,0 +1,5 @@
+# Keep source and media receipts byte-identical across checkouts.
+*.json -text
+*.csv -text
+*.html -text
+*.ass -text
