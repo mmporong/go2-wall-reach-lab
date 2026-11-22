@@ -102,6 +102,7 @@ def main():
         "playback_speed": speed,
         "subtitle_sha256": digest(args.out.with_suffix(".ass")),
         "surface_sha256": digest(args.out.with_suffix(".surface.json")),
+        "links_sha256": digest(args.out.with_suffix(".links.json")),
         "end_s": end,
         "final_valve_deg": float(mission["valve_angle_deg"][-1]),
         "load_method": "mj_forward and mj_rnePostConstraint on the held-out physical states",

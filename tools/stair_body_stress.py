@@ -272,11 +272,21 @@ def verify_render(mission: dict[str, np.ndarray], video: Path) -> dict:
     info = _movie_info(video)
     if not len(labels) or len(labels) != len(captions) or len(labels) != int(info["nb_frames"]):
         raise ValueError("video frames, physical timestamps and body-stress captions must match")
-    times = mission["time_s"]
-    after = np.minimum(np.searchsorted(times, labels), len(times) - 1)
-    before = np.maximum(after - 1, 0)
-    indices = np.where(abs(times[after] - labels) < abs(times[before] - labels), after, before)
-    equivalent = link_stress_series(mission)["equivalent_mpa"][indices]
+    links_path = video.with_suffix(".links.json")
+    if links_path.exists():
+        # Spatial link renders store the per-frame link peaks they painted and captioned.
+        frames = json.loads(links_path.read_text(encoding="utf-8"))["frames"]
+        if not np.allclose([frame["time_s"] for frame in frames], labels, atol=5e-4):
+            raise ValueError("link stress sidecar times differ from the captions")
+        equivalent = np.asarray([frame["links_mpa"] for frame in frames])
+    else:
+        times = mission["time_s"]
+        after = np.minimum(np.searchsorted(times, labels), len(times) - 1)
+        before = np.maximum(after - 1, 0)
+        indices = np.where(
+            abs(times[after] - labels) < abs(times[before] - labels), after, before
+        )
+        equivalent = link_stress_series(mission)["equivalent_mpa"][indices]
     peaks = np.argmax(equivalent, axis=1)
     expected = [(JOINT_NAMES[link], f"{row[link]:.2f}") for row, link in zip(equivalent, peaks)]
     if captions != expected:

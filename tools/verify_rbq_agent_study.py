@@ -211,6 +211,7 @@ def check_trial_video(directory, freeze, *, valve_view=False):
         ("mp4", "video_sha256"),
         ("ass", "subtitle_sha256"),
         ("surface.json", "surface_sha256"),
+        ("links.json", "links_sha256"),
     ):
         require(
             file_sha(heatmap / f"{clip}.{suffix}") == bill[field],

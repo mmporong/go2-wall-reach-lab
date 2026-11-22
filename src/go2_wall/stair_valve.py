@@ -5,7 +5,7 @@ the arm tip and handle in the original scene. The grasp scene retains the vendor
 finger joints and transfers force through the two finger-pad contacts instead.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import mujoco
 import numpy as np
@@ -147,6 +147,7 @@ def build_grasp_scene(
     pad_mu: float = 0.8,
     finger_force_n: float = 100.0,
     slide_loss_n: float = 30.0,
+    decorate: Callable[[mujoco.MjSpec], None] | None = None,
 ) -> tuple[mujoco.MjModel, mujoco.MjData]:
     """Build a passive valve operated only through the coupled RB1 finger pads.
 
@@ -184,6 +185,9 @@ def build_grasp_scene(
     handle.condim = 4
     handle.friction = [pad_mu, 0.02, 0.005]
 
+    if decorate is not None:
+        # Render-only additions (textures, materials, lights); must not add bodies or geoms.
+        decorate(spec)
     model = spec.compile()
     return model, mujoco.MjData(model)
 

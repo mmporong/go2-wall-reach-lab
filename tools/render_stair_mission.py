@@ -18,7 +18,35 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
+from link_surface_stress import (
+    link_label,
+    link_peaks,
+    link_state,
+    link_topology,
+    location_label,
+    paint_links,
+)
 from stair_mission_limits import apply_motor_torque_ranges
+from stair_render_style import (
+    BAR_X1,
+    INSET_H,
+    INSET_SLOTS,
+    INSET_W,
+    RANK_ROWS,
+    RANK_STEP,
+    RANK_TOP,
+    configure_visual,
+    follow_sun,
+    frost_panel,
+    hud_styles,
+    inset_camera,
+    legend_events,
+    paint_legend,
+    paint_rank_bars,
+    panel_static_events,
+    paste_inset,
+    studio_decor,
+)
 
 from go2_wall import stair_valve
 from go2_wall.stair_loads import FOOT_NAMES, JOINT_NAMES, MOUNT_WRENCH_FIELDS, SURFACE_NAMES
@@ -79,7 +107,8 @@ def load_run(folder: Path) -> tuple[dict, dict[str, np.ndarray]]:
     return manifest, mission
 
 
-def build_model(manifest: dict) -> tuple[mujoco.MjModel, mujoco.MjData]:
+def build_model(manifest: dict, studio: bool = False) -> tuple[mujoco.MjModel, mujoco.MjData]:
+    """Compile the mission scene; ``studio`` adds render-only sky, floor texture and light."""
     settings = manifest["settings"]
     model, data = stair_valve.build_grasp_scene(
         settings["slope_deg"],
@@ -93,6 +122,7 @@ def build_model(manifest: dict) -> tuple[mujoco.MjModel, mujoco.MjData]:
         pad_mu=settings["pad_mu"],
         finger_force_n=settings["finger_force_n"],
         slide_loss_n=settings["slide_loss_n"],
+        decorate=studio_decor if studio else None,
     )
     model.opt.timestep = manifest["timestep_s"]
     model.opt.impratio = manifest["impratio"]
@@ -393,6 +423,36 @@ def video_samples(times, start, end, speed):
     return np.minimum(np.searchsorted(times, stamps), len(times) - 1)
 
 
+def rank_order(values: np.ndarray) -> np.ndarray:
+    return np.argsort(-values, kind="stable")[:RANK_ROWS]
+
+
+def _hud_events(prefix: str, hud: dict, index: int) -> list[str]:
+    """Per-frame inset captions and the live ranking of the 18 link peaks."""
+    values, where = hud["peaks"][index], hud["where"][index]
+    lines = []
+    for slot, link in enumerate(hud["insets"]):
+        x, y = INSET_SLOTS[slot]
+        label_y = y + INSET_H + 6
+        place = location_label(link, hud["clip_where"][link])
+        lines.append(
+            f"{prefix},HudText,{{\\an7\\pos({x},{label_y})}}"
+            f"{slot + 1} · {link_label(link)} · {place}"
+        )
+        lines.append(
+            f"{prefix},HudMuted,{{\\an7\\pos({x},{label_y + 20})}}"
+            f"지금 {values[link]:.1f}MPa · 이 영상 최대 {hud['clip_max'][link]:.1f}MPa"
+        )
+    for row, link in enumerate(rank_order(values)):
+        y = RANK_TOP + row * RANK_STEP
+        lines.append(
+            f"{prefix},HudText,{{\\an7\\pos({INSET_SLOTS[0][0]},{y})}}"
+            f"{link_label(link)} · {location_label(link, where[link])}"
+        )
+        lines.append(f"{prefix},HudText,{{\\an9\\pos({BAR_X1},{y})}}{values[link]:.1f}MPa")
+    return lines
+
+
 def _subtitles(
     path: Path,
     manifest: dict,
@@ -422,6 +482,8 @@ def _subtitles(
         ("Style: Box,Malgun Gothic,25,&H00FFFFFF,&H00000000,&H60000000,0,3,2,0,7,24,24,20"),
         ("Style: LegendName,Malgun Gothic,16,&H00FFFFFF,&H00000000,&H60000000,0,3,1,0,9,0,0,0"),
         ("Style: LegendTick,Malgun Gothic,15,&H00FFFFFF,&H00000000,&H60000000,0,3,1,0,8,0,0,0"),
+        ("Style: BoxSmall,Malgun Gothic,20,&H00FFFFFF,&H00000000,&H70000000,0,3,2,0,7,20,20,16"),
+        *hud_styles(),
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Text",
@@ -437,14 +499,17 @@ def _subtitles(
         title = "구간 발췌"
     for frame, index in enumerate(video_samples(times, start, end, speed)):
         stage = STAGES_KO.get(stages[index], stages[index])
+        style = "Box"
         if body_stress is not None:
-            values, _, _ = body_stress
+            style = "BoxSmall"
+            values, where = body_stress["peaks"], body_stress["where"]
             link = int(np.argmax(values[index]))
             text = (
                 f"{title} · {stage} · 원시각 {times[index]:.3f}s · {speed:g}×\\N"
                 f"사지 가정 단면 최대 {JOINT_NAMES[link]} {values[index, link]:.2f}MPa"
-                f" · 발판 {foot[index]:.1f}N · 밸브 {mission['valve_angle_deg'][index]:.2f}°\\N"
-                "차체 실제 메시 픽셀 · 4고관절+별도 장착판 가정의 5점 공간보간 추정"
+                f" ({link_label(link)} {location_label(link, where[index, link])})\\N"
+                f"발판 {foot[index]:.1f}N · 밸브 {mission['valve_angle_deg'][index]:.2f}°\\N"
+                "링크: 양 끝 6축 반력의 단면 분포 · 차체: 4고관절+장착판 5점 보간 · 가정 단면"
             )
         else:
             torque = np.abs(mission["torque_nm"][index]).max()
@@ -478,21 +543,46 @@ def _subtitles(
                 )
         subtitle_start = _clock(frame / FPS)
         subtitle_end = _clock((frame + 1) / FPS)
-        lines.append(f"Dialogue: 0,{subtitle_start},{subtitle_end},Box,{text}")
+        lines.append(f"Dialogue: 0,{subtitle_start},{subtitle_end},{style},{text}")
+        if body_stress is not None:
+            lines.extend(
+                _hud_events(f"Dialogue: 2,{subtitle_start},{subtitle_end}", body_stress, index)
+            )
     if body_stress is not None:
         finish = _clock((end - start) / speed)
         prefix = f"Dialogue: 1,0:00:00.00,{finish}"
-        lines.append(f"{prefix},LegendName,{{\\pos(920,661)}}차체 MPa")
-        lines.append(f"{prefix},LegendName,{{\\pos(920,691)}}사지 MPa")
-        for x, chassis, limb in zip(
-            (930, 1010, 1091, 1171, 1251),
-            (0, 20, 40, 60, 80),
-            (0, 5, 10, 15, 20),
-            strict=True,
-        ):
-            lines.append(f"{prefix},LegendTick,{{\\pos({x},641)}}{chassis}")
-            lines.append(f"{prefix},LegendTick,{{\\pos({x},671)}}{limb}")
+        lines.extend(legend_events(prefix, body_stress["scales"]))
+        lines.extend(panel_static_events(prefix))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _render_layers(renderer: mujoco.Renderer) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    frame = renderer.render().copy()
+    renderer.enable_segmentation_rendering()
+    segmentation = renderer.render().copy()
+    renderer.disable_segmentation_rendering()
+    renderer.enable_depth_rendering()
+    depth = renderer.render().copy()
+    renderer.disable_depth_rendering()
+    return frame, segmentation, depth
+
+
+def _link_states(model, data, mission, indices, topology):
+    """Kinematics-only pass: link end points and end wrenches at every video sample."""
+    states, peaks, where = {}, {}, {}
+    for index in np.unique(indices):
+        data.qpos[:] = mission["qpos"][index]
+        mujoco.mj_kinematics(model, data)
+        state = link_state(
+            topology,
+            data,
+            mission["joint_force_world_n"][index],
+            mission["joint_moment_world_nm"][index],
+            mission["foot_surface_force_world_n"][index].sum(axis=1),
+        )
+        states[int(index)] = state
+        peaks[int(index)], where[int(index)] = link_peaks(state, topology)
+    return states, peaks, where
 
 
 def render_video(
@@ -506,56 +596,63 @@ def render_video(
     follow_base: bool = False,
     body_stress: bool = False,
 ) -> None:
-    model, data = build_model(manifest)
+    model, data = build_model(manifest, studio=True)
     if mission["qpos"].shape[1] != model.nq:
         raise ValueError("qpos width does not match scene model")
     model.vis.global_.offwidth, model.vis.global_.offheight = WIDTH, HEIGHT
-    model.vis.headlight.ambient[:] = [0.5, 0.5, 0.5]
+    configure_visual(model)
     renderer = mujoco.Renderer(model, HEIGHT, WIDTH)
+    times = mission["time_s"]
+    samples = video_samples(times, start, end, speed)
     mount_stress = None
-    body_values = None
-    chassis_values = None
-    body_helpers = None
+    hud = None
     targets = []
     base_geoms = []
-    finger_geoms = []
     if body_stress:
         from stair_body_stress import (
             CHASSIS_MPA_SCALE,
             MPA_SCALE,
             chassis_source_series,
             colour_chassis_pixels,
-            link_geom_targets,
             link_stress_series,
-            paint_fixed_legend,
             rainbow_rgb,
         )
 
-        values = link_stress_series(mission)
-        body_values = values["equivalent_mpa"]
-        chassis_values = chassis_source_series(mission, body_values)
-        body_helpers = (
-            MPA_SCALE,
-            CHASSIS_MPA_SCALE,
-            colour_chassis_pixels,
-            paint_fixed_legend,
-            rainbow_rgb,
+        chassis_values = chassis_source_series(
+            mission, link_stress_series(mission)["equivalent_mpa"]
         )
-        targets = link_geom_targets(model)
-        for geoms in targets:
-            model.geom_matid[geoms] = -1
+        topology = link_topology(model)
+        neutral = [geom for geoms in topology.geoms for geom in geoms]
+        model.geom_matid[neutral] = -1
+        model.geom_rgba[neutral] = (0.80, 0.81, 0.83, 1.0)
         base_body = model.body("base").id
         base_geoms = [
             index for index in range(model.ngeom) if model.geom_bodyid[index] == base_body
         ]
-        for name in ("RB1_finger_upper", "RB1_finger_lower"):
-            body = model.body(name).id
-            finger_geoms.extend(
-                index for index in range(model.ngeom) if model.geom_bodyid[index] == body
-            )
-        model.geom_matid[finger_geoms] = -1
         for name in ("stringerL", "stringerR"):
             model.geom(name).rgba[3] = 0.16
+        states, peak_map, where_map = _link_states(model, data, mission, samples, topology)
+        peaks = np.zeros((len(times), len(JOINT_NAMES)))
+        where = np.zeros_like(peaks)
+        for index, value in peak_map.items():
+            peaks[index], where[index] = value, where_map[index]
+        sampled = np.unique(samples)
+        clip_peak_rows = sampled[np.argmax(peaks[sampled], axis=0)]
+        clip_max = peaks[clip_peak_rows, np.arange(len(JOINT_NAMES))]
+        clip_where = where[clip_peak_rows, np.arange(len(JOINT_NAMES))]
+        hud = {
+            "peaks": peaks,
+            "where": where,
+            "insets": [int(k) for k in np.argsort(-clip_max, kind="stable")[: len(INSET_SLOTS)]],
+            "clip_max": clip_max,
+            "clip_where": clip_where,
+            "scales": (CHASSIS_MPA_SCALE, MPA_SCALE),
+        }
+        inset_renderer = mujoco.Renderer(model, INSET_H, INSET_W)
+
+        def limb_colour(values, top=MPA_SCALE):
+            return rainbow_rgb(values, top)
+
     elif manifest.get("valve_operation") == "open":
         from stair_stress_heatmap import add_mount_marker, stress_series
 
@@ -577,7 +674,7 @@ def render_video(
         speed,
         walking_metrics=follow_base,
         mount_stress=mount_stress,
-        body_stress=(body_values, body_helpers[0], body_helpers[1]) if body_stress else None,
+        body_stress=hud,
     )
     encoder = _encoder(output, subtitle)
     camera = mujoco.MjvCamera()
@@ -590,10 +687,10 @@ def render_video(
         camera.distance, camera.azimuth, camera.elevation = 0.64, 75, -14
     elif follow_base:
         camera.distance, camera.azimuth, camera.elevation = 2.45, 65, -20
-    times = mission["time_s"]
     ratio = torque_ratios(manifest, mission)
-    samples = video_samples(times, start, end, speed)
     surface_checks = []
+    frame_records = []
+    shade_reference = None
     check_frames = set()
     if body_stress and follow_base:
         check_frames = {
@@ -606,45 +703,91 @@ def render_video(
         data.qvel[:] = mission["qvel"][index]
         if follow_base:
             camera.lookat[:] = data.qpos[:3]
+        follow_sun(model, data.qpos[:3])
         for joint, geoms in enumerate(targets):
-            if body_stress:
-                model.geom_rgba[geoms, :3] = body_helpers[4](body_values[index, joint])
-                model.geom_rgba[geoms, 3] = 1.0
-            else:
-                model.geom_rgba[geoms] = _rgba(_colour(float(ratio[index, joint]), 1.0))
-        if body_stress:
-            model.geom_rgba[finger_geoms, :3] = body_helpers[4](body_values[index, -1])
-            model.geom_rgba[finger_geoms, 3] = 1.0
+            model.geom_rgba[geoms] = _rgba(_colour(float(ratio[index, joint]), 1.0))
         mujoco.mj_forward(model, data)
         renderer.update_scene(data, camera)
         if mount_stress is not None:
             add_mount_marker(
                 renderer.scene, data.body("RB1_Base").xpos, mount_stress[0][index], mount_stress[1]
             )
-        frame = renderer.render().copy()
-        if body_stress:
-            renderer.enable_segmentation_rendering()
-            segmentation = renderer.render().copy()
-            renderer.disable_segmentation_rendering()
-            renderer.enable_depth_rendering()
-            depth = renderer.render().copy()
-            renderer.disable_depth_rendering()
-            metrics = body_helpers[2](
-                frame,
-                segmentation,
-                depth,
-                renderer.scene.camera[0],
-                data.body("base"),
-                tuple(base_geoms),
-                chassis_values[index],
+        if not body_stress:
+            encoder.stdin.write(renderer.render().tobytes())
+            continue
+        frame, segmentation, depth = _render_layers(renderer)
+        state = states[int(index)]
+        if shade_reference is None:
+            robot = np.isin(segmentation[..., 0], neutral) & (segmentation[..., 1] == 5)
+            shade_reference = float(np.percentile(frame[robot].mean(axis=1), 90))
+        metrics = colour_chassis_pixels(
+            frame,
+            segmentation,
+            depth,
+            renderer.scene.camera[0],
+            data.body("base"),
+            tuple(base_geoms),
+            chassis_values[index],
+        )
+        paint_links(
+            frame,
+            segmentation,
+            depth,
+            renderer.scene.camera[0],
+            state,
+            topology,
+            limb_colour,
+            shade_reference,
+        )
+        if frame_number in check_frames:
+            surface_checks.append({"time_s": float(times[index]), **metrics})
+        frost_panel(frame)
+        for slot, link in enumerate(hud["insets"]):
+            # Centre between the peak position and the link midpoint so the whole link shows.
+            share = 0.5 * (hud["clip_where"][link] + 0.5)
+            point = state.p[link] + share * (state.c[link] - state.p[link])
+            side = JOINT_NAMES[link][1] == "L" or JOINT_NAMES[link].startswith("arm")
+            inset_renderer.update_scene(data, inset_camera(point, data.body("base").xmat, side))
+            inset, inset_segmentation, inset_depth = _render_layers(inset_renderer)
+            if np.isin(inset_segmentation[..., 0], base_geoms).any():
+                colour_chassis_pixels(
+                    inset,
+                    inset_segmentation,
+                    inset_depth,
+                    inset_renderer.scene.camera[0],
+                    data.body("base"),
+                    tuple(base_geoms),
+                    chassis_values[index],
+                )
+            paint_links(
+                inset,
+                inset_segmentation,
+                inset_depth,
+                inset_renderer.scene.camera[0],
+                state,
+                topology,
+                limb_colour,
+                shade_reference,
             )
-            if frame_number in check_frames:
-                surface_checks.append({"time_s": float(times[index]), **metrics})
-            body_helpers[3](frame)
+            paste_inset(frame, inset, slot, limb_colour(hud["peaks"][index, link]))
+        order = rank_order(hud["peaks"][index])
+        paint_rank_bars(
+            frame, hud["peaks"][index, order], limb_colour, np.full(len(order), MPA_SCALE)
+        )
+        paint_legend(frame, limb_colour, hud["scales"])
+        frame_records.append(
+            {
+                "time_s": float(times[index]),
+                "links_mpa": [float(v) for v in hud["peaks"][index]],
+                "peak_position": [round(float(v), 3) for v in hud["where"][index]],
+            }
+        )
         encoder.stdin.write(frame.tobytes())
     encoder.stdin.close()
     code = encoder.wait()
     renderer.close()
+    if body_stress:
+        inset_renderer.close()
     if code:
         raise RuntimeError(f"ffmpeg exited with {code}")
     if body_stress:
@@ -661,6 +804,22 @@ def render_video(
             )
         output.with_suffix(".surface.json").write_text(
             json.dumps(surface, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        links = {
+            "schema": "rbq_link_surface_stress_v1",
+            "method": (
+                "per-pixel thin-wall von Mises from both end wrenches of each link, "
+                "blended linearly along the proximal-to-distal segment; see "
+                "tools/link_surface_stress.py"
+            ),
+            "joint_names": list(JOINT_NAMES),
+            "scale_mpa": [0.0, float(hud["scales"][1])],
+            "inset_links": [JOINT_NAMES[k] for k in hud["insets"]],
+            "clip_max_mpa": [round(float(v), 4) for v in hud["clip_max"]],
+            "frames": frame_records,
+        }
+        output.with_suffix(".links.json").write_text(
+            json.dumps(links, ensure_ascii=False) + "\n", encoding="utf-8"
         )
 
 
