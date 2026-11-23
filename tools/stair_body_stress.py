@@ -264,6 +264,13 @@ def _movie_info(video: Path) -> dict:
     return json.loads(subprocess.check_output(command, cwd=cwd, encoding="utf-8"))["streams"][0]
 
 
+def _surface_resolved(sample: dict) -> bool:
+    """Old IDW renders proved two 20 MPa bands; trunk-beam renders prove a spatial range."""
+    if "unique_20mpa_colour_bands" in sample:
+        return sample["unique_20mpa_colour_bands"] >= 2
+    return sample["mesh_pixel_count"] > 0 and sample["visible_max_mpa"] > sample["visible_min_mpa"]
+
+
 def verify_render(mission: dict[str, np.ndarray], video: Path) -> dict:
     subtitle = video.with_suffix(".ass")
     text = subtitle.read_text(encoding="utf-8")
@@ -306,8 +313,8 @@ def verify_render(mission: dict[str, np.ndarray], video: Path) -> dict:
         if surface.get("added_overlay_geoms") != 0:
             raise ValueError("body stress render must not add chassis overlay geoms")
         samples = surface.get("samples", [])
-        if samples and any(sample["unique_20mpa_colour_bands"] < 2 for sample in samples):
-            raise ValueError("representative chassis mesh masks must span multiple colour bands")
+        if samples and not all(_surface_resolved(sample) for sample in samples):
+            raise ValueError("representative chassis mesh masks must show a spatial field")
         if len(samples) == 2 and surface.get("visible_mean_change_mpa", 0) <= 0:
             raise ValueError("representative chassis mesh masks must change over time")
         result["surface_sha256"] = _sha256(surface_path)

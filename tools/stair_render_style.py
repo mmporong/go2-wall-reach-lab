@@ -17,7 +17,7 @@ INSET_SLOTS = ((968, 46), (968, 280))
 RANK_TOP, RANK_ROWS, RANK_STEP = 516, 5, 36
 BAR_X0, BAR_X1 = 968, 1262
 LEGEND_X0, LEGEND_X1 = 112, 434
-LEGEND_ROWS = (652, 684)  # chassis bar, limb bar (top edge y)
+LEGEND_Y = 680  # top edge of the single shared colour bar
 TEXT_DARK = "&H00332017"
 TEXT_MUTED = "&H00665A50"
 
@@ -104,23 +104,22 @@ def paint_rank_bars(frame: np.ndarray, values: np.ndarray, colour, maxima: np.nd
             frame[y : y + 8, BAR_X0:end] = np.rint(colour(value, top) * 255).astype(np.uint8)
 
 
-def paint_legend(frame: np.ndarray, colour, scales: tuple[float, float]) -> None:
-    for y0, maximum in zip(LEGEND_ROWS, scales, strict=True):
-        y1 = y0 + 12
-        values = np.linspace(0, maximum, LEGEND_X1 - LEGEND_X0)
-        frame[y0:y1, LEGEND_X0:LEGEND_X1] = np.rint(colour(values, maximum) * 255).astype(np.uint8)
-        frame[y0 - 2 : y0, LEGEND_X0 - 2 : LEGEND_X1 + 2] = 255
-        frame[y1 : y1 + 2, LEGEND_X0 - 2 : LEGEND_X1 + 2] = 255
-        for tick in np.linspace(LEGEND_X0, LEGEND_X1 - 1, 5).astype(int):
-            frame[y0 - 2 : y1 + 2, tick : tick + 2] = 255
+def paint_legend(frame: np.ndarray, colour, maximum: float) -> None:
+    """One shared bar: trunk, legs and arm use the same MPa scale."""
+    y0 = LEGEND_Y
+    y1 = y0 + 14
+    values = np.linspace(0, maximum, LEGEND_X1 - LEGEND_X0)
+    frame[y0:y1, LEGEND_X0:LEGEND_X1] = np.rint(colour(values, maximum) * 255).astype(np.uint8)
+    frame[y0 - 2 : y0, LEGEND_X0 - 2 : LEGEND_X1 + 2] = 255
+    frame[y1 : y1 + 2, LEGEND_X0 - 2 : LEGEND_X1 + 2] = 255
+    for tick in np.linspace(LEGEND_X0, LEGEND_X1 - 1, 5).astype(int):
+        frame[y0 - 2 : y1 + 2, tick : tick + 2] = 255
 
 
-def legend_events(prefix: str, scales: tuple[float, float]) -> list[str]:
-    lines = []
-    for y0, name, maximum in zip(LEGEND_ROWS, ("차체 MPa", "사지 MPa"), scales, strict=True):
-        lines.append(f"{prefix},LegendName,{{\\an6\\pos({LEGEND_X0 - 10},{y0 + 6})}}{name}")
-        for x, value in zip(np.linspace(LEGEND_X0, LEGEND_X1, 5), np.linspace(0, maximum, 5)):
-            lines.append(f"{prefix},LegendTick,{{\\an2\\pos({int(x)},{y0 - 3})}}{value:g}")
+def legend_events(prefix: str, maximum: float) -> list[str]:
+    lines = [f"{prefix},LegendName,{{\\an6\\pos({LEGEND_X0 - 10},{LEGEND_Y + 7})}}응력 MPa"]
+    for x, value in zip(np.linspace(LEGEND_X0, LEGEND_X1, 5), np.linspace(0, maximum, 5)):
+        lines.append(f"{prefix},LegendTick,{{\\an2\\pos({int(x)},{LEGEND_Y - 3})}}{value:g}")
     return lines
 
 

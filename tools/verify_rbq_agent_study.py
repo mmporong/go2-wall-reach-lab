@@ -236,7 +236,12 @@ def check_trial_video(directory, freeze, *, valve_view=False):
             len(surface["samples"]) == 2
             and surface["visible_mean_change_mpa"] > 0
             and all(
-                s["mesh_pixel_count"] > 0 and s["unique_20mpa_colour_bands"] >= 2
+                s["mesh_pixel_count"] > 0
+                and (
+                    s["unique_20mpa_colour_bands"] >= 2
+                    if "unique_20mpa_colour_bands" in s
+                    else s["visible_max_mpa"] > s["visible_min_mpa"]
+                )
                 for s in surface["samples"]
             ),
             "moving chassis surface load was not resolved",

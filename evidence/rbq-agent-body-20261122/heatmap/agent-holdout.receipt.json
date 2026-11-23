@@ -409,12 +409,12 @@
     127681
   ],
   "terminal_state_index": 127749,
-  "video_sha256": "3d9382c931f4b2a64f350cee2fa5b2108646762306007e851f38ceaf9dc1ceed",
+  "video_sha256": "9f956bb8f242638bc766fd294d4f1c0c237066124d1d9cafdb86aa341ec760b4",
   "start_s": 0.001,
   "playback_speed": 8.0,
-  "subtitle_sha256": "9fa7a87071c5e250a62c7c50e6d5038fd70ff36fb0673f8fbe8e680fd047744b",
-  "surface_sha256": "3dc6ade637038e819d4a0efabce5a0e3d4b0ac8ac7523547a52295b50a28d07f",
-  "links_sha256": "0752f6a3b4df713cb76f2558dfbeb8ef50c79903e579c3e16c6d0142952c5f87",
+  "subtitle_sha256": "d25ccc840b070bce211484d57fb515af9897ae1d40cad04c778c99d103b18b7d",
+  "surface_sha256": "fee142eda84ce4881befe745f5a4c52213c1645b070832be289bfb997ad58e98",
+  "links_sha256": "52a0cb6450daddebafee778a811fbc237972f15e203f0e735619ffd9385ce159",
   "end_s": 127.75,
   "final_valve_deg": 90.00005855646272,
   "load_method": "mj_forward and mj_rnePostConstraint on the held-out physical states"

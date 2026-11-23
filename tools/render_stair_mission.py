@@ -25,6 +25,9 @@ from link_surface_stress import (
     link_topology,
     location_label,
     paint_links,
+    paint_trunk,
+    trunk_profile,
+    trunk_state,
 )
 from stair_mission_limits import apply_motor_torque_ranges
 from stair_render_style import (
@@ -505,11 +508,12 @@ def _subtitles(
             values, where = body_stress["peaks"], body_stress["where"]
             link = int(np.argmax(values[index]))
             text = (
-                f"{title} · {stage} · 원시각 {times[index]:.3f}s · {speed:g}×\\N"
+                f"{body_stress['title']} · {stage} · 원시각 {times[index]:.3f}s · {speed:g}×\\N"
                 f"사지 가정 단면 최대 {JOINT_NAMES[link]} {values[index, link]:.2f}MPa"
-                f" ({link_label(link)} {location_label(link, where[index, link])})\\N"
+                f" ({link_label(link)} {location_label(link, where[index, link])})"
+                f" · 몸통 {body_stress['trunk'][index]:.2f}MPa\\N"
                 f"발판 {foot[index]:.1f}N · 밸브 {mission['valve_angle_deg'][index]:.2f}°\\N"
-                "링크: 양 끝 6축 반력의 단면 분포 · 차체: 4고관절+장착판 5점 보간 · 가정 단면"
+                "몸통·다리·팔: 연결부 6축 반력으로 구한 단면 응력 분포 · 가정 단면 추정"
             )
         else:
             torque = np.abs(mission["torque_nm"][index]).max()
@@ -551,7 +555,7 @@ def _subtitles(
     if body_stress is not None:
         finish = _clock((end - start) / speed)
         prefix = f"Dialogue: 1,0:00:00.00,{finish}"
-        lines.extend(legend_events(prefix, body_stress["scales"]))
+        lines.extend(legend_events(prefix, body_stress["scale"]))
         lines.extend(panel_static_events(prefix))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -568,8 +572,8 @@ def _render_layers(renderer: mujoco.Renderer) -> tuple[np.ndarray, np.ndarray, n
 
 
 def _link_states(model, data, mission, indices, topology):
-    """Kinematics-only pass: link end points and end wrenches at every video sample."""
-    states, peaks, where = {}, {}, {}
+    """Kinematics-only pass: link and trunk end wrenches at every video sample."""
+    states, trunks, peaks, where, trunk_peaks = {}, {}, {}, {}, {}
     for index in np.unique(indices):
         data.qpos[:] = mission["qpos"][index]
         mujoco.mj_kinematics(model, data)
@@ -580,9 +584,17 @@ def _link_states(model, data, mission, indices, topology):
             mission["joint_moment_world_nm"][index],
             mission["foot_surface_force_world_n"][index].sum(axis=1),
         )
-        states[int(index)] = state
+        trunk = trunk_state(
+            model,
+            data,
+            mission["joint_force_world_n"][index],
+            mission["joint_moment_world_nm"][index],
+            mission["rb1_mount_wrench_world"][index],
+        )
+        states[int(index)], trunks[int(index)] = state, trunk
         peaks[int(index)], where[int(index)] = link_peaks(state, topology)
-    return states, peaks, where
+        trunk_peaks[int(index)] = float(trunk_profile(trunk)[0].max())
+    return states, trunks, peaks, where, trunk_peaks
 
 
 def render_video(
@@ -609,33 +621,29 @@ def render_video(
     targets = []
     base_geoms = []
     if body_stress:
-        from stair_body_stress import (
-            CHASSIS_MPA_SCALE,
-            MPA_SCALE,
-            chassis_source_series,
-            colour_chassis_pixels,
-            link_stress_series,
-            rainbow_rgb,
-        )
+        from stair_body_stress import MPA_SCALE, rainbow_rgb
 
-        chassis_values = chassis_source_series(
-            mission, link_stress_series(mission)["equivalent_mpa"]
-        )
         topology = link_topology(model)
-        neutral = [geom for geoms in topology.geoms for geom in geoms]
-        model.geom_matid[neutral] = -1
-        model.geom_rgba[neutral] = (0.80, 0.81, 0.83, 1.0)
         base_body = model.body("base").id
         base_geoms = [
             index for index in range(model.ngeom) if model.geom_bodyid[index] == base_body
         ]
+        neutral = [geom for geoms in topology.geoms for geom in geoms] + base_geoms
+        model.geom_matid[neutral] = -1
+        model.geom_rgba[neutral] = (0.80, 0.81, 0.83, 1.0)
         for name in ("stringerL", "stringerR"):
             model.geom(name).rgba[3] = 0.16
-        states, peak_map, where_map = _link_states(model, data, mission, samples, topology)
+        # The vendor-red lever would read as a stress hotspot; render it as plain steel.
+        model.geom(stair_valve.VALVE_LEVER).rgba[:3] = (0.55, 0.57, 0.60)
+        states, trunks, peak_map, where_map, trunk_map = _link_states(
+            model, data, mission, samples, topology
+        )
         peaks = np.zeros((len(times), len(JOINT_NAMES)))
         where = np.zeros_like(peaks)
+        trunk_peaks = np.zeros(len(times))
         for index, value in peak_map.items():
             peaks[index], where[index] = value, where_map[index]
+            trunk_peaks[index] = trunk_map[index]
         sampled = np.unique(samples)
         clip_peak_rows = sampled[np.argmax(peaks[sampled], axis=0)]
         clip_max = peaks[clip_peak_rows, np.arange(len(JOINT_NAMES))]
@@ -646,9 +654,13 @@ def render_video(
             "insets": [int(k) for k in np.argsort(-clip_max, kind="stable")[: len(INSET_SLOTS)]],
             "clip_max": clip_max,
             "clip_where": clip_where,
-            "scales": (CHASSIS_MPA_SCALE, MPA_SCALE),
+            "trunk": trunk_peaks,
+            "scale": MPA_SCALE,
+            "title": "50° 선박형 계단 밸브 개방",
         }
         inset_renderer = mujoco.Renderer(model, INSET_H, INSET_W)
+        # Shadows in the small side views only showed acne speckles on the floor.
+        inset_renderer.scene.flags[mujoco.mjtRndFlag.mjRND_SHADOW] = 0
 
         def limb_colour(values, top=MPA_SCALE):
             return rainbow_rgb(values, top)
@@ -716,18 +728,19 @@ def render_video(
             encoder.stdin.write(renderer.render().tobytes())
             continue
         frame, segmentation, depth = _render_layers(renderer)
-        state = states[int(index)]
+        state, trunk = states[int(index)], trunks[int(index)]
         if shade_reference is None:
             robot = np.isin(segmentation[..., 0], neutral) & (segmentation[..., 1] == 5)
             shade_reference = float(np.percentile(frame[robot].mean(axis=1), 90))
-        metrics = colour_chassis_pixels(
+        metrics = paint_trunk(
             frame,
             segmentation,
             depth,
             renderer.scene.camera[0],
-            data.body("base"),
-            tuple(base_geoms),
-            chassis_values[index],
+            trunk,
+            base_geoms,
+            limb_colour,
+            shade_reference,
         )
         paint_links(
             frame,
@@ -749,16 +762,16 @@ def render_video(
             side = JOINT_NAMES[link][1] == "L" or JOINT_NAMES[link].startswith("arm")
             inset_renderer.update_scene(data, inset_camera(point, data.body("base").xmat, side))
             inset, inset_segmentation, inset_depth = _render_layers(inset_renderer)
-            if np.isin(inset_segmentation[..., 0], base_geoms).any():
-                colour_chassis_pixels(
-                    inset,
-                    inset_segmentation,
-                    inset_depth,
-                    inset_renderer.scene.camera[0],
-                    data.body("base"),
-                    tuple(base_geoms),
-                    chassis_values[index],
-                )
+            paint_trunk(
+                inset,
+                inset_segmentation,
+                inset_depth,
+                inset_renderer.scene.camera[0],
+                trunk,
+                base_geoms,
+                limb_colour,
+                shade_reference,
+            )
             paint_links(
                 inset,
                 inset_segmentation,
@@ -774,12 +787,13 @@ def render_video(
         paint_rank_bars(
             frame, hud["peaks"][index, order], limb_colour, np.full(len(order), MPA_SCALE)
         )
-        paint_legend(frame, limb_colour, hud["scales"])
+        paint_legend(frame, limb_colour, hud["scale"])
         frame_records.append(
             {
                 "time_s": float(times[index]),
                 "links_mpa": [float(v) for v in hud["peaks"][index]],
                 "peak_position": [round(float(v), 3) for v in hud["where"][index]],
+                "trunk_mpa": float(hud["trunk"][index]),
             }
         )
         encoder.stdin.write(frame.tobytes())
@@ -792,7 +806,10 @@ def render_video(
         raise RuntimeError(f"ffmpeg exited with {code}")
     if body_stress:
         surface = {
-            "method": "MuJoCo geom segmentation plus depth reprojected to base-local coordinates",
+            "method": (
+                "MuJoCo geom segmentation plus depth reprojected onto the trunk axis; "
+                "thin-wall section stress from the four hip and RB1 mount wrenches"
+            ),
             "base_geom_ids": base_geoms,
             "added_overlay_geoms": 0,
             "samples": surface_checks,
@@ -813,7 +830,11 @@ def render_video(
                 "tools/link_surface_stress.py"
             ),
             "joint_names": list(JOINT_NAMES),
-            "scale_mpa": [0.0, float(hud["scales"][1])],
+            "trunk_method": (
+                "base collision box 0.8 x 0.2 x 0.148 m with an assumed 3 mm wall; loads are the "
+                "four hip reactions, the RB1 mount wrench and the trunk's own gravity and inertia"
+            ),
+            "scale_mpa": [0.0, float(hud["scale"])],
             "inset_links": [JOINT_NAMES[k] for k in hud["insets"]],
             "clip_max_mpa": [round(float(v), 4) for v in hud["clip_max"]],
             "frames": frame_records,

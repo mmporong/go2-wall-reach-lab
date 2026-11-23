@@ -95,6 +95,39 @@ def test_reversing_the_load_keeps_the_field():
     assert np.all(forward > 0)
 
 
+def test_trunk_on_four_hips_matches_the_simply_supported_beam():
+    """Four hips at +-0.3 m carry the trunk's own 164.4 N, spread over 0.8 m.
+
+    Front half at the centre cut: hips +82.2 N at 0.3 m, own weight -82.2 N at 0.2 m,
+    so |M| = 82.2 * (0.3 - 0.2) = 8.22 N m and the shear is zero there.
+    """
+    from link_surface_stress import TrunkState, trunk_profile
+
+    area, modulus, median = _section_properties(
+        {"width_m": 0.2, "height_m": 0.148, "wall_m": 0.003}
+    )
+    hips = np.array([[0.3, 0.1, 0.0], [0.3, -0.1, 0.0], [-0.3, 0.1, 0.0], [-0.3, -0.1, 0.0]])
+    points = np.vstack([hips, [[0.238, 0.0, 0.06]]])
+    forces = np.zeros((5, 3))
+    forces[:4, 2] = 164.4 / 4
+    trunk = TrunkState(
+        np.zeros(3),
+        np.array([1.0, 0.0, 0.0]),
+        0.4,
+        points,
+        forces,
+        np.zeros((5, 3)),
+        -forces.sum(axis=0),
+        -np.cross(points, forces).sum(axis=0),
+        (area, modulus, median, 0.003),
+    )
+    profile, s = trunk_profile(trunk, samples=81)
+    centre = int(np.argmin(abs(s)))
+    assert profile[centre] == pytest.approx(8.22 / modulus / 1e6, rel=1e-6)
+    assert profile[0] == pytest.approx(0.0, abs=1e-9)
+    assert profile[-1] == pytest.approx(0.0, abs=1e-9)
+
+
 def test_labels_doctests():
     assert doctest.testmod(link_surface_stress).failed == 0
 

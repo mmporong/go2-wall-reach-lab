@@ -273,3 +273,148 @@ def paint_links(
         stress = surface_stress(state, topology, index, points)
         shade = np.clip(frame[mask].mean(axis=1, keepdims=True) / shade_reference, 0.42, 1.12)
         frame[mask] = np.rint(np.clip(colour(stress) * 255 * shade, 0, 255)).astype(np.uint8)
+
+
+# Trunk: the same thin-wall estimate on the base body, loaded only through its five children.
+TRUNK_WALL_M = 0.003
+TRUNK_MOUNT_BODY = "RB1_Base"
+HIP_JOINTS = tuple(f"{leg}_hip_joint" for leg in ("FL", "FR", "RL", "RR"))
+TRUNK_LOAD_LABELS = ("FL hip", "FR hip", "RL hip", "RR hip", "RB1 mount")
+
+
+def trunk_box_geom(model: mujoco.MjModel) -> int:
+    """The pinned trunk's collision box (the only box geom on ``base``)."""
+    base = model.body("base").id
+    boxes = [
+        g
+        for g in range(model.ngeom)
+        if model.geom_bodyid[g] == base and model.geom_type[g] == mujoco.mjtGeom.mjGEOM_BOX
+    ]
+    if len(boxes) != 1:
+        raise ValueError("expected exactly one trunk box geom on the base body")
+    return boxes[0]
+
+
+@dataclass(frozen=True)
+class TrunkState:
+    """Trunk axis, section and the external wrenches it receives at one instant."""
+
+    centre: np.ndarray  # box centre (world)
+    axis: np.ndarray  # box x axis (world)
+    half_length: float
+    points: np.ndarray  # (5, 3) load points: four hip anchors, RB1 mount origin
+    forces: np.ndarray  # (5, 3) force ON the trunk
+    moments: np.ndarray  # (5, 3) moment ON the trunk about each load point
+    residual_force: np.ndarray  # trunk gravity and inertia, spread along its length
+    residual_moment: np.ndarray  # about ``centre``
+    section: tuple[float, float, float, float]
+
+
+def trunk_section(model: mujoco.MjModel) -> tuple[float, float, float, float]:
+    half = model.geom_size[trunk_box_geom(model)]
+    spec = {"width_m": 2 * half[1], "height_m": 2 * half[2], "wall_m": TRUNK_WALL_M}
+    area, modulus, median = _section_properties(spec)
+    return area, modulus, median, TRUNK_WALL_M
+
+
+def trunk_state(
+    model: mujoco.MjModel,
+    data: mujoco.MjData,
+    force: np.ndarray,
+    moment: np.ndarray,
+    mount_wrench: np.ndarray,
+) -> TrunkState:
+    """Loads on the trunk are minus the reactions it applies to the hips and to RB1."""
+    hips = [JOINT_NAMES.index(name) for name in HIP_JOINTS]
+    points = [data.xanchor[model.joint(JOINT_NAMES[k]).id] for k in hips]
+    points.append(data.xpos[model.body(TRUNK_MOUNT_BODY).id])
+    points = np.asarray(points)
+    mount_wrench = np.asarray(mount_wrench, dtype=float)
+    forces = np.vstack([-np.asarray(force, dtype=float)[hips], -mount_wrench[None, :3]])
+    moments = np.vstack([-np.asarray(moment, dtype=float)[hips], -mount_wrench[None, 3:]])
+    box = trunk_box_geom(model)
+    centre = data.geom_xpos[box].copy()
+    axis = data.geom_xmat[box].reshape(3, 3)[:, 0].copy()
+    residual_force = -forces.sum(axis=0)
+    residual_moment = -(moments + np.cross(points - centre, forces)).sum(axis=0)
+    return TrunkState(
+        centre,
+        axis,
+        float(model.geom_size[box][0]),
+        points,
+        forces,
+        moments,
+        residual_force,
+        residual_moment,
+        trunk_section(model),
+    )
+
+
+def _trunk_components(trunk: TrunkState, s: np.ndarray):
+    """Internal wrench carried to the front part across cuts at axial positions ``s``."""
+    e, half = trunk.axis, trunk.half_length
+    x = trunk.centre + s[:, None] * e
+    load_s = (trunk.points - trunk.centre) @ e
+    front = (load_s[None, :] > s[:, None]).astype(float)
+    force = -(front @ trunk.forces)
+    lever = trunk.points[None, :, :] - x[:, None, :]
+    moment = -np.einsum(
+        "nk,nkj->nj", front, trunk.moments[None] + np.cross(lever, trunk.forces[None])
+    )
+    share = np.clip((half - s) / (2 * half), 0.0, 1.0)
+    centroid = trunk.centre + ((s + half) / 2)[:, None] * e
+    spread_force = share[:, None] * trunk.residual_force
+    force -= spread_force
+    moment -= share[:, None] * trunk.residual_moment + np.cross(centroid - x, spread_force)
+    axial = force @ e
+    shear = np.linalg.norm(force - axial[:, None] * e, axis=1)
+    torsion = moment @ e
+    bending = moment - torsion[:, None] * e
+    area, modulus, median, wall = trunk.section
+    tau = np.abs(torsion) / (2 * median * wall) + 2 * shear / area
+    return x, axial / area, bending / modulus, tau
+
+
+def trunk_profile(trunk: TrunkState, samples: int = 41) -> tuple[np.ndarray, np.ndarray]:
+    """Outer-fibre von Mises stress (MPa) along the trunk and the axial positions used."""
+    s = np.linspace(-trunk.half_length, trunk.half_length, samples)
+    _, sigma_n, sigma_b, tau = _trunk_components(trunk, s)
+    sigma = np.abs(sigma_n) + np.linalg.norm(sigma_b, axis=1)
+    return np.sqrt(sigma**2 + 3 * tau**2) / 1e6, s
+
+
+def trunk_surface_stress(trunk: TrunkState, points: np.ndarray) -> np.ndarray:
+    e = trunk.axis
+    s = np.clip((points - trunk.centre) @ e, -trunk.half_length, trunk.half_length)
+    x, sigma_n, sigma_b, tau = _trunk_components(trunk, s)
+    offset = points - x
+    offset -= (offset @ e)[:, None] * e
+    norm = np.linalg.norm(offset, axis=1)
+    worst = np.cross(e, sigma_b)
+    worst_norm = np.linalg.norm(worst, axis=1)
+    fallback = np.divide(
+        worst, worst_norm[:, None], where=worst_norm[:, None] > 0, out=np.zeros_like(worst)
+    )
+    direction = np.where(norm[:, None] > 1e-6, offset / np.maximum(norm, 1e-12)[:, None], fallback)
+    bending = np.cross(sigma_b, direction) @ e
+    return np.sqrt((sigma_n + bending) ** 2 + 3 * tau**2) / 1e6
+
+
+def paint_trunk(
+    frame, segmentation, depth, camera, trunk: TrunkState, geoms, colour, shade_reference
+) -> dict:
+    """Colour visible trunk pixels; returns the visible stress range for the receipt."""
+    mask = (segmentation[..., 1] == int(mujoco.mjtObj.mjOBJ_GEOM)) & np.isin(
+        segmentation[..., 0], geoms
+    )
+    if not mask.any():
+        return {"mesh_pixel_count": 0}
+    stress = trunk_surface_stress(trunk, world_points(depth, mask, camera, frame.shape))
+    shade = np.clip(frame[mask].mean(axis=1, keepdims=True) / shade_reference, 0.42, 1.12)
+    frame[mask] = np.rint(np.clip(colour(stress) * 255 * shade, 0, 255)).astype(np.uint8)
+    return {
+        "mesh_pixel_count": int(mask.sum()),
+        "visible_min_mpa": float(stress.min()),
+        "visible_max_mpa": float(stress.max()),
+        "visible_mean_mpa": float(stress.mean()),
+    }
