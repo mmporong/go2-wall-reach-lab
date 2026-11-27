@@ -9,7 +9,7 @@ S9 하중(`docs/loads-results.md`)은 Euler, 스텝 2ms로 계산했다. 두 가
 - `evidence/s9-integrators/mujoco-4.0/`(Windows, MuJoCo 4.0.0, numpy 2.5.4, scipy 1.18.1)
 - `evidence/s9-integrators/mujoco-3.5/`(WSL 학습 환경, MuJoCo 3.5.0, numpy 2.4.6, scipy 1.17.1)
 
-조합별 `mission.npz`와 `loads.npz`(조합당 약 5.7MB)는 커밋하지 않았다. 아래 명령으로 다시 만든다.
+조합별 `mission.npz`와 `loads.npz`(조합당 약 5.7MB)도 각 조합 폴더에 있다. 아래 명령으로 다시 만들 수 있다.
 
 ## 방법
 
